@@ -55,6 +55,7 @@ impl Hooks for App {
             .add_route(controllers::frontend_auth::routes())
             .add_route(controllers::farms::routes())
             .add_route(controllers::buyers::routes())
+            .add_route(controllers::sales::routes())
             .add_route(controllers::costs::routes())
             .add_route(controllers::harvests::routes())
             .add_route(controllers::plots::routes())

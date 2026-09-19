@@ -9,9 +9,9 @@
         <p class="mt-2 text-sm text-slate-600">Registre insumos, mão de obra e outros custos operacionais.</p>
     </div>
     <div>
-        <button class="inline-flex items-center justify-center rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-500">
-            Novo Custo
-        </button>
+        <a href="/costs/new" class="inline-flex items-center justify-center rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-500">
+            Novo Lançamento
+        </a>
     </div>
 </div>
 
@@ -21,24 +21,23 @@
         <li class="relative flex justify-between gap-x-6 px-4 py-5 hover:bg-slate-50 sm:px-6">
             <div class="flex min-w-0 gap-x-4 items-center">
                 <div class="h-10 w-10 flex-shrink-0 bg-red-100 rounded-full flex items-center justify-center">
-                    <svg class="h-6 w-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                    <!-- Icon: currency-dollar -->
+                    <svg class="h-6 w-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                 </div>
                 <div class="min-w-0 flex-auto">
                     <p class="text-sm font-semibold leading-6 text-slate-900">
-                        {{ cost.category }}
+                        {{ cost.category }} - R$ {{ cost.amount }}
                     </p>
                     <p class="mt-1 flex text-xs leading-5 text-slate-500">
-                        {{ cost.date }} &bull; {{ cost.description | default(value="") }}
+                        Data: <span class="font-medium text-slate-700 ml-1">{{ cost.date }}</span> &bull; 
+                        Descrição: <span class="font-medium text-slate-700 ml-1">{{ cost.description | default(value="Sem descrição") }}</span>
                     </p>
                 </div>
-            </div>
-            <div class="flex shrink-0 items-center gap-x-4">
-                <span class="text-sm font-bold text-red-600">R$ {{ cost.amount }}</span>
             </div>
         </li>
         {% else %}
         <li class="px-4 py-8 text-center text-sm text-slate-500">
-            Nenhum custo lançado.
+            Nenhum custo registrado. <a href="/costs/new" class="text-brand-600 hover:underline">Faça o primeiro lançamento.</a>
         </li>
         {% endfor %}
     </ul>

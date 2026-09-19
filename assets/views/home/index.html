@@ -1,154 +1,131 @@
 {% extends "layouts/base.html" %}
 
+{% block title %}Dashboard - SafraCafé{% endblock %}
+
 {% block content %}
-<div class="mb-8 flex justify-between items-end">
-    <div>
-        <h1 class="text-3xl font-bold tracking-tight text-slate-900">Visão Geral</h1>
-        <p class="mt-2 text-sm text-slate-600">Acompanhe a sua produção, custos e o mercado de café.</p>
-    </div>
-    <div>
-        <a href="/farms/new" class="inline-flex items-center justify-center rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
-            Nova Fazenda
-        </a>
-    </div>
-</div>
-
-<!-- Onboarding Vazio (mostrado condicionalmente pelo controlador se não houver fazendas) -->
-{% if farms | length == 0 %}
-<div class="text-center rounded-xl border border-dashed border-slate-300 py-16 px-4">
-    <svg class="mx-auto h-12 w-12 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
-    </svg>
-    <h3 class="mt-2 text-sm font-semibold text-slate-900">Nenhuma fazenda cadastrada</h3>
-    <p class="mt-1 text-sm text-slate-500">Comece cadastrando sua primeira propriedade rural para gerenciar seus talhões e colheitas.</p>
-    <div class="mt-6">
-        <a href="/farms/new" class="inline-flex items-center rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-500">
-            Cadastrar minha primeira fazenda
-        </a>
-    </div>
-</div>
-{% else %}
-<!-- Dashboard Real -->
-<div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-    <!-- Custo médio por saca -->
-    <div class="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
-        <div class="p-5">
-            <div class="flex items-center">
-                <div class="flex-shrink-0 bg-brand-100 rounded-md p-3">
-                    <svg class="h-6 w-6 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                </div>
-                <div class="ml-5 w-0 flex-1">
-                    <dl>
-                        <dt class="truncate text-sm font-medium text-slate-500">Custo Médio / Saca</dt>
-                        <dd>
-                            <div class="text-2xl font-bold text-slate-900">R$ {{ avg_cost | default(value="0,00") }}</div>
-                        </dd>
-                    </dl>
-                </div>
-            </div>
-        </div>
-        <div class="bg-slate-50 px-5 py-3 border-t">
-            <div class="text-sm">
-                <a href="/costs" class="font-medium text-brand-600 hover:text-brand-900">Ver lançamentos</a>
-            </div>
-        </div>
-    </div>
-    
-    <!-- Cotação Atual -->
-    <div class="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
-        <div class="p-5">
-            <div class="flex items-center">
-                <div class="flex-shrink-0 bg-brand-100 rounded-md p-3">
-                    <svg class="h-6 w-6 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
-                </div>
-                <div class="ml-5 w-0 flex-1">
-                    <dl>
-                        <dt class="truncate text-sm font-medium text-slate-500">Cotação Conilon (Referência)</dt>
-                        <dd>
-                            <div class="text-2xl font-bold text-slate-900">R$ {{ current_price | default(value="0,00") }}</div>
-                        </dd>
-                    </dl>
-                </div>
-            </div>
-        </div>
-        <div class="bg-slate-50 px-5 py-3 border-t">
-            <div class="text-sm">
-                <a href="/quotes" class="font-medium text-brand-600 hover:text-brand-900">Ver mercado</a>
-            </div>
-        </div>
-    </div>
-    
-    <!-- Produção Total -->
-    <div class="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
-        <div class="p-5">
-            <div class="flex items-center">
-                <div class="flex-shrink-0 bg-brand-100 rounded-md p-3">
-                    <svg class="h-6 w-6 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path></svg>
-                </div>
-                <div class="ml-5 w-0 flex-1">
-                    <dl>
-                        <dt class="truncate text-sm font-medium text-slate-500">Produção Safra Atual</dt>
-                        <dd>
-                            <div class="text-2xl font-bold text-slate-900">{{ total_production | default(value="0") }} scs</div>
-                        </dd>
-                    </dl>
-                </div>
-            </div>
-        </div>
-        <div class="bg-slate-50 px-5 py-3 border-t">
-            <div class="text-sm">
-                <a href="/harvests" class="font-medium text-brand-600 hover:text-brand-900">Detalhes da colheita</a>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Gráfico de Produtividade -->
-<div class="mt-8">
-    <div class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200 p-6">
-        <h2 class="text-lg font-medium text-slate-900 mb-4">Evolução de Produtividade (Sacas/ha)</h2>
-        <div class="relative h-72 w-full">
-            <canvas id="prodChart"></canvas>
-        </div>
-    </div>
-</div>
-
-<!-- O gráfico é injetado via Alpine/ChartJS, com os dados da rota -->
+<!-- Autenticação rápida por front-end state (apenas para fallback, backend já exige cookie/token em páginas protegidas) -->
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    const ctx = document.getElementById('prodChart').getContext('2d');
+    if(!localStorage.getItem('auth_token') && !document.cookie.includes('auth_token')) {
+        window.location.href = '/login';
+    }
+</script>
+
+<div class="mb-8">
+    <h1 class="text-3xl font-bold tracking-tight text-slate-900">Dashboard</h1>
+    <p class="mt-2 text-sm text-slate-600">Visão geral do seu negócio cafeeiro.</p>
+</div>
+
+<!-- KPIs -->
+<div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 mb-8">
+    <!-- Card 1 -->
+    <div class="relative overflow-hidden rounded-xl bg-white px-4 pb-12 pt-5 shadow sm:px-6 sm:pt-6 ring-1 ring-slate-200">
+        <dt>
+            <div class="absolute rounded-md bg-brand-500 p-3">
+                <!-- Ícone Custo -->
+                <svg class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+            </div>
+            <p class="ml-16 truncate text-sm font-medium text-slate-500">Custo Médio / Saca</p>
+        </dt>
+        <dd class="ml-16 flex items-baseline pb-6 sm:pb-7">
+            <p class="text-2xl font-semibold text-slate-900">R$ {{ avg_cost }}</p>
+        </dd>
+    </div>
     
-    // Fallback pra zero se a rota ainda não injetar {{ chart_labels | safe }} etc.
-    const labels = {{ chart_labels | default(value="['2022', '2023', '2024']") | safe }};
-    const data = {{ chart_data | default(value="[45, 60, 52]") | safe }};
+    <!-- Card 2 -->
+    <div class="relative overflow-hidden rounded-xl bg-white px-4 pb-12 pt-5 shadow sm:px-6 sm:pt-6 ring-1 ring-slate-200">
+        <dt>
+            <div class="absolute rounded-md bg-brand-500 p-3">
+                <!-- Ícone Saca/Produção -->
+                <svg class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" /></svg>
+            </div>
+            <p class="ml-16 truncate text-sm font-medium text-slate-500">Colheita Anual Estimada</p>
+        </dt>
+        <dd class="ml-16 flex items-baseline pb-6 sm:pb-7">
+            <p class="text-2xl font-semibold text-slate-900">{{ total_production }} sacas</p>
+        </dd>
+    </div>
+
+    <!-- Card 3 -->
+    <div class="relative overflow-hidden rounded-xl bg-white px-4 pb-12 pt-5 shadow sm:px-6 sm:pt-6 ring-1 ring-slate-200">
+        <dt>
+            <div class="absolute rounded-md bg-brand-500 p-3">
+                <!-- Ícone Cotação -->
+                <svg class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" /></svg>
+            </div>
+            <p class="ml-16 truncate text-sm font-medium text-slate-500">Cotação Atual (Arábica)</p>
+        </dt>
+        <dd class="ml-16 flex items-baseline pb-6 sm:pb-7">
+            <p class="text-2xl font-semibold text-slate-900">R$ {{ current_price }}</p>
+        </dd>
+    </div>
+</div>
+
+<!-- Gráficos -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+    <!-- Chart: Histórico de Colheita -->
+    <div class="bg-white p-6 rounded-xl shadow-sm ring-1 ring-slate-200">
+        <h3 class="text-base font-semibold leading-6 text-slate-900 mb-4">Evolução da Colheita</h3>
+        <canvas id="harvestChart" height="200"></canvas>
+    </div>
+
+    <!-- Calls to Action -->
+    <div class="bg-white p-6 rounded-xl shadow-sm ring-1 ring-slate-200">
+        <h3 class="text-base font-semibold leading-6 text-slate-900 mb-4">Ações Rápidas</h3>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <a href="/costs/new" class="relative flex items-center space-x-3 rounded-lg border border-slate-300 bg-white px-6 py-5 shadow-sm focus-within:ring-2 focus-within:ring-brand-500 focus-within:ring-offset-2 hover:border-slate-400">
+                <div class="flex-shrink-0">
+                    <span class="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-red-100">
+                        <svg class="h-6 w-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
+                    </span>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <span class="focus:outline-none">
+                        <span class="absolute inset-0" aria-hidden="true"></span>
+                        <p class="text-sm font-medium text-slate-900">Lançar Custo</p>
+                        <p class="truncate text-sm text-slate-500">Insumos e mão de obra</p>
+                    </span>
+                </div>
+            </a>
+            <a href="/harvests/new" class="relative flex items-center space-x-3 rounded-lg border border-slate-300 bg-white px-6 py-5 shadow-sm focus-within:ring-2 focus-within:ring-brand-500 focus-within:ring-offset-2 hover:border-slate-400">
+                <div class="flex-shrink-0">
+                    <span class="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-yellow-100">
+                        <svg class="h-6 w-6 text-yellow-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
+                    </span>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <span class="focus:outline-none">
+                        <span class="absolute inset-0" aria-hidden="true"></span>
+                        <p class="text-sm font-medium text-slate-900">Registrar Colheita</p>
+                        <p class="truncate text-sm text-slate-500">Volumes diários</p>
+                    </span>
+                </div>
+            </a>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Inicializar Gráfico Mockado com Chart.js
+    const ctx = document.getElementById('harvestChart').getContext('2d');
+    const chartLabels = {{ chart_labels | safe }};
+    const chartData = {{ chart_data | safe }};
     
     new Chart(ctx, {
-        type: 'line',
+        type: 'bar',
         data: {
-            labels: labels,
+            labels: chartLabels,
             datasets: [{
-                label: 'Produtividade Média',
-                data: data,
-                borderColor: '#15803d',
-                backgroundColor: 'rgba(21, 128, 61, 0.1)',
-                fill: true,
-                tension: 0.3,
-                borderWidth: 2,
-                pointBackgroundColor: '#166534'
+                label: 'Sacas Produzidas',
+                data: chartData,
+                backgroundColor: '#166534',
+                borderRadius: 4
             }]
         },
         options: {
             responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { display: false }
-            },
-            scales: {
-                y: { beginAtZero: true }
-            }
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true } }
         }
     });
-});
 </script>
-{% endif %}
 {% endblock %}

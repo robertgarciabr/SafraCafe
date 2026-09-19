@@ -1,0 +1,120 @@
+{% extends "layouts/base.html" %}
+
+{% block title %}Comercialização - SafraCafé{% endblock %}
+
+{% block content %}
+<div class="mb-8 flex justify-between items-end">
+    <div>
+        <h1 class="text-3xl font-bold tracking-tight text-slate-900">Comercialização</h1>
+        <p class="mt-2 text-sm text-slate-600">Acompanhe preços do mercado, sua lista de compradores e histórico de vendas.</p>
+    </div>
+    <div class="flex gap-x-4">
+        <button class="inline-flex items-center justify-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50">
+            Novo Comprador
+        </button>
+        <button class="inline-flex items-center justify-center rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-500">
+            Registrar Venda
+        </button>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 mb-8">
+    <div class="overflow-hidden rounded-xl bg-white px-4 py-5 shadow sm:p-6 ring-1 ring-slate-200 flex flex-col justify-between">
+        <dt class="truncate text-sm font-medium text-slate-500">Cotação Atual (Arábica Tipo 6)</dt>
+        <dd class="mt-1 flex items-baseline justify-between md:block lg:flex">
+            <div class="flex items-baseline text-2xl font-semibold text-slate-900">
+                R$ 980,00
+                <span class="ml-2 text-sm font-medium text-green-600">+2.5%</span>
+            </div>
+            <div class="text-xs text-slate-500">Atualizado hoje</div>
+        </dd>
+    </div>
+    <div class="overflow-hidden rounded-xl bg-white px-4 py-5 shadow sm:p-6 ring-1 ring-slate-200 flex flex-col justify-between">
+        <dt class="truncate text-sm font-medium text-slate-500">Sacas Disponíveis (Estoque)</dt>
+        <dd class="mt-1 flex items-baseline justify-between md:block lg:flex">
+            <div class="flex items-baseline text-2xl font-semibold text-slate-900">
+                450
+            </div>
+            <div class="text-xs text-slate-500">safra atual</div>
+        </dd>
+    </div>
+    <div class="overflow-hidden rounded-xl bg-brand-600 px-4 py-5 shadow sm:p-6 ring-1 ring-slate-200 flex flex-col justify-between text-white">
+        <dt class="truncate text-sm font-medium text-brand-100">Total Faturado</dt>
+        <dd class="mt-1 flex items-baseline justify-between md:block lg:flex">
+            <div class="flex items-baseline text-2xl font-semibold text-white">
+                R$ 147.000,00
+            </div>
+        </dd>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+    <!-- Lista de Compradores -->
+    <div class="lg:col-span-1">
+        <h3 class="text-lg font-medium leading-6 text-slate-900 mb-4">Meus Compradores</h3>
+        <ul role="list" class="divide-y divide-slate-200 overflow-hidden bg-white shadow-sm ring-1 ring-slate-200 sm:rounded-xl">
+            <li class="px-4 py-4 sm:px-6 hover:bg-slate-50 cursor-pointer">
+                <div class="flex items-center justify-between">
+                    <p class="truncate text-sm font-medium text-brand-600">Cooperativa Cooxupé</p>
+                    <div class="ml-2 flex flex-shrink-0">
+                        <span class="inline-flex rounded-full bg-green-100 px-2 text-xs font-semibold leading-5 text-green-800">Ativo</span>
+                    </div>
+                </div>
+                <div class="mt-2 sm:flex sm:justify-between">
+                    <div class="sm:flex">
+                        <p class="flex items-center text-sm text-slate-500">
+                            (35) 9999-0000
+                        </p>
+                    </div>
+                </div>
+            </li>
+            <li class="px-4 py-4 sm:px-6 hover:bg-slate-50 cursor-pointer">
+                <div class="flex items-center justify-between">
+                    <p class="truncate text-sm font-medium text-brand-600">Exportadora CaféBR</p>
+                    <div class="ml-2 flex flex-shrink-0">
+                        <span class="inline-flex rounded-full bg-green-100 px-2 text-xs font-semibold leading-5 text-green-800">Ativo</span>
+                    </div>
+                </div>
+                <div class="mt-2 sm:flex sm:justify-between">
+                    <div class="sm:flex">
+                        <p class="flex items-center text-sm text-slate-500">
+                            (11) 3333-4444
+                        </p>
+                    </div>
+                </div>
+            </li>
+        </ul>
+    </div>
+
+    <!-- Histórico de Vendas -->
+    <div class="lg:col-span-2">
+        <h3 class="text-lg font-medium leading-6 text-slate-900 mb-4">Últimas Vendas</h3>
+        <div class="overflow-hidden bg-white shadow-sm ring-1 ring-slate-200 sm:rounded-xl">
+            <table class="min-w-full divide-y divide-slate-300">
+                <thead class="bg-slate-50">
+                    <tr>
+                        <th scope="col" class="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-slate-900 sm:pl-6">Data</th>
+                        <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-slate-900">Comprador</th>
+                        <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-slate-900">Volume (Sacas)</th>
+                        <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-slate-900">Valor Total</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 bg-white">
+                    <tr>
+                        <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-slate-900 sm:pl-6">10/05/2026</td>
+                        <td class="whitespace-nowrap px-3 py-4 text-sm text-slate-500">Cooperativa Cooxupé</td>
+                        <td class="whitespace-nowrap px-3 py-4 text-sm text-slate-500">100</td>
+                        <td class="whitespace-nowrap px-3 py-4 text-sm text-brand-600 font-semibold">R$ 98.000,00</td>
+                    </tr>
+                    <tr>
+                        <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-slate-900 sm:pl-6">15/04/2026</td>
+                        <td class="whitespace-nowrap px-3 py-4 text-sm text-slate-500">Exportadora CaféBR</td>
+                        <td class="whitespace-nowrap px-3 py-4 text-sm text-slate-500">50</td>
+                        <td class="whitespace-nowrap px-3 py-4 text-sm text-brand-600 font-semibold">R$ 49.000,00</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

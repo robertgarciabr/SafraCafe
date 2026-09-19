@@ -14,7 +14,6 @@ pub struct Params {
     pub plot_id: i64,
 }
 
-/// Helper para obter o ID do usuário interno a partir do JWT
 async fn get_user_id(ctx: &AppContext, auth: &auth::JWT) -> Result<i64> {
     let user = users::Entity::find()
         .filter(users::Column::Pid.eq(auth.claims.pid.clone()))
@@ -24,19 +23,12 @@ async fn get_user_id(ctx: &AppContext, auth: &auth::JWT) -> Result<i64> {
     Ok(user.id)
 }
 
-/// Renderiza a página HTML de listagem de custos
 pub async fn list_view(ViewEngine(v): ViewEngine<TeraView>, auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
     let user_id = get_user_id(&ctx, &auth).await?;
-    
-    // Busca os custos verificando se pertencem a uma fazenda do usuário logado
-    // Em SQL: SELECT costs.* FROM costs INNER JOIN farms ON costs.farm_id = farms.id WHERE farms.user_id = user_id
-    // No SeaORM fazemos find_also_related ou filtramos a tabela.
-    // Pra simplificar, pegamos as farms do user primeiro.
     let user_farms = farms::Entity::find()
         .filter(farms::Column::UserId.eq(user_id))
         .all(&ctx.db)
         .await?;
-        
     let farm_ids: Vec<i64> = user_farms.iter().map(|f| f.id).collect();
     
     let user_costs = costs::Entity::find()
@@ -50,25 +42,29 @@ pub async fn list_view(ViewEngine(v): ViewEngine<TeraView>, auth: auth::JWT, Sta
     format::render().view(&v, "costs/index.html", context)
 }
 
-/// Cria um custo pela API, com verificação de segurança (IDOR)
+pub async fn new_cost_view(ViewEngine(v): ViewEngine<TeraView>, auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+    let user_id = get_user_id(&ctx, &auth).await?;
+    let user_farms = farms::Entity::find()
+        .filter(farms::Column::UserId.eq(user_id))
+        .all(&ctx.db)
+        .await?;
+
+    let context = serde_json::json!({
+        "farms": user_farms
+    });
+    format::render().view(&v, "costs/new.html", context)
+}
+
 pub async fn create(auth: auth::JWT, State(ctx): State<AppContext>, Json(params): Json<Params>) -> Result<Response> {
     let user_id = get_user_id(&ctx, &auth).await?;
-    
-    // SEGURANÇA: Verificar se a farm_id informada realmente pertence ao usuário logado! (Prevenção de IDOR)
     let farm = farms::Entity::find_by_id(params.farm_id).one(&ctx.db).await?
         .ok_or(Error::NotFound)?;
-        
     if farm.user_id != user_id {
         return Err(Error::Unauthorized("Acesso negado à propriedade informada".to_string()));
     }
-    
-    // SEGURANÇA (Business Logic Flaw): Evitar números negativos para não fraudar relatórios contábeis
     if params.amount <= 0.0 {
         return Err(Error::BadRequest("O valor do custo deve ser maior que zero".to_string()));
     }
-    
-    // Obs: Se plot_id for opcional futuramente, a validação muda.
-    // Se plot_id foi enviado, também deveríamos verificar se o plot pertence à farm, mas como já validamos a farm, a injeção do plot causaria apenas lixo nos próprios dados dele.
 
     let mut item = costs::ActiveModel {
         ..Default::default()
@@ -81,12 +77,16 @@ pub async fn create(auth: auth::JWT, State(ctx): State<AppContext>, Json(params)
     item.plot_id = Set(params.plot_id);
 
     let cost = item.insert(&ctx.db).await?;
-    format::json(cost)
+    
+    let mut headers = axum::http::HeaderMap::new();
+    headers.insert("HX-Redirect", axum::http::HeaderValue::from_static("/costs"));
+    Ok((headers, format::json(cost)).into_response())
 }
 
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("costs")
         .add("/", get(list_view))
+        .add("/new", get(new_cost_view))
         .add("/api/costs", post(create))
 }
