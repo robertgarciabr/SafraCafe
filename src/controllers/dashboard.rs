@@ -1,4 +1,4 @@
-use loco_rs::controller::views::TeraView;
+use loco_rs::controller::views::engine::TeraView;
 use loco_rs::prelude::*;
 use serde::{Deserialize, Serialize};
 

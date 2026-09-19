@@ -1,5 +1,5 @@
 use loco_rs::prelude::*;
-use loco_rs::controller::views::TeraView;
+use loco_rs::controller::views::engine::TeraView;
 use serde::{Deserialize, Serialize};
 use crate::models::_entities::farms;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};

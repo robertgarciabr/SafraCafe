@@ -91,6 +91,6 @@ auth:
   # JWT authentication
   jwt:
     # Secret key for token generation and verification
-    secret: 88XxXICN8QS3GhsymY0b
+    secret: <%= get_env(name="JWT_SECRET", default="88XxXICN8QS3GhsymY0b_test_only") %>
     # Token expiration time in seconds
     expiration: 604800 # 7 days

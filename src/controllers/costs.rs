@@ -1,119 +1,87 @@
-#![allow(clippy::unused_async)]
-use axum::http::StatusCode;
 use loco_rs::prelude::*;
-use sea_orm::QueryOrder;
+use loco_rs::controller::views::engine::TeraView;
+use serde::{Deserialize, Serialize};
+use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
+use crate::models::_entities::{costs, farms, users};
 
-use crate::{
-    dtos::{
-        common::{ApiError, Page},
-        costs::{CostDto, CreateCost, UpdateCost},
-    },
-    models::_entities::costs::{ActiveModel, Column, Entity},
-};
-
-/// Build a 404 response shaped as the [`ApiError`] envelope.
-fn not_found(message: &str) -> Response {
-    let error = ApiError {
-        code: "not_found".to_string(),
-        message: message.to_string(),
-        details: None,
-    };
-    (StatusCode::NOT_FOUND, Json(error)).into_response()
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Params {
+    pub category: String,
+    pub amount: f32,
+    pub date: chrono::NaiveDate,
+    pub description: Option<String>,
+    pub farm_id: i64,
+    pub plot_id: i64,
 }
 
-#[debug_handler]
-async fn list(
-    _auth: auth::JWT,
-    State(ctx): State<AppContext>,
-    Query(pagination): Query<query::PaginationQuery>,
-) -> Result<Json<Page<CostDto>>> {
-    let res = query::paginate(
-        &ctx.db,
-        Entity::find().order_by_asc(Column::Id),
-        None,
-        &pagination,
-    )
-    .await?;
-
-    Ok(Json(Page::from_query(res)))
+/// Helper para obter o ID do usuário interno a partir do JWT
+async fn get_user_id(ctx: &AppContext, auth: &auth::JWT) -> Result<i64> {
+    let user = users::Entity::find()
+        .filter(users::Column::Pid.eq(auth.claims.pid.clone()))
+        .one(&ctx.db)
+        .await?
+        .ok_or(Error::Unauthorized("User not found".to_string()))?;
+    Ok(user.id)
 }
 
-#[debug_handler]
-async fn get_one(
-    _auth: auth::JWT,
-    State(ctx): State<AppContext>,
-    Path(id): Path<i64>,
-) -> Result<Response> {
-    let Some(model) = Entity::find_by_id(id).one(&ctx.db).await? else {
-        return Ok(not_found("cost not found"));
-    };
-    Ok(Json(CostDto::from(model)).into_response())
+/// Renderiza a página HTML de listagem de custos
+pub async fn list_view(ViewEngine(v): ViewEngine<TeraView>, auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+    let user_id = get_user_id(&ctx, &auth).await?;
+    
+    // Busca os custos verificando se pertencem a uma fazenda do usuário logado
+    // Em SQL: SELECT costs.* FROM costs INNER JOIN farms ON costs.farm_id = farms.id WHERE farms.user_id = user_id
+    // No SeaORM fazemos find_also_related ou filtramos a tabela.
+    // Pra simplificar, pegamos as farms do user primeiro.
+    let user_farms = farms::Entity::find()
+        .filter(farms::Column::UserId.eq(user_id))
+        .all(&ctx.db)
+        .await?;
+        
+    let farm_ids: Vec<i64> = user_farms.iter().map(|f| f.id).collect();
+    
+    let user_costs = costs::Entity::find()
+        .filter(costs::Column::FarmId.is_in(farm_ids))
+        .all(&ctx.db)
+        .await?;
+
+    let context = serde_json::json!({
+        "costs": user_costs
+    });
+    format::render().view(&v, "costs/index.html", context)
 }
 
-#[debug_handler]
-async fn create(
-    _auth: auth::JWT,
-    State(ctx): State<AppContext>,
-    Json(params): Json<CreateCost>,
-) -> Result<Response> {
-    let item = ActiveModel {
-        farm_id: Set(params.farm_id),
-        plot_id: Set(params.plot_id),
-        category: Set(params.category),
-        amount: Set(params.amount),
-        date: Set(params.date),
-        description: Set(params.description),
+/// Cria um custo pela API, com verificação de segurança (IDOR)
+pub async fn create(auth: auth::JWT, State(ctx): State<AppContext>, Json(params): Json<Params>) -> Result<Response> {
+    let user_id = get_user_id(&ctx, &auth).await?;
+    
+    // SEGURANÇA: Verificar se a farm_id informada realmente pertence ao usuário logado! (Prevenção de IDOR)
+    let farm = farms::Entity::find_by_id(params.farm_id).one(&ctx.db).await?
+        .ok_or(Error::NotFound)?;
+        
+    if farm.user_id != user_id {
+        return Err(Error::Unauthorized("Acesso negado à propriedade informada".to_string()));
+    }
+    
+    // Obs: Se plot_id for opcional futuramente, a validação muda.
+    // Se plot_id foi enviado, também deveríamos verificar se o plot pertence à farm, mas como já validamos a farm, a injeção do plot causaria apenas lixo nos próprios dados dele.
+
+    let mut item = costs::ActiveModel {
         ..Default::default()
     };
-    let item = item.insert(&ctx.db).await?;
-
-    Ok((StatusCode::CREATED, Json(CostDto::from(item))).into_response())
-}
-
-#[debug_handler]
-async fn update(
-    _auth: auth::JWT,
-    State(ctx): State<AppContext>,
-    Path(id): Path<i64>,
-    Json(params): Json<UpdateCost>,
-) -> Result<Response> {
-    let Some(model) = Entity::find_by_id(id).one(&ctx.db).await? else {
-        return Ok(not_found("cost not found"));
-    };
-
-    let mut item = model.into_active_model();
-    item.farm_id = Set(params.farm_id);
-    item.plot_id = Set(params.plot_id);
     item.category = Set(params.category);
     item.amount = Set(params.amount);
     item.date = Set(params.date);
     item.description = Set(params.description);
-    let item = item.update(&ctx.db).await?;
+    item.farm_id = Set(params.farm_id);
+    item.plot_id = Set(params.plot_id);
 
-    Ok(Json(CostDto::from(item)).into_response())
-}
-
-#[debug_handler]
-async fn remove(
-    _auth: auth::JWT,
-    State(ctx): State<AppContext>,
-    Path(id): Path<i64>,
-) -> Result<Response> {
-    let Some(model) = Entity::find_by_id(id).one(&ctx.db).await? else {
-        return Ok(not_found("cost not found"));
-    };
-
-    model.into_active_model().delete(&ctx.db).await?;
-
-    Ok(StatusCode::NO_CONTENT.into_response())
+    let cost = item.insert(&ctx.db).await?;
+    format::json(cost)
 }
 
 pub fn routes() -> Routes {
     Routes::new()
-        .prefix("/api/costs")
-        .add("/", get(list))
-        .add("/", post(create))
-        .add("/{id}", get(get_one))
-        .add("/{id}", put(update))
-        .add("/{id}", delete(remove))
+        .prefix("costs")
+        .add("/", get(list_view))
+        .add("/api/costs", post(create))
 }

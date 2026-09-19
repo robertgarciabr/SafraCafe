@@ -1,121 +1,75 @@
-#![allow(clippy::unused_async)]
-use axum::http::StatusCode;
 use loco_rs::prelude::*;
-use sea_orm::QueryOrder;
+use serde::{Deserialize, Serialize};
+use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
+use crate::models::_entities::{plots, farms, users};
 
-use crate::{
-    dtos::{
-        common::{ApiError, Page},
-        plots::{CreatePlot, PlotDto, UpdatePlot},
-    },
-    models::_entities::plots::{ActiveModel, Column, Entity},
-};
-
-/// Build a 404 response shaped as the [`ApiError`] envelope.
-fn not_found(message: &str) -> Response {
-    let error = ApiError {
-        code: "not_found".to_string(),
-        message: message.to_string(),
-        details: None,
-    };
-    (StatusCode::NOT_FOUND, Json(error)).into_response()
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Params {
+    pub name: String,
+    pub area: f32,
+    pub variety: String,
+    pub planted_year: Option<i64>,
+    pub spacing: Option<String>,
+    pub plants_density: Option<i64>,
+    pub farm_id: i64,
 }
 
-#[debug_handler]
-async fn list(
-    _auth: auth::JWT,
-    State(ctx): State<AppContext>,
-    Query(pagination): Query<query::PaginationQuery>,
-) -> Result<Json<Page<PlotDto>>> {
-    let res = query::paginate(
-        &ctx.db,
-        Entity::find().order_by_asc(Column::Id),
-        None,
-        &pagination,
-    )
-    .await?;
-
-    Ok(Json(Page::from_query(res)))
+async fn get_user_id(ctx: &AppContext, auth: &auth::JWT) -> Result<i64> {
+    let user = users::Entity::find()
+        .filter(users::Column::Pid.eq(auth.claims.pid.clone()))
+        .one(&ctx.db)
+        .await?
+        .ok_or(Error::Unauthorized("User not found".to_string()))?;
+    Ok(user.id)
 }
 
-#[debug_handler]
-async fn get_one(
-    _auth: auth::JWT,
-    State(ctx): State<AppContext>,
-    Path(id): Path<i64>,
-) -> Result<Response> {
-    let Some(model) = Entity::find_by_id(id).one(&ctx.db).await? else {
-        return Ok(not_found("plot not found"));
-    };
-    Ok(Json(PlotDto::from(model)).into_response())
+pub async fn list(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+    let user_id = get_user_id(&ctx, &auth).await?;
+    
+    let user_farms = farms::Entity::find()
+        .filter(farms::Column::UserId.eq(user_id))
+        .all(&ctx.db)
+        .await?;
+        
+    let farm_ids: Vec<i64> = user_farms.iter().map(|f| f.id).collect();
+    
+    let items = plots::Entity::find()
+        .filter(plots::Column::FarmId.is_in(farm_ids))
+        .all(&ctx.db)
+        .await?;
+        
+    format::json(items)
 }
 
-#[debug_handler]
-async fn create(
-    _auth: auth::JWT,
-    State(ctx): State<AppContext>,
-    Json(params): Json<CreatePlot>,
-) -> Result<Response> {
-    let item = ActiveModel {
-        name: Set(params.name),
-        farm_id: Set(params.farm_id),
-        area: Set(params.area),
-        variety: Set(params.variety),
-        planted_year: Set(params.planted_year),
-        spacing: Set(params.spacing),
-        plants_density: Set(params.plants_density),
+pub async fn create(auth: auth::JWT, State(ctx): State<AppContext>, Json(params): Json<Params>) -> Result<Response> {
+    let user_id = get_user_id(&ctx, &auth).await?;
+    
+    // SEGURANÇA (IDOR): O Talhão (plot) só pode ser criado em uma fazenda (farm) do usuário logado
+    let farm = farms::Entity::find_by_id(params.farm_id).one(&ctx.db).await?
+        .ok_or(Error::NotFound)?;
+        
+    if farm.user_id != user_id {
+        return Err(Error::Unauthorized("Você não tem permissão para cadastrar talhões nesta fazenda".to_string()));
+    }
+
+    let mut item = plots::ActiveModel {
         ..Default::default()
     };
-    let item = item.insert(&ctx.db).await?;
-
-    Ok((StatusCode::CREATED, Json(PlotDto::from(item))).into_response())
-}
-
-#[debug_handler]
-async fn update(
-    _auth: auth::JWT,
-    State(ctx): State<AppContext>,
-    Path(id): Path<i64>,
-    Json(params): Json<UpdatePlot>,
-) -> Result<Response> {
-    let Some(model) = Entity::find_by_id(id).one(&ctx.db).await? else {
-        return Ok(not_found("plot not found"));
-    };
-
-    let mut item = model.into_active_model();
     item.name = Set(params.name);
-    item.farm_id = Set(params.farm_id);
     item.area = Set(params.area);
     item.variety = Set(params.variety);
     item.planted_year = Set(params.planted_year);
     item.spacing = Set(params.spacing);
     item.plants_density = Set(params.plants_density);
-    let item = item.update(&ctx.db).await?;
+    item.farm_id = Set(params.farm_id);
 
-    Ok(Json(PlotDto::from(item)).into_response())
-}
-
-#[debug_handler]
-async fn remove(
-    _auth: auth::JWT,
-    State(ctx): State<AppContext>,
-    Path(id): Path<i64>,
-) -> Result<Response> {
-    let Some(model) = Entity::find_by_id(id).one(&ctx.db).await? else {
-        return Ok(not_found("plot not found"));
-    };
-
-    model.into_active_model().delete(&ctx.db).await?;
-
-    Ok(StatusCode::NO_CONTENT.into_response())
+    let plot = item.insert(&ctx.db).await?;
+    format::json(plot)
 }
 
 pub fn routes() -> Routes {
     Routes::new()
-        .prefix("/api/plots")
-        .add("/", get(list))
-        .add("/", post(create))
-        .add("/{id}", get(get_one))
-        .add("/{id}", put(update))
-        .add("/{id}", delete(remove))
+        .prefix("plots")
+        .add("/api/plots", get(list))
+        .add("/api/plots", post(create))
 }
