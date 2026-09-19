@@ -58,25 +58,31 @@ document.getElementById('register-form').addEventListener('submit', async functi
     const msg = document.getElementById('msg');
     
     try {
-        const response = await fetch('/api/auth/register', {
+        const response = await fetch('/auth/register', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ name, email, password })
         });
         
         if (response.ok) {
-            msg.className = "mt-4 text-sm text-green-600 text-center";
-            msg.innerText = "Conta criada com sucesso! Redirecionando para o login...";
+            const data = await response.json();
+            // Já aproveitamos para autenticar diretamente na mesma tela sem precisar relogar!
+            localStorage.setItem('auth_token', data.token);
+            document.cookie = `auth_token=${data.token}; path=/; max-age=86400`;
+            
+            msg.className = "mt-4 text-sm text-green-600 text-center block";
+            msg.innerText = "Conta criada com sucesso! Redirecionando para a Dashboard...";
             msg.classList.remove('hidden');
-            setTimeout(() => window.location.href = '/login', 2000);
+            setTimeout(() => window.location.href = '/', 1000);
         } else {
-            msg.className = "mt-4 text-sm text-red-600 text-center";
-            msg.innerText = "Erro ao criar conta. Verifique os dados.";
+            const errorData = await response.json().catch(() => ({}));
+            msg.className = "mt-4 text-sm text-red-600 text-center block";
+            msg.innerText = errorData.error || "Erro ao criar conta. E-mail já usado ou dados inválidos.";
             msg.classList.remove('hidden');
         }
     } catch (e) {
-        msg.className = "mt-4 text-sm text-red-600 text-center";
-        msg.innerText = "Erro ao criar conta.";
+        msg.className = "mt-4 text-sm text-red-600 text-center block";
+        msg.innerText = "Erro interno ao conectar no servidor.";
         msg.classList.remove('hidden');
     }
 });
