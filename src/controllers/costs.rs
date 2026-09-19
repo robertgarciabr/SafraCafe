@@ -62,6 +62,11 @@ pub async fn create(auth: auth::JWT, State(ctx): State<AppContext>, Json(params)
         return Err(Error::Unauthorized("Acesso negado à propriedade informada".to_string()));
     }
     
+    // SEGURANÇA (Business Logic Flaw): Evitar números negativos para não fraudar relatórios contábeis
+    if params.amount <= 0.0 {
+        return Err(Error::BadRequest("O valor do custo deve ser maior que zero".to_string()));
+    }
+    
     // Obs: Se plot_id for opcional futuramente, a validação muda.
     // Se plot_id foi enviado, também deveríamos verificar se o plot pertence à farm, mas como já validamos a farm, a injeção do plot causaria apenas lixo nos próprios dados dele.
 
