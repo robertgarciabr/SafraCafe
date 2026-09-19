@@ -1,0 +1,85 @@
+{% extends "layouts/base.html" %}
+
+{% block title %}Novo Talhão - SafraCafé{% endblock %}
+
+{% block content %}
+<div class="mb-8 flex items-center justify-between">
+    <div>
+        <h1 class="text-3xl font-bold tracking-tight text-slate-900">Novo Talhão</h1>
+        <p class="mt-2 text-sm text-slate-600">Adicione uma nova área de plantio em sua fazenda.</p>
+    </div>
+    <a href="/plots" class="text-sm font-semibold text-brand-600 hover:text-brand-500">Voltar</a>
+</div>
+
+<div class="bg-white shadow-sm ring-1 ring-slate-200 sm:rounded-xl md:col-span-2">
+    <form hx-post="/plots/api/plots" hx-ext="json-enc" class="px-4 py-6 sm:p-8">
+        <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
+            
+            <div class="sm:col-span-6">
+                <label for="farm_id" class="block text-sm font-medium leading-6 text-slate-900">Fazenda de Destino</label>
+                <div class="mt-2">
+                    <select id="farm_id" name="farm_id" required class="block w-full rounded-md border-0 py-1.5 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-brand-600 sm:max-w-xs sm:text-sm sm:leading-6">
+                        {% for farm in farms %}
+                            <option value="{{ farm.id }}">{{ farm.name }}</option>
+                        {% else %}
+                            <option value="" disabled>Nenhuma fazenda cadastrada</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="sm:col-span-4">
+                <label for="name" class="block text-sm font-medium leading-6 text-slate-900">Nome ou Identificação do Talhão</label>
+                <div class="mt-2">
+                    <input type="text" name="name" id="name" required class="block w-full rounded-md border-0 py-1.5 px-3 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-brand-600 sm:text-sm sm:leading-6" placeholder="Ex: Lado Norte, Talhão 01">
+                </div>
+            </div>
+
+            <div class="sm:col-span-2">
+                <label for="area" class="block text-sm font-medium leading-6 text-slate-900">Área (Hectares)</label>
+                <div class="mt-2">
+                    <input type="number" step="0.01" name="area" id="area" required class="block w-full rounded-md border-0 py-1.5 px-3 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-brand-600 sm:text-sm sm:leading-6" placeholder="2.5">
+                </div>
+            </div>
+
+            <div class="sm:col-span-3">
+                <label for="variety" class="block text-sm font-medium leading-6 text-slate-900">Variedade do Café</label>
+                <div class="mt-2">
+                    <select id="variety" name="variety" required class="block w-full rounded-md border-0 py-1.5 px-3 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-brand-600 sm:text-sm sm:leading-6">
+                        <option value="Conilon (Robusta)">Conilon (Robusta)</option>
+                        <option value="Arábica">Arábica</option>
+                        <option value="Catuaí">Catuaí</option>
+                        <option value="Mundo Novo">Mundo Novo</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="sm:col-span-3">
+                <label for="planted_year" class="block text-sm font-medium leading-6 text-slate-900">Ano de Plantio</label>
+                <div class="mt-2">
+                    <input type="number" name="planted_year" id="planted_year" class="block w-full rounded-md border-0 py-1.5 px-3 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-brand-600 sm:text-sm sm:leading-6" placeholder="Ex: 2018">
+                </div>
+            </div>
+
+            <div class="sm:col-span-3">
+                <label for="spacing" class="block text-sm font-medium leading-6 text-slate-900">Espaçamento (ex: 3x1)</label>
+                <div class="mt-2">
+                    <input type="text" name="spacing" id="spacing" class="block w-full rounded-md border-0 py-1.5 px-3 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-brand-600 sm:text-sm sm:leading-6">
+                </div>
+            </div>
+
+            <div class="sm:col-span-3">
+                <label for="plants_density" class="block text-sm font-medium leading-6 text-slate-900">Densidade (Plantas/ha)</label>
+                <div class="mt-2">
+                    <input type="number" name="plants_density" id="plants_density" class="block w-full rounded-md border-0 py-1.5 px-3 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-brand-600 sm:text-sm sm:leading-6" placeholder="3300">
+                </div>
+            </div>
+            
+        </div>
+        <div class="mt-8 flex items-center justify-end gap-x-6 border-t border-slate-900/10 pt-8">
+            <button type="button" class="text-sm font-semibold leading-6 text-slate-900">Cancelar</button>
+            <button type="submit" class="rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">Salvar Talhão</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

@@ -1,4 +1,5 @@
 use loco_rs::prelude::*;
+use loco_rs::controller::views::engine::TeraView;
 use serde::{Deserialize, Serialize};
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
 use crate::models::_entities::{plots, farms, users};
@@ -23,7 +24,7 @@ async fn get_user_id(ctx: &AppContext, auth: &auth::JWT) -> Result<i64> {
     Ok(user.id)
 }
 
-pub async fn list(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+pub async fn list_view(ViewEngine(v): ViewEngine<TeraView>, auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
     let user_id = get_user_id(&ctx, &auth).await?;
     
     let user_farms = farms::Entity::find()
@@ -33,23 +34,43 @@ pub async fn list(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Resp
         
     let farm_ids: Vec<i64> = user_farms.iter().map(|f| f.id).collect();
     
-    let items = plots::Entity::find()
+    // Busca talhões junto com o nome da fazenda (se usasse find_also_related seria melhor, mas pra MVP listamos cru)
+    let user_plots = plots::Entity::find()
         .filter(plots::Column::FarmId.is_in(farm_ids))
         .all(&ctx.db)
         .await?;
         
-    format::json(items)
+    let context = serde_json::json!({
+        "plots": user_plots
+    });
+    format::render().view(&v, "plots/index.html", context)
+}
+
+pub async fn new_plot_view(ViewEngine(v): ViewEngine<TeraView>, auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+    let user_id = get_user_id(&ctx, &auth).await?;
+    let user_farms = farms::Entity::find()
+        .filter(farms::Column::UserId.eq(user_id))
+        .all(&ctx.db)
+        .await?;
+
+    let context = serde_json::json!({
+        "farms": user_farms
+    });
+    format::render().view(&v, "plots/new.html", context)
 }
 
 pub async fn create(auth: auth::JWT, State(ctx): State<AppContext>, Json(params): Json<Params>) -> Result<Response> {
     let user_id = get_user_id(&ctx, &auth).await?;
     
-    // SEGURANÇA (IDOR): O Talhão (plot) só pode ser criado em uma fazenda (farm) do usuário logado
     let farm = farms::Entity::find_by_id(params.farm_id).one(&ctx.db).await?
         .ok_or(Error::NotFound)?;
         
     if farm.user_id != user_id {
         return Err(Error::Unauthorized("Você não tem permissão para cadastrar talhões nesta fazenda".to_string()));
+    }
+    
+    if params.area <= 0.0 {
+        return Err(Error::BadRequest("A área deve ser maior que zero".to_string()));
     }
 
     let mut item = plots::ActiveModel {
@@ -64,12 +85,17 @@ pub async fn create(auth: auth::JWT, State(ctx): State<AppContext>, Json(params)
     item.farm_id = Set(params.farm_id);
 
     let plot = item.insert(&ctx.db).await?;
-    format::json(plot)
+    // Formulario HTML via HTMX geralmente exige redirecionamento ou fragmento:
+    // Retornamos 200 pro script HTMX interceptar (HX-Redirect na response)
+    let mut headers = axum::http::HeaderMap::new();
+    headers.insert("HX-Redirect", axum::http::HeaderValue::from_static("/plots"));
+    Ok((headers, format::json(plot)).into_response())
 }
 
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("plots")
-        .add("/api/plots", get(list))
+        .add("/", get(list_view))
+        .add("/new", get(new_plot_view))
         .add("/api/plots", post(create))
 }

@@ -15,6 +15,7 @@
     
     <!-- HTMX -->
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <script src="https://unpkg.com/htmx.org/dist/ext/json-enc.js"></script>
     
     <!-- Alpine.js -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.3/dist/cdn.min.js"></script>
@@ -54,6 +55,7 @@
                 <div class="hidden sm:ml-6 sm:flex sm:space-x-8">
                     <a href="/" class="inline-flex items-center border-b-2 border-brand-500 px-1 pt-1 text-sm font-medium text-slate-900">Dashboard</a>
                     <a href="/farms" class="inline-flex items-center border-b-2 border-transparent px-1 pt-1 text-sm font-medium text-slate-500 hover:border-slate-300 hover:text-slate-700">Fazendas</a>
+                    <a href="/plots" class="inline-flex items-center border-b-2 border-transparent px-1 pt-1 text-sm font-medium text-slate-500 hover:border-slate-300 hover:text-slate-700">Talhões</a>
                     <a href="/costs" class="inline-flex items-center border-b-2 border-transparent px-1 pt-1 text-sm font-medium text-slate-500 hover:border-slate-300 hover:text-slate-700">Custos</a>
                     <a href="/sales" class="inline-flex items-center border-b-2 border-transparent px-1 pt-1 text-sm font-medium text-slate-500 hover:border-slate-300 hover:text-slate-700">Comercialização</a>
                 </div>
@@ -70,6 +72,8 @@
                     <div x-show="open" @click.away="open = false" class="absolute top-16 left-0 w-full bg-white shadow-lg py-2 border-t" style="display: none;">
                         <a href="/" class="block px-4 py-2 text-base font-medium text-slate-700 hover:bg-slate-50">Dashboard</a>
                         <a href="/farms" class="block px-4 py-2 text-base font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-800">Fazendas</a>
+                        <a href="/plots" class="block px-4 py-2 text-base font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-800">Talhões</a>
+                    <a href="/plots" class="inline-flex items-center border-b-2 border-transparent px-1 pt-1 text-sm font-medium text-slate-500 hover:border-slate-300 hover:text-slate-700">Talhões</a>
                         <a href="/costs" class="block px-4 py-2 text-base font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-800">Custos</a>
                         <a href="/sales" class="block px-4 py-2 text-base font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-800">Comercialização</a>
                     </div>
@@ -145,6 +149,14 @@
       let data = {};
       evt.detail.requestConfig.parameters.forEach((v, k) => { data[k] = v; });
       window.OfflineSync.saveRecord(path, data);
+    }
+  });
+</script>
+<script>
+  document.body.addEventListener('htmx:configRequest', function(evt) {
+    const token = localStorage.getItem('auth_token') || document.cookie.split('; ').find(row => row.startsWith('auth_token='))?.split('=')[1];
+    if (token) {
+        evt.detail.headers['Authorization'] = 'Bearer ' + token;
     }
   });
 </script>
