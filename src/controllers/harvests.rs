@@ -1,88 +1,102 @@
-#![allow(clippy::unused_async)]
-use axum::http::StatusCode;
 use loco_rs::prelude::*;
-use sea_orm::QueryOrder;
+use loco_rs::controller::views::engine::TeraView;
+use serde::{Deserialize, Serialize};
+use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
+use crate::models::_entities::{harvests, plots, farms, users};
 
-use crate::{
-    dtos::{
-        common::{ApiError, Page},
-        harvests::{CreateHarvest, HarvestDto, UpdateHarvest},
-    },
-    models::_entities::harvests::{ActiveModel, Column, Entity},
-};
-
-/// Build a 404 response shaped as the [`ApiError`] envelope.
-fn not_found(message: &str) -> Response {
-    let error = ApiError {
-        code: "not_found".to_string(),
-        message: message.to_string(),
-        details: None,
-    };
-    (StatusCode::NOT_FOUND, Json(error)).into_response()
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Params {
+    pub plot_id: i64,
+    pub year: String,
+    pub start_date: Option<chrono::NaiveDate>,
+    pub end_date: Option<chrono::NaiveDate>,
+    pub bags_harvested: Option<i64>,
+    pub harvest_type: Option<String>,
+    pub notes: Option<String>,
 }
 
-#[debug_handler]
-async fn list(
-    _auth: auth::JWT,
-    State(ctx): State<AppContext>,
-    Query(pagination): Query<query::PaginationQuery>,
-) -> Result<Json<Page<HarvestDto>>> {
-    let res = query::paginate(
-        &ctx.db,
-        Entity::find().order_by_asc(Column::Id),
-        None,
-        &pagination,
-    )
-    .await?;
-
-    Ok(Json(Page::from_query(res)))
+async fn get_user_id(ctx: &AppContext, auth: &auth::JWT) -> Result<i64> {
+    let user = users::Entity::find()
+        .filter(users::Column::Pid.eq(auth.claims.pid.clone()))
+        .one(&ctx.db)
+        .await?
+        .ok_or(Error::Unauthorized("User not found".to_string()))?;
+    Ok(user.id)
 }
 
-#[debug_handler]
-async fn get_one(
-    _auth: auth::JWT,
-    State(ctx): State<AppContext>,
-    Path(id): Path<i64>,
-) -> Result<Response> {
-    let Some(model) = Entity::find_by_id(id).one(&ctx.db).await? else {
-        return Ok(not_found("harvest not found"));
-    };
-    Ok(Json(HarvestDto::from(model)).into_response())
+pub async fn list_view(ViewEngine(v): ViewEngine<TeraView>, auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+    let user_id = get_user_id(&ctx, &auth).await?;
+    
+    // Buscar fazendas do usuario
+    let user_farms = farms::Entity::find()
+        .filter(farms::Column::UserId.eq(user_id))
+        .all(&ctx.db)
+        .await?;
+    let farm_ids: Vec<i64> = user_farms.iter().map(|f| f.id).collect();
+    
+    // Buscar talhões
+    let user_plots = plots::Entity::find()
+        .filter(plots::Column::FarmId.is_in(farm_ids))
+        .all(&ctx.db)
+        .await?;
+    let plot_ids: Vec<i64> = user_plots.iter().map(|p| p.id).collect();
+    
+    // Buscar colheitas atreladas aos talhões deste usuário
+    let user_harvests = harvests::Entity::find()
+        .filter(harvests::Column::PlotId.is_in(plot_ids))
+        .all(&ctx.db)
+        .await?;
+        
+    let context = serde_json::json!({
+        "harvests": user_harvests
+    });
+    format::render().view(&v, "harvests/index.html", context)
 }
 
-#[debug_handler]
-async fn create(
-    _auth: auth::JWT,
-    State(ctx): State<AppContext>,
-    Json(params): Json<CreateHarvest>,
-) -> Result<Response> {
-    let item = ActiveModel {
-        plot_id: Set(params.plot_id),
-        year: Set(params.year),
-        start_date: Set(params.start_date),
-        end_date: Set(params.end_date),
-        bags_harvested: Set(params.bags_harvested),
-        harvest_type: Set(params.harvest_type),
-        notes: Set(params.notes),
+pub async fn new_harvest_view(ViewEngine(v): ViewEngine<TeraView>, auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+    let user_id = get_user_id(&ctx, &auth).await?;
+    
+    let user_farms = farms::Entity::find()
+        .filter(farms::Column::UserId.eq(user_id))
+        .all(&ctx.db)
+        .await?;
+    let farm_ids: Vec<i64> = user_farms.iter().map(|f| f.id).collect();
+    
+    let user_plots = plots::Entity::find()
+        .filter(plots::Column::FarmId.is_in(farm_ids))
+        .all(&ctx.db)
+        .await?;
+
+    let context = serde_json::json!({
+        "plots": user_plots
+    });
+    format::render().view(&v, "harvests/new.html", context)
+}
+
+pub async fn create(auth: auth::JWT, State(ctx): State<AppContext>, Json(params): Json<Params>) -> Result<Response> {
+    let user_id = get_user_id(&ctx, &auth).await?;
+    
+    // SEGURANÇA (IDOR): A Colheita só pode ser registrada em um talhão (plot) que pertence a uma fazenda (farm) do usuário
+    let plot = plots::Entity::find_by_id(params.plot_id).one(&ctx.db).await?
+        .ok_or(Error::NotFound)?;
+        
+    let farm = farms::Entity::find_by_id(plot.farm_id).one(&ctx.db).await?
+        .ok_or(Error::NotFound)?;
+        
+    if farm.user_id != user_id {
+        return Err(Error::Unauthorized("Acesso negado à propriedade do talhão informado".to_string()));
+    }
+    
+    // Business Logic Validation
+    if let Some(bags) = params.bags_harvested {
+        if bags < 0 {
+            return Err(Error::BadRequest("O total de sacas não pode ser negativo".to_string()));
+        }
+    }
+
+    let mut item = harvests::ActiveModel {
         ..Default::default()
     };
-    let item = item.insert(&ctx.db).await?;
-
-    Ok((StatusCode::CREATED, Json(HarvestDto::from(item))).into_response())
-}
-
-#[debug_handler]
-async fn update(
-    _auth: auth::JWT,
-    State(ctx): State<AppContext>,
-    Path(id): Path<i64>,
-    Json(params): Json<UpdateHarvest>,
-) -> Result<Response> {
-    let Some(model) = Entity::find_by_id(id).one(&ctx.db).await? else {
-        return Ok(not_found("harvest not found"));
-    };
-
-    let mut item = model.into_active_model();
     item.plot_id = Set(params.plot_id);
     item.year = Set(params.year);
     item.start_date = Set(params.start_date);
@@ -90,32 +104,18 @@ async fn update(
     item.bags_harvested = Set(params.bags_harvested);
     item.harvest_type = Set(params.harvest_type);
     item.notes = Set(params.notes);
-    let item = item.update(&ctx.db).await?;
 
-    Ok(Json(HarvestDto::from(item)).into_response())
-}
-
-#[debug_handler]
-async fn remove(
-    _auth: auth::JWT,
-    State(ctx): State<AppContext>,
-    Path(id): Path<i64>,
-) -> Result<Response> {
-    let Some(model) = Entity::find_by_id(id).one(&ctx.db).await? else {
-        return Ok(not_found("harvest not found"));
-    };
-
-    model.into_active_model().delete(&ctx.db).await?;
-
-    Ok(StatusCode::NO_CONTENT.into_response())
+    let harvest = item.insert(&ctx.db).await?;
+    
+    let mut headers = axum::http::HeaderMap::new();
+    headers.insert("HX-Redirect", axum::http::HeaderValue::from_static("/harvests"));
+    Ok((headers, format::json(harvest)).into_response())
 }
 
 pub fn routes() -> Routes {
     Routes::new()
-        .prefix("/api/harvests")
-        .add("/", get(list))
-        .add("/", post(create))
-        .add("/{id}", get(get_one))
-        .add("/{id}", put(update))
-        .add("/{id}", delete(remove))
+        .prefix("harvests")
+        .add("/", get(list_view))
+        .add("/new", get(new_harvest_view))
+        .add("/api/harvests", post(create))
 }

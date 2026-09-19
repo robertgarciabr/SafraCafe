@@ -1,0 +1,84 @@
+{% extends "layouts/base.html" %}
+
+{% block title %}Registrar Colheita - SafraCafé{% endblock %}
+
+{% block content %}
+<div class="mb-8 flex items-center justify-between">
+    <div>
+        <h1 class="text-3xl font-bold tracking-tight text-slate-900">Registrar Colheita</h1>
+        <p class="mt-2 text-sm text-slate-600">Preencha os dados do volume colhido no talhão.</p>
+    </div>
+    <a href="/harvests" class="text-sm font-semibold text-brand-600 hover:text-brand-500">Voltar</a>
+</div>
+
+<div class="bg-white shadow-sm ring-1 ring-slate-200 sm:rounded-xl md:col-span-2">
+    <form hx-post="/harvests/api/harvests" hx-ext="json-enc" class="px-4 py-6 sm:p-8">
+        <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
+            
+            <div class="sm:col-span-6">
+                <label for="plot_id" class="block text-sm font-medium leading-6 text-slate-900">Talhão de Origem</label>
+                <div class="mt-2">
+                    <select id="plot_id" name="plot_id" required class="block w-full rounded-md border-0 py-1.5 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-brand-600 sm:max-w-xs sm:text-sm sm:leading-6">
+                        {% for plot in plots %}
+                            <option value="{{ plot.id }}">{{ plot.name }} ({{ plot.variety }})</option>
+                        {% else %}
+                            <option value="" disabled>Nenhum talhão cadastrado</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="sm:col-span-3">
+                <label for="year" class="block text-sm font-medium leading-6 text-slate-900">Ano da Safra</label>
+                <div class="mt-2">
+                    <input type="text" name="year" id="year" required class="block w-full rounded-md border-0 py-1.5 px-3 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-brand-600 sm:text-sm sm:leading-6" placeholder="Ex: 2026/2027">
+                </div>
+            </div>
+
+            <div class="sm:col-span-3">
+                <label for="bags_harvested" class="block text-sm font-medium leading-6 text-slate-900">Quantidade (Sacas)</label>
+                <div class="mt-2">
+                    <input type="number" name="bags_harvested" id="bags_harvested" required class="block w-full rounded-md border-0 py-1.5 px-3 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-brand-600 sm:text-sm sm:leading-6" placeholder="Ex: 150">
+                </div>
+            </div>
+
+            <div class="sm:col-span-3">
+                <label for="start_date" class="block text-sm font-medium leading-6 text-slate-900">Data de Início (opcional)</label>
+                <div class="mt-2">
+                    <input type="date" name="start_date" id="start_date" class="block w-full rounded-md border-0 py-1.5 px-3 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-brand-600 sm:text-sm sm:leading-6">
+                </div>
+            </div>
+
+            <div class="sm:col-span-3">
+                <label for="end_date" class="block text-sm font-medium leading-6 text-slate-900">Data de Término (opcional)</label>
+                <div class="mt-2">
+                    <input type="date" name="end_date" id="end_date" class="block w-full rounded-md border-0 py-1.5 px-3 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-brand-600 sm:text-sm sm:leading-6">
+                </div>
+            </div>
+
+            <div class="sm:col-span-3">
+                <label for="harvest_type" class="block text-sm font-medium leading-6 text-slate-900">Tipo de Colheita</label>
+                <div class="mt-2">
+                    <select id="harvest_type" name="harvest_type" class="block w-full rounded-md border-0 py-1.5 px-3 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-brand-600 sm:text-sm sm:leading-6">
+                        <option value="Manual">Manual</option>
+                        <option value="Mecanizada">Mecanizada</option>
+                        <option value="Semi-Mecanizada">Semi-Mecanizada</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="sm:col-span-6">
+                <label for="notes" class="block text-sm font-medium leading-6 text-slate-900">Observações (opcional)</label>
+                <div class="mt-2">
+                    <textarea id="notes" name="notes" rows="3" class="block w-full rounded-md border-0 py-1.5 px-3 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-brand-600 sm:text-sm sm:leading-6" placeholder="Condições do clima, qualidade dos grãos..."></textarea>
+                </div>
+            </div>
+            
+        </div>
+        <div class="mt-8 flex items-center justify-end gap-x-6 border-t border-slate-900/10 pt-8">
+            <button type="button" class="text-sm font-semibold leading-6 text-slate-900">Cancelar</button>
+            <button type="submit" class="rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">Registrar Colheita</button>
+        </div>
+    </form>
+</div>
+{% endblock %}
