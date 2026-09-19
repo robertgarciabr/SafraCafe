@@ -1,0 +1,16 @@
+{
+  "name": "SafraCafé",
+  "short_name": "SafraCafé",
+  "description": "Gestão de safra e comercialização para cafeicultores.",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#1e293b",
+  "theme_color": "#15803d",
+  "icons": [
+    {
+      "src": "/static/icon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ]
+}

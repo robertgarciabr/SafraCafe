@@ -1,0 +1,30 @@
+#![allow(elided_lifetimes_in_paths)]
+#![allow(clippy::wildcard_imports)]
+pub use sea_orm_migration::prelude::*;
+mod m20220101_000001_users;
+
+mod m20260919_193707_farms;
+mod m20260919_194248_plots;
+mod m20260919_200403_harvests;
+mod m20260919_200536_costs;
+mod m20260919_200701_buyers;
+mod m20260919_200819_price_quotes;
+mod m20260919_201114_sales;
+pub struct Migrator;
+
+#[async_trait::async_trait]
+impl MigratorTrait for Migrator {
+    fn migrations() -> Vec<Box<dyn MigrationTrait>> {
+        vec![
+            Box::new(m20220101_000001_users::Migration),
+            Box::new(m20260919_193707_farms::Migration),
+            Box::new(m20260919_194248_plots::Migration),
+            Box::new(m20260919_200403_harvests::Migration),
+            Box::new(m20260919_200536_costs::Migration),
+            Box::new(m20260919_200701_buyers::Migration),
+            Box::new(m20260919_200819_price_quotes::Migration),
+            Box::new(m20260919_201114_sales::Migration),
+            // inject-above (do not remove this comment)
+        ]
+    }
+}
