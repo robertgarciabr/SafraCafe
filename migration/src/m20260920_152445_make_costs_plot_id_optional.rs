@@ -40,7 +40,8 @@ impl MigrationTrait for Migration {
         db.execute_unprepared("DROP TABLE costs").await?;
 
         // 4. Renomeia
-        db.execute_unprepared("ALTER TABLE costs_new RENAME TO costs").await?;
+        db.execute_unprepared("ALTER TABLE costs_new RENAME TO costs")
+            .await?;
 
         Ok(())
     }
@@ -71,7 +72,8 @@ impl MigrationTrait for Migration {
         .await?;
 
         db.execute_unprepared("DROP TABLE costs").await?;
-        db.execute_unprepared("ALTER TABLE costs_old RENAME TO costs").await?;
+        db.execute_unprepared("ALTER TABLE costs_old RENAME TO costs")
+            .await?;
 
         Ok(())
     }

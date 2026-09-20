@@ -5,6 +5,8 @@ pub mod prelude;
 pub mod buyers;
 pub mod costs;
 pub mod farms;
+pub mod harvest_pickings;
+pub mod harvesters;
 pub mod harvests;
 pub mod plots;
 pub mod price_quotes;

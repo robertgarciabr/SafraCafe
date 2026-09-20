@@ -10,6 +10,7 @@ pub mod buyers;
 pub mod dashboard;
 pub mod farms;
 pub mod frontend_auth;
+pub mod pickings;
 pub mod reports;
 pub mod sales;
 pub mod sync;

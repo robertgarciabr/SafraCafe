@@ -647,7 +647,8 @@ async fn test_crud_deletions_and_global_farm_cost() {
             }))
             .await;
         assert_eq!(res_cost_global.status_code(), 200);
-        let cost_global_json: serde_json::Value = serde_json::from_str(&res_cost_global.text()).unwrap();
+        let cost_global_json: serde_json::Value =
+            serde_json::from_str(&res_cost_global.text()).unwrap();
         let cost_id = cost_global_json["id"].as_i64().unwrap();
 
         // 3. User B tenta deletar o custo de User A -> DEVE RETORNAR 401 Unauthorized
@@ -760,4 +761,115 @@ async fn test_csv_reports_export_with_idor_isolation() {
     .await;
 }
 
+#[tokio::test]
+#[serial_test::serial]
+async fn test_harvester_and_picking_with_idor_protection() {
+    request::<App, _, _>(|req, ctx| async move {
+        let (_user_a, token_a) = create_and_login_user(&req, &ctx, "panha_a@test.com").await;
+        let (_user_b, token_b) = create_and_login_user(&req, &ctx, "panha_b@test.com").await;
+
+        // 1. User A cadastra um apanhador
+        let res_worker_a = req
+            .post("/api/harvesters")
+            .add_header(
+                prepare_data::auth_header(&token_a).0,
+                prepare_data::auth_header(&token_a).1,
+            )
+            .json(&json!({
+                "name": "Tião da Colheita",
+                "document": "12345678900",
+                "daily_rate": 120.0
+            }))
+            .await;
+        assert_eq!(res_worker_a.status_code(), 200);
+        let worker_json: serde_json::Value = serde_json::from_str(&res_worker_a.text()).unwrap();
+        let worker_id_a = worker_json["id"].as_i64().unwrap();
+
+        // 2. User A cadastra fazenda, talhão e colheita
+        let res_farm = req
+            .post("/farms/api/farms")
+            .add_header(
+                prepare_data::auth_header(&token_a).0,
+                prepare_data::auth_header(&token_a).1,
+            )
+            .json(&json!({
+                "name": "Fazenda Panha",
+                "municipality": "Iúna",
+                "total_area": 15.0
+            }))
+            .await;
+        let farm_json: serde_json::Value = serde_json::from_str(&res_farm.text()).unwrap();
+        let farm_id = farm_json["id"].as_i64().unwrap();
+
+        let res_plot = req
+            .post("/plots/api/plots")
+            .add_header(
+                prepare_data::auth_header(&token_a).0,
+                prepare_data::auth_header(&token_a).1,
+            )
+            .json(&json!({
+                "name": "Talhão Panha 1",
+                "area": 5.0,
+                "variety": "Catuaí 81",
+                "farm_id": farm_id
+            }))
+            .await;
+        let plot_json: serde_json::Value = serde_json::from_str(&res_plot.text()).unwrap();
+        let plot_id = plot_json["id"].as_i64().unwrap();
+
+        let res_harvest = req
+            .post("/harvests/api/harvests")
+            .add_header(
+                prepare_data::auth_header(&token_a).0,
+                prepare_data::auth_header(&token_a).1,
+            )
+            .json(&json!({
+                "plot_id": plot_id,
+                "year": "2024",
+                "bags_harvested": 100
+            }))
+            .await;
+        let harvest_json: serde_json::Value = serde_json::from_str(&res_harvest.text()).unwrap();
+        let harvest_id = harvest_json["id"].as_i64().unwrap();
+
+        // 3. User B tenta apontar panha no apanhador do User A -> DEVE FALHAR (401)
+        let res_picking_attack = req
+            .post("/api/pickings")
+            .add_header(
+                prepare_data::auth_header(&token_b).0,
+                prepare_data::auth_header(&token_b).1,
+            )
+            .json(&json!({
+                "harvester_id": worker_id_a,
+                "harvest_id": harvest_id,
+                "date": "2024-06-20",
+                "volume_units": 10.0,
+                "unit_price": 30.0,
+                "advances": 0.0
+            }))
+            .await;
+        assert_eq!(res_picking_attack.status_code(), 401);
+
+        // 4. User A aponta panha com sucesso (10 latas a R$ 30, com R$ 50 de adiantamento)
+        let res_picking_ok = req
+            .post("/api/pickings")
+            .add_header(
+                prepare_data::auth_header(&token_a).0,
+                prepare_data::auth_header(&token_a).1,
+            )
+            .json(&json!({
+                "harvester_id": worker_id_a,
+                "harvest_id": harvest_id,
+                "date": "2024-06-20",
+                "volume_units": 10.0,
+                "unit_price": 30.0,
+                "advances": 50.0
+            }))
+            .await;
+        assert_eq!(res_picking_ok.status_code(), 200);
+        let picking_json: serde_json::Value = serde_json::from_str(&res_picking_ok.text()).unwrap();
+        assert_eq!(picking_json["total_due"].as_f64().unwrap(), 250.0); // 10 * 30 - 50 = 250
+    })
+    .await;
+}
 

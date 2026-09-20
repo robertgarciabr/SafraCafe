@@ -3,6 +3,8 @@
 pub use super::buyers::Entity as Buyers;
 pub use super::costs::Entity as Costs;
 pub use super::farms::Entity as Farms;
+pub use super::harvest_pickings::Entity as HarvestPickings;
+pub use super::harvesters::Entity as Harvesters;
 pub use super::harvests::Entity as Harvests;
 pub use super::plots::Entity as Plots;
 pub use super::price_quotes::Entity as PriceQuotes;

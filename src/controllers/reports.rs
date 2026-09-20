@@ -53,10 +53,7 @@ pub async fn reports_view(
 }
 
 /// Exportação CSV de Lançamentos de Custos (com validação estrita de IDOR)
-pub async fn export_costs_csv(
-    auth: auth::JWT,
-    State(ctx): State<AppContext>,
-) -> Result<Response> {
+pub async fn export_costs_csv(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
     let user_id = get_user_id(&ctx, &auth).await?;
 
     let user_farms = farms::Entity::find()
@@ -73,7 +70,10 @@ pub async fn export_costs_csv(
     let mut csv_content = String::from("id,data,categoria,valor,fazenda_id,talhao_id,descricao\n");
     for c in user_costs {
         let desc = c.description.unwrap_or_default().replace(',', ";");
-        let plot_str = c.plot_id.map(|p| p.to_string()).unwrap_or_else(|| "Geral".to_string());
+        let plot_str = c
+            .plot_id
+            .map(|p| p.to_string())
+            .unwrap_or_else(|| "Geral".to_string());
         csv_content.push_str(&format!(
             "{},{},{},{:.2},{},{},\"{}\"\n",
             c.id, c.date, c.category, c.amount, c.farm_id, plot_str, desc
@@ -87,17 +87,16 @@ pub async fn export_costs_csv(
     );
     headers.insert(
         header::CONTENT_DISPOSITION,
-        "attachment; filename=\"safracafe_custos.csv\"".parse().unwrap(),
+        "attachment; filename=\"safracafe_custos.csv\""
+            .parse()
+            .unwrap(),
     );
 
     Ok((headers, csv_content).into_response())
 }
 
 /// Exportação CSV de Histórico de Vendas (com validação estrita de IDOR)
-pub async fn export_sales_csv(
-    auth: auth::JWT,
-    State(ctx): State<AppContext>,
-) -> Result<Response> {
+pub async fn export_sales_csv(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
     let user_id = get_user_id(&ctx, &auth).await?;
 
     let user_farms = farms::Entity::find()
@@ -123,7 +122,9 @@ pub async fn export_sales_csv(
         .all(&ctx.db)
         .await?;
 
-    let mut csv_content = String::from("id,data,colheita_id,comprador_id,sacas_vendidas,preco_unitario,valor_total\n");
+    let mut csv_content = String::from(
+        "id,data,colheita_id,comprador_id,sacas_vendidas,preco_unitario,valor_total\n",
+    );
     for s in user_sales {
         let total = (s.bags_sold as f32) * s.price;
         csv_content.push_str(&format!(
@@ -139,7 +140,9 @@ pub async fn export_sales_csv(
     );
     headers.insert(
         header::CONTENT_DISPOSITION,
-        "attachment; filename=\"safracafe_vendas.csv\"".parse().unwrap(),
+        "attachment; filename=\"safracafe_vendas.csv\""
+            .parse()
+            .unwrap(),
     );
 
     Ok((headers, csv_content).into_response())
@@ -169,12 +172,19 @@ pub async fn export_harvests_csv(
         .all(&ctx.db)
         .await?;
 
-    let mut csv_content = String::from("id,ano_safra,talhao_id,sacas_colhidas,tipo_colheita,inicio,fim\n");
+    let mut csv_content =
+        String::from("id,ano_safra,talhao_id,sacas_colhidas,tipo_colheita,inicio,fim\n");
     for h in user_harvests {
         let bags = h.bags_harvested.unwrap_or(0);
         let h_type = h.harvest_type.unwrap_or_else(|| "Manual".to_string());
-        let start = h.start_date.map(|d| d.to_string()).unwrap_or_else(|| "-".to_string());
-        let end = h.end_date.map(|d| d.to_string()).unwrap_or_else(|| "-".to_string());
+        let start = h
+            .start_date
+            .map(|d| d.to_string())
+            .unwrap_or_else(|| "-".to_string());
+        let end = h
+            .end_date
+            .map(|d| d.to_string())
+            .unwrap_or_else(|| "-".to_string());
         csv_content.push_str(&format!(
             "{},{},{},{},{},{},{}\n",
             h.id, h.year, h.plot_id, bags, h_type, start, end
@@ -188,7 +198,9 @@ pub async fn export_harvests_csv(
     );
     headers.insert(
         header::CONTENT_DISPOSITION,
-        "attachment; filename=\"safracafe_colheitas.csv\"".parse().unwrap(),
+        "attachment; filename=\"safracafe_colheitas.csv\""
+            .parse()
+            .unwrap(),
     );
 
     Ok((headers, csv_content).into_response())
