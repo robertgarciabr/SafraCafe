@@ -29,10 +29,15 @@
             </div>
 
             <div class="sm:col-span-6">
-                <label for="plot_id" class="block text-sm font-medium leading-6 text-slate-900">Talhão (ID)</label>
+                <label for="plot_id" class="block text-sm font-medium leading-6 text-slate-900">Talhão</label>
                 <div class="mt-2">
-                    <input type="number" name="plot_id" id="plot_id" required class="block w-full rounded-md border-0 py-1.5 px-3 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-brand-600 sm:max-w-xs sm:text-sm sm:leading-6" placeholder="Ex: 1">
-                    <p class="mt-1 text-xs text-slate-500">Temporariamente use o ID. Será refatorado para select iterativo.</p>
+                    <select id="plot_id" name="plot_id" required class="block w-full rounded-md border-0 py-1.5 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-brand-600 sm:max-w-xs sm:text-sm sm:leading-6 px-3">
+                        {% for plot in plots %}
+                            <option value="{{ plot.id }}">{{ plot.name }} ({{ plot.variety }})</option>
+                        {% else %}
+                            <option value="" disabled>Nenhum talhão cadastrado</option>
+                        {% endfor %}
+                    </select>
                 </div>
             </div>
 

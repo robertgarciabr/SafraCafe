@@ -1,4 +1,4 @@
-use crate::models::_entities::{costs, farms, users};
+use crate::models::_entities::{costs, farms, plots, users};
 use loco_rs::controller::views::engine::TeraView;
 use loco_rs::prelude::*;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
@@ -51,9 +51,16 @@ pub async fn new_cost_view(
         .filter(farms::Column::UserId.eq(user_id))
         .all(&ctx.db)
         .await?;
+    let farm_ids: Vec<i64> = user_farms.iter().map(|f| f.id).collect();
+
+    let user_plots = plots::Entity::find()
+        .filter(plots::Column::FarmId.is_in(farm_ids))
+        .all(&ctx.db)
+        .await?;
 
     let context = serde_json::json!({
-        "farms": user_farms
+        "farms": user_farms,
+        "plots": user_plots
     });
     format::render().view(&v, "costs/new.html", context)
 }

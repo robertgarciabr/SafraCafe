@@ -243,4 +243,27 @@
 
     resetarTimer();
   })();
+
+  // ── Global HTMX UX: Redirecionamento e Tratamento de Erros ───────────────────
+  document.body.addEventListener('htmx:afterRequest', function(evt) {
+    // Se a resposta vier com cabeçalho HX-Redirect, o HTMX nativo já redireciona.
+    // Para APIs que respondem 200/201 mas o formulário é postado via hx-post:
+    const path = evt.detail.requestConfig?.path || '';
+    if (evt.detail.successful) {
+      if (path === '/plots/api/plots') {
+        window.location.href = '/plots';
+      } else if (path === '/harvests/api/harvests') {
+        window.location.href = '/harvests';
+      } else if (path === '/costs/api/costs') {
+        window.location.href = '/costs';
+      }
+    } else if (evt.detail.failed) {
+      let msg = 'Ocorreu um erro ao processar a solicitação.';
+      try {
+        const res = JSON.parse(evt.detail.xhr.responseText);
+        msg = res.error || res.message || res.description || msg;
+      } catch (e) {}
+      alert('Erro: ' + msg);
+    }
+  });
 </script>
