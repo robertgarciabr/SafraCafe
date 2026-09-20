@@ -3,7 +3,7 @@ use loco_rs::prelude::*;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
 use serde::{Deserialize, Serialize};
 
-use crate::models::_entities::{costs, farms, harvests, plots, sales, users};
+use crate::models::_entities::{costs, farms, harvests, plots, users};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SyncRecord {
@@ -99,7 +99,9 @@ pub async fn sync_batch(
             }
         } else {
             failed += 1;
-            errors.push(format!("Tipo de registro desconhecido para sincronização: {endpoint}"));
+            errors.push(format!(
+                "Tipo de registro desconhecido para sincronização: {endpoint}"
+            ));
         }
     }
 
@@ -141,22 +143,15 @@ async fn process_cost_record(
         return Err("O valor do custo deve ser maior que zero".to_string());
     }
 
-    let category = data["category"]
-        .as_str()
-        .unwrap_or("Outros")
-        .to_string();
+    let category = data["category"].as_str().unwrap_or("Outros").to_string();
 
-    let date_str = data["date"]
-        .as_str()
-        .ok_or("date ausente")?;
+    let date_str = data["date"].as_str().ok_or("date ausente")?;
 
     let date = date_str
         .parse::<chrono::NaiveDate>()
         .map_err(|e| format!("Formato de data inválido (use YYYY-MM-DD): {e}"))?;
 
-    let description = data["description"]
-        .as_str()
-        .map(|s| s.to_string());
+    let description = data["description"].as_str().map(|s| s.to_string());
 
     let item = costs::ActiveModel {
         category: Set(category),
@@ -164,7 +159,7 @@ async fn process_cost_record(
         date: Set(date),
         description: Set(description),
         farm_id: Set(farm_id),
-        plot_id: Set(plot_id),
+        plot_id: Set(Some(plot_id)),
         ..Default::default()
     };
 
@@ -189,27 +184,24 @@ async fn process_harvest_record(
         return Err("Acesso negado ao talhão informado na colheita".to_string());
     }
 
-    let year = data["year"]
-        .as_str()
-        .ok_or("year ausente")?
-        .to_string();
+    let year = data["year"].as_str().ok_or("year ausente")?.to_string();
 
     let bags_harvested = data["bags_harvested"]
         .as_i64()
-        .or_else(|| data["bags_harvested"].as_str().and_then(|s| s.parse::<i64>().ok()))
+        .or_else(|| {
+            data["bags_harvested"]
+                .as_str()
+                .and_then(|s| s.parse::<i64>().ok())
+        })
         .unwrap_or(0);
 
     if bags_harvested < 0 {
         return Err("A quantidade de sacas não pode ser negativa".to_string());
     }
 
-    let harvest_type = data["harvest_type"]
-        .as_str()
-        .map(|s| s.to_string());
+    let harvest_type = data["harvest_type"].as_str().map(|s| s.to_string());
 
-    let notes = data["notes"]
-        .as_str()
-        .map(|s| s.to_string());
+    let notes = data["notes"].as_str().map(|s| s.to_string());
 
     let item = harvests::ActiveModel {
         plot_id: Set(plot_id),
@@ -260,19 +252,20 @@ async fn process_plot_record(
         return Err("A área do talhão deve ser maior que zero".to_string());
     }
 
-    let variety = data["variety"]
-        .as_str()
-        .unwrap_or("Conilon")
-        .to_string();
+    let variety = data["variety"].as_str().unwrap_or("Conilon").to_string();
 
-    let planted_year = data["planted_year"]
-        .as_i64()
-        .or_else(|| data["planted_year"].as_str().and_then(|s| s.parse::<i64>().ok()));
+    let planted_year = data["planted_year"].as_i64().or_else(|| {
+        data["planted_year"]
+            .as_str()
+            .and_then(|s| s.parse::<i64>().ok())
+    });
 
     let spacing = data["spacing"].as_str().map(|s| s.to_string());
-    let plants_density = data["plants_density"]
-        .as_i64()
-        .or_else(|| data["plants_density"].as_str().and_then(|s| s.parse::<i64>().ok()));
+    let plants_density = data["plants_density"].as_i64().or_else(|| {
+        data["plants_density"]
+            .as_str()
+            .and_then(|s| s.parse::<i64>().ok())
+    });
 
     let item = plots::ActiveModel {
         name: Set(name),
@@ -314,7 +307,11 @@ async fn process_farm_record(
 
     let total_area = data["total_area"]
         .as_f64()
-        .or_else(|| data["total_area"].as_str().and_then(|s| s.parse::<f64>().ok()))
+        .or_else(|| {
+            data["total_area"]
+                .as_str()
+                .and_then(|s| s.parse::<f64>().ok())
+        })
         .ok_or("total_area ausente ou inválida")? as f32;
 
     if total_area <= 0.0 {
@@ -337,7 +334,5 @@ async fn process_farm_record(
 }
 
 pub fn routes() -> Routes {
-    Routes::new()
-        .prefix("api/sync")
-        .add("/", post(sync_batch))
+    Routes::new().prefix("api/sync").add("/", post(sync_batch))
 }

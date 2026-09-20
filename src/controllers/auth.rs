@@ -229,8 +229,7 @@ async fn login(
         .or_else(|_| unauthorized("unauthorized!"))?;
 
     // 4. Cria Refresh Token seguro com rotação
-    let (_model, refresh_token) =
-        refresh_tokens::Model::create_for_user(&ctx.db, user.id).await?;
+    let (_model, refresh_token) = refresh_tokens::Model::create_for_user(&ctx.db, user.id).await?;
 
     format::json(LoginResponse::with_refresh(
         &user,
@@ -278,9 +277,14 @@ async fn logout(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Respon
     refresh_tokens::Model::revoke_all_for_user(&ctx.db, user_id).await?;
 
     // 2. Incrementa token_version no banco (invalida todos os Access Tokens JWT imediatamente)
-    user.into_active_model().invalidate_sessions(&ctx.db).await?;
+    user.into_active_model()
+        .invalidate_sessions(&ctx.db)
+        .await?;
 
-    tracing::info!(user_id = user_id, "Logout server-side executado com sucesso");
+    tracing::info!(
+        user_id = user_id,
+        "Logout server-side executado com sucesso"
+    );
     format::json(serde_json::json!({
         "status": "success",
         "message": "Sessão encerrada com sucesso no servidor."
@@ -301,7 +305,11 @@ async fn current(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Respo
     }
 
     // Atualiza atividade no servidor
-    let _ = user.clone().into_active_model().touch_activity(&ctx.db).await;
+    let _ = user
+        .clone()
+        .into_active_model()
+        .touch_activity(&ctx.db)
+        .await;
 
     format::json(CurrentResponse::new(&user))
 }

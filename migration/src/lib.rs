@@ -11,6 +11,7 @@ mod m20260919_200701_buyers;
 mod m20260919_200819_price_quotes;
 mod m20260919_201114_sales;
 mod m20260920_130800_add_auth_security_features;
+mod m20260920_152445_make_costs_plot_id_optional;
 pub struct Migrator;
 
 #[async_trait::async_trait]
@@ -26,6 +27,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20260919_200819_price_quotes::Migration),
             Box::new(m20260919_201114_sales::Migration),
             Box::new(m20260920_130800_add_auth_security_features::Migration),
+            Box::new(m20260920_152445_make_costs_plot_id_optional::Migration),
             // inject-above (do not remove this comment)
         ]
     }

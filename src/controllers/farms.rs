@@ -1,7 +1,7 @@
 use crate::models::_entities::{farms, users};
 use loco_rs::controller::views::engine::TeraView;
 use loco_rs::prelude::*;
-use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
+use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, ModelTrait, QueryFilter, Set};
 use serde::{Deserialize, Serialize};
 async fn get_user_id(ctx: &AppContext, auth: &auth::JWT) -> Result<i64> {
     let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
@@ -78,10 +78,30 @@ pub async fn create(
     Ok((headers, format::json(farm)).into_response())
 }
 
+pub async fn remove(
+    auth: auth::JWT,
+    State(ctx): State<AppContext>,
+    Path(id): Path<i64>,
+) -> Result<Response> {
+    let user_id = get_user_id(&ctx, &auth).await?;
+    let farm = farms::Entity::find_by_id(id)
+        .one(&ctx.db)
+        .await?
+        .ok_or(Error::NotFound)?;
+    if farm.user_id != user_id {
+        return Err(Error::Unauthorized(
+            "Acesso negado à propriedade informada".to_string(),
+        ));
+    }
+    farm.delete(&ctx.db).await?;
+    format::json(serde_json::json!({ "ok": true }))
+}
+
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("farms")
         .add("/", get(list_view))
         .add("/new", get(new_farm_view))
         .add("/api/farms", post(create))
+        .add("/api/farms/{id}", delete(remove))
 }

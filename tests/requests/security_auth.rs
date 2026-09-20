@@ -61,7 +61,10 @@ async fn test_brute_force_account_lockout() {
             .json(&json!({ "email": email, "password": password }))
             .await;
 
-        println!("Texto retornado ao tentar logar com conta bloqueada: {}", res_locked.text());
+        println!(
+            "Texto retornado ao tentar logar com conta bloqueada: {}",
+            res_locked.text()
+        );
         assert_eq!(
             res_locked.status_code(),
             400,
@@ -92,7 +95,9 @@ async fn test_refresh_token_rotation_and_revocation() {
 
         assert_eq!(login_res.status_code(), 200);
         let login_data: LoginResponse = serde_json::from_str(&login_res.text()).unwrap();
-        let refresh_token = login_data.refresh_token.expect("Deve retornar refresh_token");
+        let refresh_token = login_data
+            .refresh_token
+            .expect("Deve retornar refresh_token");
 
         // Rotação: usar refresh_token para obter novo par
         let refresh_res = req
@@ -105,7 +110,10 @@ async fn test_refresh_token_rotation_and_revocation() {
         assert_eq!(refresh_res.status_code(), 200);
         let refresh_data: RefreshResponse = serde_json::from_str(&refresh_res.text()).unwrap();
         let new_refresh_token = refresh_data.refresh_token;
-        assert_ne!(refresh_token, new_refresh_token, "O refresh token DEVE rotacionar");
+        assert_ne!(
+            refresh_token, new_refresh_token,
+            "O refresh token DEVE rotacionar"
+        );
 
         // Reuso do token antigo deve FALHAR e revogar tudo (Detecção de reuso)
         let reuse_res = req

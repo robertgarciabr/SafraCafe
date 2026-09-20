@@ -28,7 +28,8 @@ fn not_found(message: &str) -> Response {
 }
 
 async fn get_user_id(ctx: &AppContext, auth: &auth::JWT) -> Result<i64> {
-    let user = crate::models::_entities::users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
+    let user =
+        crate::models::_entities::users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
     Ok(user.id)
 }
 

@@ -28,7 +28,12 @@ impl LoginResponse {
     }
 
     #[must_use]
-    pub fn with_refresh(user: &users::Model, token: &str, refresh_token: &str, expires_in: u64) -> Self {
+    pub fn with_refresh(
+        user: &users::Model,
+        token: &str,
+        refresh_token: &str,
+        expires_in: u64,
+    ) -> Self {
         Self {
             token: token.to_owned(),
             pid: user.pid.to_string(),

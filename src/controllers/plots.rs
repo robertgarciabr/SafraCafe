@@ -1,7 +1,7 @@
 use crate::models::_entities::{farms, plots, users};
 use loco_rs::controller::views::engine::TeraView;
 use loco_rs::prelude::*;
-use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
+use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, ModelTrait, QueryFilter, Set};
 use serde::{Deserialize, Serialize};
 async fn get_user_id(ctx: &AppContext, auth: &auth::JWT) -> Result<i64> {
     let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
@@ -108,10 +108,35 @@ pub async fn create(
     Ok((headers, format::json(plot)).into_response())
 }
 
+pub async fn remove(
+    auth: auth::JWT,
+    State(ctx): State<AppContext>,
+    Path(id): Path<i64>,
+) -> Result<Response> {
+    let user_id = get_user_id(&ctx, &auth).await?;
+    let plot = plots::Entity::find_by_id(id)
+        .one(&ctx.db)
+        .await?
+        .ok_or(Error::NotFound)?;
+    // IDOR: verifica se o talhão pertence a uma fazenda do usuário
+    let farm = farms::Entity::find_by_id(plot.farm_id)
+        .one(&ctx.db)
+        .await?
+        .ok_or(Error::NotFound)?;
+    if farm.user_id != user_id {
+        return Err(Error::Unauthorized(
+            "Acesso negado ao talhão informado".to_string(),
+        ));
+    }
+    plot.delete(&ctx.db).await?;
+    format::json(serde_json::json!({ "ok": true }))
+}
+
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("plots")
         .add("/", get(list_view))
         .add("/new", get(new_plot_view))
         .add("/api/plots", post(create))
+        .add("/api/plots/{id}", delete(remove))
 }

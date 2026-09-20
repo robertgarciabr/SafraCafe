@@ -97,10 +97,7 @@ impl Model {
     }
 
     /// Revoga todos os tokens do usuário (logout server-side)
-    pub async fn revoke_all_for_user(
-        db: &DatabaseConnection,
-        user_id: i64,
-    ) -> ModelResult<u64> {
+    pub async fn revoke_all_for_user(db: &DatabaseConnection, user_id: i64) -> ModelResult<u64> {
         let now: chrono::DateTime<chrono::FixedOffset> = Utc::now().into();
         let res = Entity::update_many()
             .col_expr(Column::RevokedAt, Expr::value(Some(now)))

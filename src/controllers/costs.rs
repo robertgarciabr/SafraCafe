@@ -1,7 +1,7 @@
 use crate::models::_entities::{costs, farms, plots, users};
 use loco_rs::controller::views::engine::TeraView;
 use loco_rs::prelude::*;
-use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
+use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, ModelTrait, QueryFilter, Set};
 use serde::{Deserialize, Serialize};
 async fn get_user_id(ctx: &AppContext, auth: &auth::JWT) -> Result<i64> {
     let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
@@ -15,7 +15,7 @@ pub struct Params {
     pub date: chrono::NaiveDate,
     pub description: Option<String>,
     pub farm_id: i64,
-    pub plot_id: i64,
+    pub plot_id: Option<i64>,
 }
 
 pub async fn list_view(
@@ -85,6 +85,18 @@ pub async fn create(
             "O valor do custo deve ser maior que zero".to_string(),
         ));
     }
+    // Se plot_id foi fornecido, valida ownership via fazenda
+    if let Some(plot_id) = params.plot_id {
+        let plot = plots::Entity::find_by_id(plot_id)
+            .one(&ctx.db)
+            .await?
+            .ok_or(Error::NotFound)?;
+        if plot.farm_id != params.farm_id {
+            return Err(Error::BadRequest(
+                "O talhão não pertence à fazenda informada".to_string(),
+            ));
+        }
+    }
 
     let mut item = costs::ActiveModel {
         ..Default::default()
@@ -106,10 +118,35 @@ pub async fn create(
     Ok((headers, format::json(cost)).into_response())
 }
 
+pub async fn remove(
+    auth: auth::JWT,
+    State(ctx): State<AppContext>,
+    Path(id): Path<i64>,
+) -> Result<Response> {
+    let user_id = get_user_id(&ctx, &auth).await?;
+    let cost = costs::Entity::find_by_id(id)
+        .one(&ctx.db)
+        .await?
+        .ok_or(Error::NotFound)?;
+    // IDOR: verifica ownership via farm_id
+    let farm = farms::Entity::find_by_id(cost.farm_id)
+        .one(&ctx.db)
+        .await?
+        .ok_or(Error::NotFound)?;
+    if farm.user_id != user_id {
+        return Err(Error::Unauthorized(
+            "Acesso negado ao custo informado".to_string(),
+        ));
+    }
+    cost.delete(&ctx.db).await?;
+    format::json(serde_json::json!({ "ok": true }))
+}
+
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("costs")
         .add("/", get(list_view))
         .add("/new", get(new_cost_view))
         .add("/api/costs", post(create))
+        .add("/api/costs/{id}", delete(remove))
 }

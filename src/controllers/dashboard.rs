@@ -51,10 +51,7 @@ pub async fn home(
 }
 
 /// GET /api/dashboard/metrics
-pub async fn metrics(
-    auth: auth::JWT,
-    State(ctx): State<AppContext>,
-) -> Result<Response> {
+pub async fn metrics(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
     let user_id = get_user_id(&ctx, &auth).await?;
 
     let user_farms = farms::Entity::find()
@@ -94,7 +91,8 @@ pub async fn metrics(
     };
 
     // Agrupamento de colheitas por ano/safra para o gráfico
-    let mut harvest_by_year: std::collections::BTreeMap<String, i64> = std::collections::BTreeMap::new();
+    let mut harvest_by_year: std::collections::BTreeMap<String, i64> =
+        std::collections::BTreeMap::new();
     for h in &user_harvests {
         let bags = h.bags_harvested.unwrap_or(0);
         let entry = harvest_by_year.entry(h.year.clone()).or_insert(0);
@@ -102,9 +100,15 @@ pub async fn metrics(
     }
 
     let (chart_years, chart_bags): (Vec<String>, Vec<i64>) = if harvest_by_year.is_empty() {
-        (vec!["2024".into(), "2025".into(), "2026".into()], vec![0, 0, 0])
+        (
+            vec!["2024".into(), "2025".into(), "2026".into()],
+            vec![0, 0, 0],
+        )
     } else {
-        (harvest_by_year.keys().cloned().collect(), harvest_by_year.values().cloned().collect())
+        (
+            harvest_by_year.keys().cloned().collect(),
+            harvest_by_year.values().cloned().collect(),
+        )
     };
 
     // Últimas cotações
@@ -120,8 +124,14 @@ pub async fn metrics(
         .one(&ctx.db)
         .await?;
 
-    let current_price_conilon = conilon_quote.as_ref().map(|q| q.price_per_bag).unwrap_or(0.0);
-    let current_price_arabica = arabica_quote.as_ref().map(|q| q.price_per_bag).unwrap_or(0.0);
+    let current_price_conilon = conilon_quote
+        .as_ref()
+        .map(|q| q.price_per_bag)
+        .unwrap_or(0.0);
+    let current_price_arabica = arabica_quote
+        .as_ref()
+        .map(|q| q.price_per_bag)
+        .unwrap_or(0.0);
     let latest_quote_date = conilon_quote
         .map(|q| q.date.to_string())
         .or_else(|| arabica_quote.map(|q| q.date.to_string()))

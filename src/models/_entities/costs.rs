@@ -17,7 +17,8 @@ pub struct Model {
     #[sea_orm(column_type = "Text", nullable)]
     pub description: Option<String>,
     pub farm_id: i64,
-    pub plot_id: i64,
+    #[sea_orm(nullable)]
+    pub plot_id: Option<i64>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

@@ -16,7 +16,9 @@ use std::path::Path;
 #[allow(unused_imports)]
 use crate::{
     controllers, initializers,
-    models::_entities::{buyers, costs, farms, harvests, plots, price_quotes, refresh_tokens, sales, users},
+    models::_entities::{
+        buyers, costs, farms, harvests, plots, price_quotes, refresh_tokens, sales, users,
+    },
     tasks,
     workers::downloader::DownloadWorker,
 };

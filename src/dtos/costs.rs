@@ -8,8 +8,8 @@ pub struct CostDto {
     pub id: i64,
     #[ts(type = "number")]
     pub farm_id: i64,
-    #[ts(type = "number")]
-    pub plot_id: i64,
+    #[ts(type = "number | null")]
+    pub plot_id: Option<i64>,
     pub category: String,
     pub amount: f32,
     #[ts(type = "string")]
@@ -42,8 +42,8 @@ impl From<crate::models::_entities::costs::Model> for CostDto {
 pub struct CreateCost {
     #[ts(type = "number")]
     pub farm_id: i64,
-    #[ts(type = "number")]
-    pub plot_id: i64,
+    #[ts(type = "number | null")]
+    pub plot_id: Option<i64>,
     pub category: String,
     pub amount: f32,
     #[ts(type = "string")]
@@ -56,8 +56,8 @@ pub struct CreateCost {
 pub struct UpdateCost {
     #[ts(type = "number")]
     pub farm_id: i64,
-    #[ts(type = "number")]
-    pub plot_id: i64,
+    #[ts(type = "number | null")]
+    pub plot_id: Option<i64>,
     pub category: String,
     pub amount: f32,
     #[ts(type = "string")]

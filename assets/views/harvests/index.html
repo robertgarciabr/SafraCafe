@@ -18,7 +18,7 @@
 <div class="overflow-hidden bg-white shadow-sm ring-1 ring-slate-200 sm:rounded-xl">
     <ul role="list" class="divide-y divide-slate-200">
         {% for harvest in harvests %}
-        <li class="relative flex justify-between gap-x-6 px-4 py-5 hover:bg-slate-50 sm:px-6">
+        <li class="relative flex justify-between gap-x-6 px-4 py-5 hover:bg-slate-50 sm:px-6" id="harvest-{{ harvest.id }}">
             <div class="flex min-w-0 gap-x-4 items-center">
                 <div class="h-10 w-10 flex-shrink-0 bg-yellow-100 rounded-full flex items-center justify-center">
                     <!-- Icon: inbox -->
@@ -27,12 +27,26 @@
                 <div class="min-w-0 flex-auto">
                     <p class="text-sm font-semibold leading-6 text-slate-900">
                         Safra {{ harvest.year }}
+                        {% if harvest.harvest_type %}
+                        <span class="ml-2 inline-flex items-center rounded-md bg-yellow-50 px-2 py-0.5 text-xs font-medium text-yellow-700 ring-1 ring-inset ring-yellow-600/20">{{ harvest.harvest_type }}</span>
+                        {% endif %}
                     </p>
                     <p class="mt-1 flex text-xs leading-5 text-slate-500">
-                        Tipo: <span class="font-medium text-slate-700 ml-1">{{ harvest.harvest_type }}</span> &bull; 
-                        Sacas: <span class="font-bold text-brand-700 ml-1">{{ harvest.bags_harvested }}</span>
+                        Sacas colhidas: <span class="font-bold text-brand-700 ml-1">{{ harvest.bags_harvested | default(value="—") }}</span>
+                        {% if harvest.start_date %}
+                        &bull; Início: <span class="font-medium text-slate-700 ml-1">{{ harvest.start_date }}</span>
+                        {% endif %}
+                        {% if harvest.notes %}
+                        &bull; {{ harvest.notes }}
+                        {% endif %}
                     </p>
                 </div>
+            </div>
+            <div class="flex shrink-0 items-center gap-x-3">
+                <button onclick="excluirColheita({{ harvest.id }})"
+                    class="text-red-500 hover:text-red-700 text-xs font-medium px-2 py-1 rounded hover:bg-red-50">
+                    Excluir
+                </button>
             </div>
         </li>
         {% else %}
@@ -42,4 +56,28 @@
         {% endfor %}
     </ul>
 </div>
+
+<script>
+function token() {
+    return localStorage.getItem('auth_token') ||
+        (document.cookie.split('; ').find(r => r.startsWith('auth_token=')) || '').split('=')[1] || '';
+}
+function authHeaders() {
+    return { 'Authorization': 'Bearer ' + token(), 'Content-Type': 'application/json' };
+}
+
+async function excluirColheita(id) {
+    if (!confirm('Excluir este registro de colheita? As vendas associadas também serão removidas.')) return;
+    const r = await fetch('/harvests/api/harvests/' + id, {
+        method: 'DELETE', headers: authHeaders()
+    });
+    if (r.ok) {
+        const el = document.getElementById('harvest-' + id);
+        if (el) el.remove();
+    } else {
+        const err = await r.json().catch(() => ({}));
+        alert('Erro: ' + (err.description || err.message || r.status));
+    }
+}
+</script>
 {% endblock %}

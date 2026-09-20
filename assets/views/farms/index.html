@@ -18,27 +18,23 @@
 <div class="overflow-hidden bg-white shadow-sm ring-1 ring-slate-200 sm:rounded-xl">
     <ul role="list" class="divide-y divide-slate-200" id="farm-list">
         {% for farm in farms %}
-        <li class="relative flex justify-between gap-x-6 px-4 py-5 hover:bg-slate-50 sm:px-6">
+        <li class="relative flex justify-between gap-x-6 px-4 py-5 hover:bg-slate-50 sm:px-6" id="farm-{{ farm.id }}">
             <div class="flex min-w-0 gap-x-4 items-center">
                 <div class="h-10 w-10 flex-shrink-0 bg-brand-100 rounded-full flex items-center justify-center">
                     <svg class="h-6 w-6 text-brand-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
                 </div>
                 <div class="min-w-0 flex-auto">
-                    <p class="text-sm font-semibold leading-6 text-slate-900">
-                        <a href="/farms/{{ farm.id }}">
-                            <span class="absolute inset-x-0 -top-px bottom-0"></span>
-                            {{ farm.name }}
-                        </a>
-                    </p>
+                    <p class="text-sm font-semibold leading-6 text-slate-900">{{ farm.name }}</p>
                     <p class="mt-1 flex text-xs leading-5 text-slate-500">
                         {{ farm.municipality }} &bull; {{ farm.total_area }} ha
                     </p>
                 </div>
             </div>
-            <div class="flex shrink-0 items-center gap-x-4">
-                <svg class="h-5 w-5 flex-none text-slate-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                    <path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clip-rule="evenodd" />
-                </svg>
+            <div class="flex shrink-0 items-center gap-x-3">
+                <button onclick="excluirFazenda({{ farm.id }})"
+                    class="text-red-500 hover:text-red-700 text-xs font-medium px-2 py-1 rounded hover:bg-red-50">
+                    Excluir
+                </button>
             </div>
         </li>
         {% else %}
@@ -48,4 +44,28 @@
         {% endfor %}
     </ul>
 </div>
+
+<script>
+function token() {
+    return localStorage.getItem('auth_token') ||
+        (document.cookie.split('; ').find(r => r.startsWith('auth_token=')) || '').split('=')[1] || '';
+}
+function authHeaders() {
+    return { 'Authorization': 'Bearer ' + token(), 'Content-Type': 'application/json' };
+}
+
+async function excluirFazenda(id) {
+    if (!confirm('Excluir esta fazenda? Todos os talhões e colheitas vinculados também serão removidos.')) return;
+    const r = await fetch('/farms/api/farms/' + id, {
+        method: 'DELETE', headers: authHeaders()
+    });
+    if (r.ok) {
+        const el = document.getElementById('farm-' + id);
+        if (el) el.remove();
+    } else {
+        const err = await r.json().catch(() => ({}));
+        alert('Erro: ' + (err.description || err.message || r.status));
+    }
+}
+</script>
 {% endblock %}

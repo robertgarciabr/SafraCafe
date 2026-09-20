@@ -605,3 +605,91 @@ async fn test_offline_batch_sync() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial_test::serial]
+async fn test_crud_deletions_and_global_farm_cost() {
+    request::<App, _, _>(|req, ctx| async move {
+        let (_user_a, token_a) = create_and_login_user(&req, &ctx, "user_a_del@test.com").await;
+        let (_user_b, token_b) = create_and_login_user(&req, &ctx, "user_b_del@test.com").await;
+
+        // 1. User A cria uma fazenda
+        let res_farm = req
+            .post("/farms/api/farms")
+            .add_header(
+                prepare_data::auth_header(&token_a).0,
+                prepare_data::auth_header(&token_a).1,
+            )
+            .json(&json!({
+                "name": "Fazenda Deletável",
+                "municipality": "Muqui",
+                "total_area": 40.0
+            }))
+            .await;
+        assert_eq!(res_farm.status_code(), 200);
+        let farm_json: serde_json::Value = serde_json::from_str(&res_farm.text()).unwrap();
+        let farm_id = farm_json["id"].as_i64().unwrap();
+
+        // 2. User A cria um custo global na fazenda (plot_id = null)
+        let res_cost_global = req
+            .post("/costs/api/costs")
+            .add_header(
+                prepare_data::auth_header(&token_a).0,
+                prepare_data::auth_header(&token_a).1,
+            )
+            .json(&json!({
+                "category": "Energia Elétrica",
+                "amount": 350.0,
+                "date": "2024-06-01",
+                "farm_id": farm_id,
+                "plot_id": null,
+                "description": "Conta de luz global da sede"
+            }))
+            .await;
+        assert_eq!(res_cost_global.status_code(), 200);
+        let cost_global_json: serde_json::Value = serde_json::from_str(&res_cost_global.text()).unwrap();
+        let cost_id = cost_global_json["id"].as_i64().unwrap();
+
+        // 3. User B tenta deletar o custo de User A -> DEVE RETORNAR 401 Unauthorized
+        let res_del_cost_b = req
+            .delete(&format!("/costs/api/costs/{cost_id}"))
+            .add_header(
+                prepare_data::auth_header(&token_b).0,
+                prepare_data::auth_header(&token_b).1,
+            )
+            .await;
+        assert_eq!(res_del_cost_b.status_code(), 401);
+
+        // 4. User A deleta seu próprio custo -> DEVE RETORNAR 200
+        let res_del_cost_a = req
+            .delete(&format!("/costs/api/costs/{cost_id}"))
+            .add_header(
+                prepare_data::auth_header(&token_a).0,
+                prepare_data::auth_header(&token_a).1,
+            )
+            .await;
+        assert_eq!(res_del_cost_a.status_code(), 200);
+
+        // 5. User B tenta deletar a fazenda de User A -> DEVE RETORNAR 401 Unauthorized
+        let res_del_farm_b = req
+            .delete(&format!("/farms/api/farms/{farm_id}"))
+            .add_header(
+                prepare_data::auth_header(&token_b).0,
+                prepare_data::auth_header(&token_b).1,
+            )
+            .await;
+        assert_eq!(res_del_farm_b.status_code(), 401);
+
+        // 6. User A deleta sua própria fazenda -> DEVE RETORNAR 200
+        let res_del_farm_a = req
+            .delete(&format!("/farms/api/farms/{farm_id}"))
+            .add_header(
+                prepare_data::auth_header(&token_a).0,
+                prepare_data::auth_header(&token_a).1,
+            )
+            .await;
+        assert_eq!(res_del_farm_a.status_code(), 200);
+    })
+    .await;
+}
+
