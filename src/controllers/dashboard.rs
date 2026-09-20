@@ -4,7 +4,7 @@ use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
 use serde::{Deserialize, Serialize};
 
 use crate::models::_entities::{
-    costs, farms, harvests, plots,
+    harvests,
     price_quotes::{self, Entity as PqEntity},
     users,
 };
@@ -30,11 +30,6 @@ pub struct DashboardMetricsDto {
     pub chart_bags: Vec<i64>,
 }
 
-async fn get_user_id(ctx: &AppContext, auth: &auth::JWT) -> Result<i64> {
-    let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
-    Ok(user.id)
-}
-
 pub async fn home(
     ViewEngine(v): ViewEngine<TeraView>,
     State(_ctx): State<AppContext>,
@@ -52,19 +47,8 @@ pub async fn home(
 
 /// GET /api/dashboard/metrics
 pub async fn metrics(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
-    let user_id = get_user_id(&ctx, &auth).await?;
-
-    let user_farms = farms::Entity::find()
-        .filter(farms::Column::UserId.eq(user_id))
-        .all(&ctx.db)
-        .await?;
-    let farm_ids: Vec<i64> = user_farms.iter().map(|f| f.id).collect();
-
-    let user_plots = plots::Entity::find()
-        .filter(plots::Column::FarmId.is_in(farm_ids.clone()))
-        .all(&ctx.db)
-        .await?;
-    let plot_ids: Vec<i64> = user_plots.iter().map(|p| p.id).collect();
+    let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
+    let plot_ids = user.get_plot_ids(&ctx.db).await?;
 
     // Colheitas do produtor
     let user_harvests = harvests::Entity::find()
@@ -72,23 +56,8 @@ pub async fn metrics(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<R
         .all(&ctx.db)
         .await?;
 
-    let total_production_bags: i64 = user_harvests
-        .iter()
-        .map(|h| h.bags_harvested.unwrap_or(0))
-        .sum();
-
-    // Custos do produtor
-    let user_costs = costs::Entity::find()
-        .filter(costs::Column::FarmId.is_in(farm_ids.clone()))
-        .all(&ctx.db)
-        .await?;
-    let total_cost_amount: f32 = user_costs.iter().map(|c| c.amount).sum();
-
-    let avg_cost_per_bag = if total_production_bags > 0 {
-        total_cost_amount / (total_production_bags as f32)
-    } else {
-        0.0
-    };
+    let (avg_cost_per_bag, _total_cost_amount, total_production_bags) =
+        user.calculate_breakeven(&ctx.db).await?;
 
     // Agrupamento de colheitas por ano/safra para o gráfico
     let mut harvest_by_year: std::collections::BTreeMap<String, i64> =

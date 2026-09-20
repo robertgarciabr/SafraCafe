@@ -1,4 +1,4 @@
-use crate::models::_entities::{costs, farms, harvests, plots, users};
+use crate::models::_entities::{costs, farms, plots, users};
 use loco_rs::controller::views::engine::TeraView;
 use loco_rs::prelude::*;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, ModelTrait, QueryFilter, QueryOrder, Set};
@@ -26,25 +26,20 @@ pub async fn list_view(
     auth: auth::JWT,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
-    let user_id = get_user_id(&ctx, &auth).await?;
-    let user_farms = farms::Entity::find()
-        .filter(farms::Column::UserId.eq(user_id))
-        .all(&ctx.db)
-        .await?;
-    let farm_ids: Vec<i64> = user_farms.iter().map(|f| f.id).collect();
-
-    let user_plots = plots::Entity::find()
-        .filter(plots::Column::FarmId.is_in(farm_ids.clone()))
-        .all(&ctx.db)
-        .await?;
-    let plot_ids: Vec<i64> = user_plots.iter().map(|p| p.id).collect();
+    let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
+    let farm_ids = user.get_farm_ids(&ctx.db).await?;
 
     let user_costs = costs::Entity::find()
         .filter(costs::Column::FarmId.is_in(farm_ids))
         .all(&ctx.db)
         .await?;
 
-    let total_cost: f32 = user_costs.iter().map(|c| c.amount).sum();
+    let (_break_even_per_bag, total_cost, total_bags) = user.calculate_breakeven(&ctx.db).await?;
+    let break_even_per_bag = if total_bags > 0 {
+        total_cost / (total_bags as f32)
+    } else {
+        0.0
+    };
 
     // Agrupamento de custos por etapa do ciclo
     let mut stage_breakdown: std::collections::BTreeMap<String, f32> = std::collections::BTreeMap::new();
@@ -59,20 +54,6 @@ pub async fn list_view(
         let entry = year_breakdown.entry(c.crop_year.clone()).or_insert(0.0);
         *entry += c.amount;
     }
-
-    // Colheita acumulada do produtor
-    let user_harvests = harvests::Entity::find()
-        .filter(harvests::Column::PlotId.is_in(plot_ids))
-        .all(&ctx.db)
-        .await?;
-    let total_bags: i64 = user_harvests.iter().map(|h| h.bags_harvested.unwrap_or(0)).sum();
-
-    // Ponto de equilíbrio (Break-even: Custo Médio por Saca)
-    let break_even_per_bag = if total_bags > 0 {
-        total_cost / (total_bags as f32)
-    } else {
-        0.0
-    };
 
     // Cotações locais para cálculo de margem
     let conilon_quote = crate::models::_entities::price_quotes::Entity::find()
@@ -99,9 +80,9 @@ pub async fn new_cost_view(
     auth: auth::JWT,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
-    let user_id = get_user_id(&ctx, &auth).await?;
+    let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
     let user_farms = farms::Entity::find()
-        .filter(farms::Column::UserId.eq(user_id))
+        .filter(farms::Column::UserId.eq(user.id))
         .all(&ctx.db)
         .await?;
     let farm_ids: Vec<i64> = user_farms.iter().map(|f| f.id).collect();

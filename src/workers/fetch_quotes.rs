@@ -293,14 +293,28 @@ impl Worker {
                 Some(quote)
             }
             Err(e) => {
-                tracing::warn!("Falha ao obter Arábica físico ({e}). Tentando fallback ICE...");
+                tracing::warn!(
+                    target: "market_telemetry",
+                    error = %e,
+                    "Falha ao obter cotação física de Arábica. Acionando fallback ICE NY (KC=F)..."
+                );
                 match Self::fetch_ice_future_fallback().await {
                     Ok(fb) => {
+                        tracing::warn!(
+                            target: "market_telemetry",
+                            source = %fb.source,
+                            price = fb.price_per_bag,
+                            "Fallback ICE acionado e cotação calculada com sucesso."
+                        );
                         Self::save_quote(ctx, fb.clone()).await?;
                         Some(fb)
                     }
                     Err(err_fb) => {
-                        tracing::warn!("Falha fallback ICE: {err_fb}");
+                        tracing::error!(
+                            target: "market_telemetry",
+                            fallback_error = %err_fb,
+                            "Falha crítica no fallback ICE."
+                        );
                         None
                     }
                 }

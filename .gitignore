@@ -19,3 +19,5 @@ target/
 *.sqlite-*
 .env
 .env.test
+.DS_Store
+**/.DS_Store

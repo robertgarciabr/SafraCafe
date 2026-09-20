@@ -12,7 +12,7 @@ use crate::{
         },
     },
     models::_entities::{
-        buyers, costs, farms, harvests, plots,
+        buyers, harvests,
         price_quotes::{self, Column as PqCol, Entity as PqEntity},
         sales::{self, Column as SaleCol, Entity as SaleEntity},
     },
@@ -31,33 +31,9 @@ fn not_found(message: &str) -> Response {
         .into_response()
 }
 
-async fn get_user_id(ctx: &AppContext, auth: &auth::JWT) -> Result<i64> {
-    let user =
-        crate::models::_entities::users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
-    Ok(user.id)
-}
-
-async fn get_user_harvest_ids(ctx: &AppContext, user_id: i64) -> Result<Vec<i64>> {
-    use crate::models::_entities::{farms, plots};
-    use sea_orm::{ColumnTrait, QueryFilter};
-
-    let user_farms = farms::Entity::find()
-        .filter(farms::Column::UserId.eq(user_id))
-        .all(&ctx.db)
-        .await?;
-    let farm_ids: Vec<i64> = user_farms.iter().map(|f| f.id).collect();
-
-    let user_plots = plots::Entity::find()
-        .filter(plots::Column::FarmId.is_in(farm_ids))
-        .all(&ctx.db)
-        .await?;
-    let plot_ids: Vec<i64> = user_plots.iter().map(|p| p.id).collect();
-
-    let user_harvests = harvests::Entity::find()
-        .filter(harvests::Column::PlotId.is_in(plot_ids))
-        .all(&ctx.db)
-        .await?;
-    Ok(user_harvests.iter().map(|h| h.id).collect())
+async fn get_user(ctx: &AppContext, auth: &auth::JWT) -> Result<crate::models::_entities::users::Model> {
+    let user = crate::models::_entities::users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
+    Ok(user)
 }
 
 // ─── Resumo ──────────────────────────────────────────────────────────────────
@@ -66,8 +42,8 @@ async fn get_user_harvest_ids(ctx: &AppContext, user_id: i64) -> Result<Vec<i64>
 /// Retorna: última cotação, sacas disponíveis e total faturado do produtor autenticado.
 #[debug_handler]
 async fn summary(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Json<SalesSummaryDto>> {
-    let user_id = get_user_id(&ctx, &auth).await?;
-    let user_harvest_ids = get_user_harvest_ids(&ctx, user_id).await?;
+    let user = get_user(&ctx, &auth).await?;
+    let user_harvest_ids = user.get_harvest_ids(&ctx.db).await?;
 
     // Busca as cotações mais recentes de cada tipo no banco
     let conilon_quote = PqEntity::find()
@@ -165,8 +141,8 @@ async fn list_sales(
     Query(pagination): Query<query::PaginationQuery>,
 ) -> Result<Json<Page<SaleDto>>> {
     use sea_orm::{ColumnTrait, QueryFilter};
-    let user_id = get_user_id(&ctx, &auth).await?;
-    let user_harvest_ids = get_user_harvest_ids(&ctx, user_id).await?;
+    let user = get_user(&ctx, &auth).await?;
+    let user_harvest_ids = user.get_harvest_ids(&ctx.db).await?;
 
     let res = query::paginate(
         &ctx.db,
@@ -204,8 +180,8 @@ async fn get_one_sale(
     State(ctx): State<AppContext>,
     Path(id): Path<i64>,
 ) -> Result<Response> {
-    let user_id = get_user_id(&ctx, &auth).await?;
-    let user_harvest_ids = get_user_harvest_ids(&ctx, user_id).await?;
+    let user = get_user(&ctx, &auth).await?;
+    let user_harvest_ids = user.get_harvest_ids(&ctx.db).await?;
 
     let Some(sale) = SaleEntity::find_by_id(id).one(&ctx.db).await? else {
         return Ok(not_found("venda não encontrada"));
@@ -229,8 +205,8 @@ async fn create_sale(
     State(ctx): State<AppContext>,
     Json(params): Json<CreateSale>,
 ) -> Result<Response> {
-    let user_id = get_user_id(&ctx, &auth).await?;
-    let user_harvest_ids = get_user_harvest_ids(&ctx, user_id).await?;
+    let user = get_user(&ctx, &auth).await?;
+    let user_harvest_ids = user.get_harvest_ids(&ctx.db).await?;
 
     // Valida que o comprador existe
     if buyers::Entity::find_by_id(params.buyer_id)
@@ -325,8 +301,8 @@ async fn remove_sale(
     State(ctx): State<AppContext>,
     Path(id): Path<i64>,
 ) -> Result<Response> {
-    let user_id = get_user_id(&ctx, &auth).await?;
-    let user_harvest_ids = get_user_harvest_ids(&ctx, user_id).await?;
+    let user = get_user(&ctx, &auth).await?;
+    let user_harvest_ids = user.get_harvest_ids(&ctx.db).await?;
 
     let Some(model) = SaleEntity::find_by_id(id).one(&ctx.db).await? else {
         return Ok(not_found("venda não encontrada"));
@@ -437,35 +413,12 @@ async fn get_quote_history(
     Query(query): Query<HistoryQuery>,
 ) -> Result<Response> {
     let days = query.days.unwrap_or(30).clamp(7, 365);
-    let user_id = get_user_id(&ctx, &auth).await?;
+    let user = get_user(&ctx, &auth).await?;
 
     // Break-even do produtor para sobreposição no gráfico
-    let user_farms = farms::Entity::find()
-        .filter(farms::Column::UserId.eq(user_id))
-        .all(&ctx.db)
-        .await?;
-    let farm_ids: Vec<i64> = user_farms.iter().map(|f| f.id).collect();
-
-    let user_plots = plots::Entity::find()
-        .filter(plots::Column::FarmId.is_in(farm_ids.clone()))
-        .all(&ctx.db)
-        .await?;
-    let plot_ids: Vec<i64> = user_plots.iter().map(|p| p.id).collect();
-
-    let user_costs = costs::Entity::find()
-        .filter(costs::Column::FarmId.is_in(farm_ids))
-        .all(&ctx.db)
-        .await?;
-    let total_cost: f32 = user_costs.iter().map(|c| c.amount).sum();
-
-    let user_harvests = harvests::Entity::find()
-        .filter(harvests::Column::PlotId.is_in(plot_ids))
-        .all(&ctx.db)
-        .await?;
-    let total_bags: i64 = user_harvests.iter().map(|h| h.bags_harvested.unwrap_or(0)).sum();
-
+    let (break_even_per_bag, _total_cost, total_bags) = user.calculate_breakeven(&ctx.db).await?;
     let break_even = if total_bags > 0 {
-        Some(((total_cost / total_bags as f32) * 100.0).round() / 100.0)
+        Some(((break_even_per_bag) * 100.0).round() / 100.0)
     } else {
         None
     };

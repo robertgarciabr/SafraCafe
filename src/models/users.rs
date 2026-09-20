@@ -291,6 +291,73 @@ impl Model {
             false
         }
     }
+
+    /// Retorna todos os IDs das fazendas de propriedade do usuário autenticado
+    pub async fn get_farm_ids(&self, db: &DatabaseConnection) -> ModelResult<Vec<i64>> {
+        use crate::models::_entities::farms;
+        use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+        let user_farms = farms::Entity::find()
+            .filter(farms::Column::UserId.eq(self.id))
+            .all(db)
+            .await?;
+        Ok(user_farms.into_iter().map(|f| f.id).collect())
+    }
+
+    /// Retorna todos os IDs dos talhões vinculados às fazendas do usuário
+    pub async fn get_plot_ids(&self, db: &DatabaseConnection) -> ModelResult<Vec<i64>> {
+        use crate::models::_entities::plots;
+        use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+        let farm_ids = self.get_farm_ids(db).await?;
+        let user_plots = plots::Entity::find()
+            .filter(plots::Column::FarmId.is_in(farm_ids))
+            .all(db)
+            .await?;
+        Ok(user_plots.into_iter().map(|p| p.id).collect())
+    }
+
+    /// Retorna todos os IDs das colheitas vinculadas aos talhões do usuário
+    pub async fn get_harvest_ids(&self, db: &DatabaseConnection) -> ModelResult<Vec<i64>> {
+        use crate::models::_entities::harvests;
+        use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+        let plot_ids = self.get_plot_ids(db).await?;
+        let user_harvests = harvests::Entity::find()
+            .filter(harvests::Column::PlotId.is_in(plot_ids))
+            .all(db)
+            .await?;
+        Ok(user_harvests.into_iter().map(|h| h.id).collect())
+    }
+
+    /// Calcula o Ponto de Equilíbrio (Break-Even) consolidado do produtor (R$/saca)
+    pub async fn calculate_breakeven(&self, db: &DatabaseConnection) -> ModelResult<(f32, f32, i64)> {
+        use crate::models::_entities::{costs, harvests};
+        use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+
+        let farm_ids = self.get_farm_ids(db).await?;
+        let plot_ids = self.get_plot_ids(db).await?;
+
+        let user_costs = costs::Entity::find()
+            .filter(costs::Column::FarmId.is_in(farm_ids))
+            .all(db)
+            .await?;
+        let total_cost: f32 = user_costs.iter().map(|c| c.amount).sum();
+
+        let user_harvests = harvests::Entity::find()
+            .filter(harvests::Column::PlotId.is_in(plot_ids))
+            .all(db)
+            .await?;
+        let total_bags: i64 = user_harvests
+            .iter()
+            .map(|h| h.bags_harvested.unwrap_or(0))
+            .sum();
+
+        let breakeven_per_bag = if total_bags > 0 {
+            ((total_cost / total_bags as f32) * 100.0).round() / 100.0
+        } else {
+            0.0
+        };
+
+        Ok((breakeven_per_bag, total_cost, total_bags))
+    }
 }
 
 impl ActiveModel {
