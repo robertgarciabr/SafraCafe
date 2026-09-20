@@ -1,58 +1,173 @@
-# Welcome to Loco :train:
+# ☕ SafraCafé
 
-[Loco](https://loco.rs) is a web and API framework running on Rust.
+<div align="center">
 
-This is the **SaaS starter** which includes a `User` model and authentication based on JWT.
-It also include configuration sections that help you pick either a frontend or a server-side template set up for your fullstack server.
+[![Rust](https://img.shields.io/badge/Rust-1.85+-orange.svg?style=flat&logo=rust)](https://www.rust-lang.org/)
+[![Loco.rs](https://img.shields.io/badge/Loco-1.1.0-blue.svg?style=flat)](https://loco.rs)
+[![Database](https://img.shields.io/badge/Sea--ORM-SQLite-brightgreen.svg?style=flat&logo=sqlite)](https://www.sea-ql.org/SeaORM/)
+[![License](https://img.shields.io/badge/license-MIT-green.svg?style=flat)](LICENSE)
+[![Creator](https://img.shields.io/badge/Created%20by-Robert%20Garcia-success.svg?style=flat&logo=github)](https://github.com/robertgarciabr)
 
+**Plataforma Integrada de Gestão de Safra, Custos e Comercialização Cafeeira**  
+*Integrated Platform for Harvest Management, Costs & Coffee Trading*
 
-## Quick Start
+[Português](#-português) • [English](#-english)
 
-```sh
+</div>
+
+---
+
+## 🇧🇷 Português
+
+### 📖 Sobre o Projeto
+O **SafraCafé** é um sistema completo e de alta performance desenvolvido em **Rust** utilizando o framework **Loco.rs** e **Sea-ORM**. A plataforma foi desenhada sob medida para atender produtores rurais, cooperativas e gestores cafeeiros, com foco especial na cafeicultura do **Espírito Santo** (Pólo do Conilon em Cachoeiro de Itapemirim / Baixadas e Pólo do Arábica no Caparaó / Montanhas).
+
+A arquitetura segue o princípio estrito de **Backend Authority** e **Zero Confiança no Frontend**: todas as regras de negócio, cálculos de estoque, rate limiting, controle de sessão, permissões e validações são rigorosamente impostas no servidor.
+
+---
+
+### ✨ Funcionalidades Principais
+
+1. **Gestão de Fazendas e Talhões**
+   * Cadastro completo de propriedades rurais com área total em hectares e localização.
+   * Mapeamento de talhões com área útil, espaçamento e variedades cultivadas (Conilon Vitória, Arábica Catuaí, etc.).
+
+2. **Apuração de Colheita e Rendimento**
+   * Registro de colheitas por ano/safra e por talhão específico.
+   * Controle preciso de sacas colhidas de 60kg e indicadores de sacas/hectare.
+
+3. **Gestão e Apropriação de Custos Agrícolas**
+   * Lançamento categorizado de despesas (Adubação, Defensivos, Mão de Obra, Colheita, Combustível, Secagem/Beneficiamento).
+   * Apuração automática do **Custo Médio de Produção por Saca** (R$/sc).
+
+4. **Módulo de Comercialização & Painel de Vendas**
+   * Registro de vendas de café com indicação de comprador/cooperativa, preço unitário e data.
+   * **Prevenção de Double-Spend / Overselling**: O backend audita o estoque restante real do lote (`total_colhido - já_vendido`), bloqueando qualquer tentativa de venda excedente.
+   * Cálculo em tempo real de sacas em estoque disponível e receita acumulada.
+
+5. **Cotações de Mercado em Tempo Real**
+   * Monitoramento duplo regional: **Conilon Tipo 7/8 (Cooabriel / CCCV / ES)** e **Arábica Tipo 6 (Caparaó e Montanhas do ES)**.
+   * Worker resiliente com fallback inteligente: fonte primária de mercado físico regional e contingência em tempo real para mercado futuro (ICE NY KC=F via Yahoo Finance + USD/BRL AwesomeAPI/Banco Central).
+
+6. **Segurança Avançada e Hardening**
+   * **Isolamento Multiusuário e Anti-IDOR**: Cadeia estrita de propriedade validada pelo JWT do usuário autenticado.
+   * **Proteção Anti-Brute Force**: Rate limiting por IP e bloqueio de conta por 15 minutos após 5 tentativas incorretas (`locked_until`), com alertas estruturados `tracing::warn!`.
+   * **Invalidação Server-Side e Refresh Token Rotation (RTR)**: Bumping de `token_version` no logout e revogação de famílias de tokens comprometidos.
+   * **CORS Restrito**: Allowlist configurável via variável de ambiente `CORS_ALLOWED_ORIGIN`.
+   * **Prevenção de Container Escape**: Dockerfile com usuário não-privilegiado `appuser:safracafe` (UID/GID 10001).
+
+---
+
+### 🚀 Começando
+
+#### Pré-requisitos
+* **Rust** 1.85+ (`curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh`)
+* **Loco CLI** (opcional, mas recomendado): `cargo install loco-cli`
+
+#### Instalação e Execução
+```bash
+# Clone o repositório
+git clone https://github.com/robertgarciabr/SafraCafe.git
+cd SafraCafe
+
+# Execute as migrações do banco de dados
+cargo loco db migrate
+
+# Inicie o servidor em modo desenvolvimento
 cargo loco start
 ```
+O servidor estará acessível em: `http://localhost:5150`
 
-```sh
-$ cargo loco start
-Finished dev [unoptimized + debuginfo] target(s) in 21.63s
-    Running `target/debug/myapp start`
-
-    :
-    :
-    :
-
-controller/app_routes.rs:203: [Middleware] Adding log trace id
-
-                      ▄     ▀
-                                 ▀  ▄
-                  ▄       ▀     ▄  ▄ ▄▀
-                                    ▄ ▀▄▄
-                        ▄     ▀    ▀  ▀▄▀█▄
-                                          ▀█▄
-▄▄▄▄▄▄▄  ▄▄▄▄▄▄▄▄▄   ▄▄▄▄▄▄▄▄▄▄▄ ▄▄▄▄▄▄▄▄▄ ▀▀█
- ██████  █████   ███ █████   ███ █████   ███ ▀█
- ██████  █████   ███ █████   ▀▀▀ █████   ███ ▄█▄
- ██████  █████   ███ █████       █████   ███ ████▄
- ██████  █████   ███ █████   ▄▄▄ █████   ███ █████
- ██████  █████   ███  ████   ███ █████   ███ ████▀
-   ▀▀▀██▄ ▀▀▀▀▀▀▀▀▀▀  ▀▀▀▀▀▀▀▀▀▀  ▀▀▀▀▀▀▀▀▀▀ ██▀
-       ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-                https://loco.rs
-
-environment: development
-   database: automigrate
-     logger: debug
-compilation: debug
-      modes: server
-
-listening on http://localhost:5150
+#### Executando Testes Automatizados
+```bash
+# Executa os 40 testes automatizados de regressão e segurança
+cargo test
 ```
 
-## Full Stack Serving
+---
 
-You can check your [configuration](config/development.yaml) to pick either frontend setup or server-side rendered template, and activate the relevant configuration sections.
+### 👤 Autor & Criador
+Desenvolvido por **Robert Garcia**:
+* **GitHub:** [@robertgarciabr](https://github.com/robertgarciabr)
+* **Projeto:** [SafraCafé](https://github.com/robertgarciabr/SafraCafe)
 
+---
 
-## Getting help
+## 🇺🇸 English
 
-Check out [a quick tour](https://loco.rs/docs/getting-started/tour/) or [the complete guide](https://loco.rs/docs/getting-started/guide/).
+### 📖 About the Project
+**SafraCafé** is an integrated, high-performance coffee farm management and trading platform built in **Rust** using the **Loco.rs** web framework and **Sea-ORM**. It is specifically tailored for coffee growers, cooperatives, and agribusiness managers, with regionalized support for the coffee hubs of Espírito Santo, Brazil (Conilon in Cachoeiro de Itapemirim / lowlands and Arabica in Caparaó / mountains).
+
+The architecture strictly adheres to **Backend Authority** and **Zero Trust in the Client**: all business logic, stock balances, rate limits, session lifecycles, and access controls are server-enforced.
+
+---
+
+### ✨ Key Features
+
+1. **Farm & Plot Management**
+   * Multi-farm registry with total area (hectares) and geographical boundaries.
+   * Plot-level breakdown tracking coffee varieties (Conilon, Arabica), spacing, and plant count.
+
+2. **Harvest Tracking & Yields**
+   * Harvest logging per season/year and plot.
+   * Automatic calculation of 60kg bags harvested and productivity (bags/ha).
+
+3. **Agricultural Cost Accounting**
+   * Detailed categorization of farm expenses (Fertilizers, Pesticides, Labor, Harvesting, Fuel, Processing).
+   * Real-time calculation of **Average Cost per Bag** (BRL/bag).
+
+4. **Commercialization & Coffee Trading Module**
+   * Coffee sales logging linked to buyers and cooperatives with price and date.
+   * **Double-Spend / Overselling Prevention**: The server computes real unsold inventory (`total_harvested - already_sold`), instantly rejecting over-allocation attempts.
+   * Real-time available bag stock and total revenue metrics.
+
+5. **Real-Time Regional Price Quotes**
+   * Dual regional market tracking: **Conilon Type 7/8 (Cooabriel / CCCV / ES)** and **Arabica Type 6 (Caparaó & ES Mountains)**.
+   * Background worker with automatic fallback from physical cash markets to ICE NY KC=F futures + USD/BRL currency conversion.
+
+6. **Enterprise Security & Hardening**
+   * **Multi-Tenant Ownership & Anti-IDOR**: All data access is scoped to the authenticated user JWT PID.
+   * **Brute-Force Defense**: IP-based rate limiting, 15-minute account lockout after 5 consecutive failures, and structured `tracing::warn!` security logging.
+   * **Server-Side Session Invalidation & RTR**: Logout bumps `token_version` to invalidate legacy JWTs; Refresh Token Rotation detects reuse attempts.
+   * **Strict CORS**: Production allowlist controlled via `CORS_ALLOWED_ORIGIN`.
+   * **Container Escape Prevention**: Non-root Docker execution via unprivileged `appuser:safracafe` (UID/GID 10001).
+
+---
+
+### 🚀 Getting Started
+
+#### Prerequisites
+* **Rust** 1.85+ (`curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh`)
+* **Loco CLI** (optional): `cargo install loco-cli`
+
+#### Setup & Launch
+```bash
+# Clone the repository
+git clone https://github.com/robertgarciabr/SafraCafe.git
+cd SafraCafe
+
+# Run database migrations
+cargo loco db migrate
+
+# Start development server
+cargo loco start
+```
+The application will be running at `http://localhost:5150`.
+
+#### Running Tests
+```bash
+# Run the 40 automated regression and security tests
+cargo test
+```
+
+---
+
+### 👤 Author & Creator
+Created by **Robert Garcia**:
+* **GitHub:** [@robertgarciabr](https://github.com/robertgarciabr)
+* **Repository:** [SafraCafé](https://github.com/robertgarciabr/SafraCafe)
+
+---
+
+### 📄 License
+This project is licensed under the MIT License.

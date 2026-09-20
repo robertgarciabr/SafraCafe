@@ -4,6 +4,9 @@
 name = "safracafe"
 version = "0.1.0"
 edition = "2021"
+authors = ["Robert Garcia <https://github.com/robertgarciabr>"]
+description = "SafraCafé: Plataforma de Gestão de Safra, Custos e Comercialização Cafeeira no Espírito Santo"
+repository = "https://github.com/robertgarciabr/SafraCafe"
 publish = false
 default-run = "safracafe-cli"
 
