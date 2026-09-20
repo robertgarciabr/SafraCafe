@@ -36,9 +36,11 @@ A arquitetura segue o princípio estrito de **Backend Authority** e **Zero Confi
    * Registro de colheitas por ano/safra e por talhão específico.
    * Controle preciso de sacas colhidas de 60kg e indicadores de sacas/hectare.
 
-3. **Gestão e Apropriação de Custos Agrícolas**
-   * Lançamento categorizado de despesas (Adubação, Defensivos, Mão de Obra, Colheita, Combustível, Secagem/Beneficiamento).
-   * Apuração automática do **Custo Médio de Produção por Saca** (R$/sc).
+3. **Gestão do Ciclo Cafeeiro de Custos & Ponto de Equilíbrio (Break-Even)**
+   * Mapeamento integral das **6 Etapas Agronômicas da Lavoura**: *1. Preparo do Solo*, *2. Plantio / Implantação*, *3. Tratos Culturais & Manejo*, *4. Colheita & Panha*, *5. Pós-Colheita & Secagem* e *6. Estocagem & Comercialização*.
+   * Controle por **Safra de Referência** plurianual (ex: `2024/2025`, `2025/2026`) e tipos de custo padronizados (Insumos, Mão de Obra, Combustível/Energia, Manutenção, Frete/Serviços, Taxas).
+   * Apuração automática do **Ponto de Equilíbrio (Break-Even)** por saca de 60kg em confronto em tempo real com a cotação física regional.
+
 
 4. **Módulo de Comercialização & Painel de Vendas**
    * Registro de vendas de café com indicação de comprador/cooperativa, preço unitário e data.
@@ -99,7 +101,7 @@ O servidor estará acessível em: `http://localhost:5150`
 
 #### Executando Testes Automatizados
 ```bash
-# Executa os 40 testes automatizados de regressão e segurança
+# Executa os 47 testes automatizados de regressão e segurança
 cargo test
 ```
 
@@ -131,9 +133,11 @@ The architecture strictly adheres to **Backend Authority** and **Zero Trust in t
    * Harvest logging per season/year and plot.
    * Automatic calculation of 60kg bags harvested and productivity (bags/ha).
 
-3. **Agricultural Cost Accounting**
-   * Detailed categorization of farm expenses (Fertilizers, Pesticides, Labor, Harvesting, Fuel, Processing).
-   * Real-time calculation of **Average Cost per Bag** (BRL/bag).
+3. **Agronomic 6-Stage Cost Cycle & Break-Even Analysis**
+   * Full mapping across the **6 Agronomic Crop Stages**: *1. Soil Preparation*, *2. Planting & Crop Establishment*, *3. Crop Care & Management*, *4. Harvesting & Picking*, *5. Post-Harvest & Drying*, and *6. Warehousing & Commercialization*.
+   * Multi-year reference harvest support (e.g. `2024/2025`, `2025/2026`) and standardized cost types (Inputs, Labor, Fuel/Energy, Maintenance, Freight/Services, Fees).
+   * Real-time automated calculation of **Break-Even Cost per 60kg Bag** contrasted against live physical cash quotes.
+
 
 4. **Commercialization & Coffee Trading Module**
    * Coffee sales logging linked to buyers and cooperatives with price and date.
