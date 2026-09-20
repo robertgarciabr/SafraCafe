@@ -1,6 +1,8 @@
 use loco_rs::controller::views::engine::TeraView;
 use loco_rs::prelude::*;
-use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, ModelTrait, QueryFilter, QueryOrder, Set};
+use sea_orm::{
+    ActiveModelTrait, ColumnTrait, EntityTrait, ModelTrait, QueryFilter, QueryOrder, Set,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::models::_entities::{farms, harvest_pickings, harvesters, harvests, plots, users};
@@ -83,10 +85,7 @@ pub async fn index_view(
 
 // ── API REST: Apanhadores ────────────────────────────────────────────────────
 
-pub async fn list_harvesters(
-    auth: auth::JWT,
-    State(ctx): State<AppContext>,
-) -> Result<Response> {
+pub async fn list_harvesters(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
     let user_id = get_user_id(&ctx, &auth).await?;
     let items = harvesters::Entity::find()
         .filter(harvesters::Column::UserId.eq(user_id))
@@ -103,7 +102,9 @@ pub async fn create_harvester(
     let user_id = get_user_id(&ctx, &auth).await?;
 
     if params.name.trim().is_empty() {
-        return Err(Error::BadRequest("O nome do apanhador não pode ser vazio".to_string()));
+        return Err(Error::BadRequest(
+            "O nome do apanhador não pode ser vazio".to_string(),
+        ));
     }
 
     let mut item = harvesters::ActiveModel {
@@ -131,7 +132,9 @@ pub async fn remove_harvester(
         .ok_or(Error::NotFound)?;
 
     if worker.user_id != user_id {
-        return Err(Error::Unauthorized("Acesso negado ao trabalhador informado".to_string()));
+        return Err(Error::Unauthorized(
+            "Acesso negado ao trabalhador informado".to_string(),
+        ));
     }
 
     // Exclui apontamentos vinculados primeiro
@@ -159,7 +162,9 @@ pub async fn create_picking(
         .await?
         .ok_or(Error::NotFound)?;
     if worker.user_id != user_id {
-        return Err(Error::Unauthorized("Apanhador não pertence a este produtor".to_string()));
+        return Err(Error::Unauthorized(
+            "Apanhador não pertence a este produtor".to_string(),
+        ));
     }
 
     // 2. Validação IDOR da Colheita (Cadeia: harvest -> plot -> farm -> user)
@@ -176,15 +181,21 @@ pub async fn create_picking(
         .await?
         .ok_or(Error::NotFound)?;
     if farm.user_id != user_id {
-        return Err(Error::Unauthorized("Colheita não pertence a este produtor".to_string()));
+        return Err(Error::Unauthorized(
+            "Colheita não pertence a este produtor".to_string(),
+        ));
     }
 
     // 3. Validação de Negócio
     if params.volume_units <= 0.0 {
-        return Err(Error::BadRequest("O volume de latas/medidas deve ser maior que zero".to_string()));
+        return Err(Error::BadRequest(
+            "O volume de latas/medidas deve ser maior que zero".to_string(),
+        ));
     }
     if params.unit_price <= 0.0 {
-        return Err(Error::BadRequest("O valor unitário por lata deve ser maior que zero".to_string()));
+        return Err(Error::BadRequest(
+            "O valor unitário por lata deve ser maior que zero".to_string(),
+        ));
     }
 
     let advances = params.advances.unwrap_or(0.0);
@@ -223,7 +234,9 @@ pub async fn remove_picking(
         .await?
         .ok_or(Error::NotFound)?;
     if worker.user_id != user_id {
-        return Err(Error::Unauthorized("Acesso negado ao apontamento informado".to_string()));
+        return Err(Error::Unauthorized(
+            "Acesso negado ao apontamento informado".to_string(),
+        ));
     }
 
     picking.delete(&ctx.db).await?;

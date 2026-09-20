@@ -17,8 +17,8 @@ use std::path::Path;
 use crate::{
     controllers, initializers,
     models::_entities::{
-        buyers, costs, farms, harvest_pickings, harvesters, harvests, plots, price_quotes,
-        refresh_tokens, sales, users,
+        batch_traces, buyers, costs, farms, harvest_pickings, harvesters, harvests, plots,
+        price_quotes, refresh_tokens, sales, users,
     },
     tasks,
     workers::downloader::DownloadWorker,
@@ -67,6 +67,7 @@ impl Hooks for App {
             .add_route(controllers::plots::routes())
             .add_route(controllers::pickings::routes())
             .add_route(controllers::reports::routes())
+            .add_route(controllers::traces::routes())
             .add_route(controllers::sync::routes())
             .add_route(controllers::auth::routes())
     }
@@ -84,6 +85,7 @@ impl Hooks for App {
         tasks.register(tasks::user_create::UserCreate);
     }
     async fn truncate(ctx: &AppContext) -> Result<()> {
+        truncate_table(&ctx.db, batch_traces::Entity).await?;
         truncate_table(&ctx.db, harvest_pickings::Entity).await?;
         truncate_table(&ctx.db, harvesters::Entity).await?;
         truncate_table(&ctx.db, sales::Entity).await?;

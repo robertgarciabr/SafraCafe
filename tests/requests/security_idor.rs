@@ -873,3 +873,172 @@ async fn test_harvester_and_picking_with_idor_protection() {
     .await;
 }
 
+#[tokio::test]
+#[serial_test::serial]
+async fn test_batch_trace_idor_and_public_access() {
+    request::<App, _, _>(|req, ctx| async move {
+        let (_user_a, token_a) = create_and_login_user(&req, &ctx, "trace_a@test.com").await;
+        let (_user_b, token_b) = create_and_login_user(&req, &ctx, "trace_b@test.com").await;
+
+        // 1. User A cadastra fazenda, talhão e colheita
+        let res_farm = req
+            .post("/farms/api/farms")
+            .add_header(
+                prepare_data::auth_header(&token_a).0,
+                prepare_data::auth_header(&token_a).1,
+            )
+            .json(&json!({
+                "name": "Fazenda Alto Caparaó",
+                "municipality": "Dores do Rio Preto",
+                "total_area": 25.0
+            }))
+            .await;
+        let farm_json: serde_json::Value = serde_json::from_str(&res_farm.text()).unwrap();
+        let farm_id = farm_json["id"].as_i64().unwrap();
+
+        let res_plot = req
+            .post("/plots/api/plots")
+            .add_header(
+                prepare_data::auth_header(&token_a).0,
+                prepare_data::auth_header(&token_a).1,
+            )
+            .json(&json!({
+                "name": "Talhão das Nuvens",
+                "area": 4.0,
+                "variety": "Catuaí Vermelho",
+                "farm_id": farm_id
+            }))
+            .await;
+        let plot_json: serde_json::Value = serde_json::from_str(&res_plot.text()).unwrap();
+        let plot_id = plot_json["id"].as_i64().unwrap();
+
+        let res_harvest = req
+            .post("/harvests/api/harvests")
+            .add_header(
+                prepare_data::auth_header(&token_a).0,
+                prepare_data::auth_header(&token_a).1,
+            )
+            .json(&json!({
+                "plot_id": plot_id,
+                "year": "2024",
+                "bags_harvested": 50
+            }))
+            .await;
+        let harvest_json: serde_json::Value = serde_json::from_str(&res_harvest.text()).unwrap();
+        let harvest_id = harvest_json["id"].as_i64().unwrap();
+
+        // 2. User B tenta emitir lote na colheita do User A -> DEVE RETORNAR 401
+        let res_trace_attack = req
+            .post("/api/traces")
+            .add_header(
+                prepare_data::auth_header(&token_b).0,
+                prepare_data::auth_header(&token_b).1,
+            )
+            .json(&json!({
+                "harvest_id": harvest_id,
+                "batch_name": "Lote Pirata",
+                "altitude": 1200
+            }))
+            .await;
+        assert_eq!(res_trace_attack.status_code(), 401);
+
+        // 3. User A emite o lote com pontuação SCA 87.5 e notas florais
+        let res_trace_ok = req
+            .post("/api/traces")
+            .add_header(
+                prepare_data::auth_header(&token_a).0,
+                prepare_data::auth_header(&token_a).1,
+            )
+            .json(&json!({
+                "harvest_id": harvest_id,
+                "batch_name": "Micro-lote Caparaó Supremo",
+                "altitude": 1250,
+                "process_type": "Cereja Descascado",
+                "sca_score": 87.5,
+                "sensory_notes": "Floral de jasmim, mel de laranjeira e acidez brilhante"
+            }))
+            .await;
+        assert_eq!(res_trace_ok.status_code(), 200);
+        let trace_json: serde_json::Value = serde_json::from_str(&res_trace_ok.text()).unwrap();
+        let public_code = trace_json["public_code"].as_str().unwrap();
+
+        // 4. Acesso PÚBLICO à rota /trace/{code} sem token JWT -> DEVE RETORNAR 200 (HTML da ficha)
+        let res_public_trace = req.get(&format!("/trace/{public_code}")).await;
+        assert_eq!(res_public_trace.status_code(), 200);
+        let public_html = res_public_trace.text();
+        assert!(public_html.contains("Micro-lote Caparaó Supremo"));
+        assert!(public_html.contains("1250 metros"));
+        assert!(public_html.contains("87.5 pts"));
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn test_lcdpr_export_with_idor_isolation() {
+    request::<App, _, _>(|req, ctx| async move {
+        let (_user_a, token_a) = create_and_login_user(&req, &ctx, "lcdpr_a@test.com").await;
+        let (_user_b, token_b) = create_and_login_user(&req, &ctx, "lcdpr_b@test.com").await;
+
+        // User A cadastra fazenda e custo
+        let res_farm = req
+            .post("/farms/api/farms")
+            .add_header(
+                prepare_data::auth_header(&token_a).0,
+                prepare_data::auth_header(&token_a).1,
+            )
+            .json(&json!({
+                "name": "Fazenda Fiscal",
+                "municipality": "Alegre",
+                "total_area": 30.0
+            }))
+            .await;
+        let farm_json: serde_json::Value = serde_json::from_str(&res_farm.text()).unwrap();
+        let farm_id = farm_json["id"].as_i64().unwrap();
+
+        req.post("/costs/api/costs")
+            .add_header(
+                prepare_data::auth_header(&token_a).0,
+                prepare_data::auth_header(&token_a).1,
+            )
+            .json(&json!({
+                "category": "Adubo Organomineral",
+                "amount": 2500.0,
+                "date": "2024-05-10",
+                "farm_id": farm_id,
+                "plot_id": null
+            }))
+            .await;
+
+        // User A exporta LCDPR -> Deve conter registro 0000, 0030, Q100 e 9999
+        let res_lcdpr_a = req
+            .get("/api/reports/lcdpr.txt")
+            .add_header(
+                prepare_data::auth_header(&token_a).0,
+                prepare_data::auth_header(&token_a).1,
+            )
+            .await;
+        assert_eq!(res_lcdpr_a.status_code(), 200);
+        let lcdpr_txt_a = res_lcdpr_a.text();
+        assert!(lcdpr_txt_a.contains("0000|LCDPR|0013|"));
+        assert!(lcdpr_txt_a.contains("Fazenda Fiscal"));
+        assert!(lcdpr_txt_a.contains("2500.00"));
+        assert!(lcdpr_txt_a.contains("9999|FIM|SAFRACAFE"));
+
+        // User B exporta LCDPR -> NÃO PODE conter Fazenda Fiscal nem 2500.00 (IDOR isolado)
+        let res_lcdpr_b = req
+            .get("/api/reports/lcdpr.txt")
+            .add_header(
+                prepare_data::auth_header(&token_b).0,
+                prepare_data::auth_header(&token_b).1,
+            )
+            .await;
+        assert_eq!(res_lcdpr_b.status_code(), 200);
+        let lcdpr_txt_b = res_lcdpr_b.text();
+        assert!(!lcdpr_txt_b.contains("Fazenda Fiscal"));
+        assert!(!lcdpr_txt_b.contains("2500.00"));
+    })
+    .await;
+}
+
+

@@ -1,0 +1,164 @@
+{% extends "layouts/base.html" %}
+
+{% block title %}Lotes & Rastreabilidade - SafraCafé{% endblock %}
+
+{% block content %}
+<div class="mb-8 flex justify-between items-end">
+    <div>
+        <h1 class="text-3xl font-bold tracking-tight text-slate-900">Lotes & Rastreabilidade</h1>
+        <p class="mt-2 text-sm text-slate-600">Emita códigos de rastreabilidade e fichas públicas com QR Code para seus lotes de café especial.</p>
+    </div>
+    <div>
+        <button onclick="abrirModalLote()" class="inline-flex items-center justify-center rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-500">
+            + Novo Lote Rastreável
+        </button>
+    </div>
+</div>
+
+<!-- Grid de Lotes -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+    {% for t in traces %}
+    <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200 p-6 flex flex-col justify-between hover:shadow-md transition" id="trace-card-{{ t.id }}">
+        <div>
+            <div class="flex items-center justify-between mb-3">
+                <span class="inline-flex items-center rounded-md bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+                    {{ t.public_code }}
+                </span>
+                {% if t.sca_score %}
+                <span class="inline-flex items-center rounded-md bg-amber-50 px-2 py-1 text-xs font-bold text-amber-700 ring-1 ring-inset ring-amber-600/20">
+                    {{ t.sca_score }} SCA
+                </span>
+                {% endif %}
+            </div>
+            <h3 class="text-lg font-bold text-slate-900">{{ t.batch_name }}</h3>
+            <p class="text-xs text-slate-500 mt-1">Processo: <span class="font-medium text-slate-700">{{ t.process_type }}</span></p>
+            {% if t.altitude %}
+            <p class="text-xs text-slate-500">Altitude: <span class="font-medium text-slate-700">{{ t.altitude }}m</span></p>
+            {% endif %}
+            {% if t.sensory_notes %}
+            <p class="text-xs text-slate-600 italic mt-3 bg-slate-50 p-2.5 rounded-lg border">"{{ t.sensory_notes }}"</p>
+            {% endif %}
+        </div>
+
+        <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
+            <a href="/trace/{{ t.public_code }}" target="_blank" class="text-xs font-semibold text-brand-600 hover:text-brand-800 flex items-center gap-1">
+                Ver Ficha Pública ↗
+            </a>
+            <button onclick="excluirLote({{ t.id }})" class="text-xs font-medium text-rose-600 hover:text-rose-800">
+                Excluir
+            </button>
+        </div>
+    </div>
+    {% else %}
+    <div class="col-span-full py-12 text-center bg-white rounded-xl ring-1 ring-slate-200">
+        <p class="text-sm text-slate-500">Nenhum lote especial cadastrado. Clique no botão acima para certificar seu primeiro micro-lote.</p>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Modal: Novo Lote -->
+<div id="modal-trace" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-md p-6">
+        <h2 class="text-lg font-semibold text-slate-900 mb-4">Certificar Lote de Café</h2>
+        <form id="form-trace" class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-slate-700">Colheita / Safra de Origem</label>
+                <select name="harvest_id" required class="mt-1 block w-full rounded-md border-slate-300 shadow-sm text-sm px-3 py-2 border">
+                    <option value="">Selecione a colheita...</option>
+                    {% for h in harvests %}
+                    <option value="{{ h.id }}">Safra {{ h.year }} (ID: {{ h.id }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-700">Nome do Lote</label>
+                <input name="batch_name" required class="mt-1 block w-full rounded-md border-slate-300 shadow-sm text-sm px-3 py-2 border" placeholder="Ex: Lote Especial Altitude 1150m">
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700">Altitude (m)</label>
+                    <input name="altitude" type="number" class="mt-1 block w-full rounded-md border-slate-300 shadow-sm text-sm px-3 py-2 border" placeholder="Ex: 1100">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700">Processo Pós-Colheita</label>
+                    <select name="process_type" class="mt-1 block w-full rounded-md border-slate-300 shadow-sm text-sm px-3 py-2 border">
+                        <option value="Natural">Natural (Terreiro)</option>
+                        <option value="Cereja Descascado">Cereja Descascado (CD)</option>
+                        <option value="Fermentação Induzida">Fermentação Induzida</option>
+                        <option value="Honey">Honey</option>
+                    </select>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700">Nota SCA (Pontos)</label>
+                    <input name="sca_score" type="number" step="0.5" min="70" max="100" class="mt-1 block w-full rounded-md border-slate-300 shadow-sm text-sm px-3 py-2 border" placeholder="Ex: 85.5">
+                </div>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-700">Notas Sensoriais (Laudo)</label>
+                <input name="sensory_notes" class="mt-1 block w-full rounded-md border-slate-300 shadow-sm text-sm px-3 py-2 border" placeholder="Ex: Chocolate amargo, acidez málica, corpo aveludado">
+            </div>
+            <div class="flex justify-end gap-3 pt-2">
+                <button type="button" onclick="fecharModalLote()" class="rounded-md px-3 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50">Cancelar</button>
+                <button type="submit" class="rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-500">Gerar Lote & QR Code</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function token() {
+    return localStorage.getItem('auth_token') ||
+        (document.cookie.split('; ').find(r => r.startsWith('auth_token=')) || '').split('=')[1] || '';
+}
+
+function abrirModalLote() {
+    document.getElementById('form-trace').reset();
+    document.getElementById('modal-trace').classList.remove('hidden');
+}
+function fecharModalLote() {
+    document.getElementById('modal-trace').classList.add('hidden');
+}
+
+document.getElementById('form-trace').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const fd = new FormData(this);
+    const payload = {
+        harvest_id: parseInt(fd.get('harvest_id')),
+        batch_name: fd.get('batch_name'),
+        altitude: fd.get('altitude') ? parseInt(fd.get('altitude')) : null,
+        process_type: fd.get('process_type') || 'Natural',
+        sca_score: fd.get('sca_score') ? parseFloat(fd.get('sca_score')) : null,
+        sensory_notes: fd.get('sensory_notes') || null,
+    };
+
+    const res = await fetch('/api/traces', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + token(), 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    });
+
+    if (res.ok) {
+        window.location.reload();
+    } else {
+        const err = await res.json().catch(() => ({}));
+        alert('Erro: ' + (err.description || err.message || res.status));
+    }
+});
+
+async function excluirLote(id) {
+    if (!confirm('Excluir este lote? O QR Code público deixará de funcionar.')) return;
+    const res = await fetch('/api/traces/' + id, {
+        method: 'DELETE',
+        headers: { 'Authorization': 'Bearer ' + token() }
+    });
+    if (res.ok) {
+        const el = document.getElementById('trace-card-' + id);
+        if (el) el.remove();
+    } else {
+        alert('Erro ao excluir lote.');
+    }
+}
+</script>
+{% endblock %}

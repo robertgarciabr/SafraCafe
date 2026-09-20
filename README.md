@@ -49,16 +49,26 @@ A arquitetura segue o princípio estrito de **Backend Authority** e **Zero Confi
    * Monitoramento duplo regional: **Conilon Tipo 7/8 (Cooabriel / CCCV / ES)** e **Arábica Tipo 6 (Caparaó e Montanhas do ES)**.
    * Worker resiliente com fallback inteligente: fonte primária de mercado físico regional e contingência em tempo real para mercado futuro (ICE NY KC=F via Yahoo Finance + USD/BRL AwesomeAPI/Banco Central).
 
-6. **Centro de Relatórios e Exportações**
+6. **Centro de Relatórios, Exportações & Fiscal (LCDPR)**
    * Emissão de balanço geral consolidado com contadores de fazendas, talhões, sacas colhidas e despesas totais.
-   * Exportações em formato **CSV** pronto para planilhas (Excel/Google Planilhas) para **Custos**, **Vendas** e **Colheitas**.
+   * Exportações em formato **CSV** para **Custos**, **Vendas** e **Colheitas**.
+   * Exportador oficial do **LCDPR (Livro Caixa Digital do Produtor Rural)** formatado em padrão TXT (`0000`, `0030`, `Q100`, `9999`) para comprovação contábil e Receita Federal.
    * Suporte a impressão direta e salvamento em formato **PDF**.
 
-7. **PWA & Sincronização Offline-First**
+7. **Gestão de Panha & Turma de Apanhadores**
+   * Cadastro e controle de diaristas e apanhadores temporários de café.
+   * Apontamento diário de volume de colheita em **latas/medidas**, preço por lata acordado, vales/adiantamentos e fechamento financeiro automático.
+
+8. **Rastreabilidade por QR Code para Cafés Especiais**
+   * Certificação de micro-lotes com identificação única (`ES-XXXXXXXX`).
+   * Ficha pública (`/trace/{code}`) para leitura em sacas e pacotes com fotos, terroir, altitude, variedade, processo de pós-colheita, pontuação SCA e laudo sensorial.
+
+9. **PWA & Sincronização Offline-First**
    * Instalação direta no celular ou desktop via Service Worker e Web App Manifest.
    * Interceptação de submissões offline com fila local em `localStorage` e endpoint de lote (`POST /api/sync`) com conciliação transacional e tolerância a falhas parciais.
+   * Indicador visual de conectividade em tempo real (Online/Offline) no cabeçalho.
 
-8. **Segurança Avançada e Hardening**
+10. **Segurança Avançada e Hardening**
    * **Isolamento Multiusuário e Anti-IDOR**: Cadeia estrita de propriedade validada pelo JWT do usuário autenticado.
    * **Proteção Anti-Brute Force**: Rate limiting por IP e bloqueio de conta por 15 minutos após 5 tentativas incorretas (`locked_until`), com alertas estruturados `tracing::warn!`.
    * **Invalidação Server-Side e Refresh Token Rotation (RTR)**: Bumping de `token_version` no logout e revogação de famílias de tokens comprometidos.
@@ -134,17 +144,27 @@ The architecture strictly adheres to **Backend Authority** and **Zero Trust in t
    * Dual regional market tracking: **Conilon Type 7/8 (Cooabriel / CCCV / ES)** and **Arabica Type 6 (Caparaó & ES Mountains)**.
    * Background worker with automatic fallback from physical cash markets to ICE NY KC=F futures + USD/BRL currency conversion.
 
-6. **Reporting Center & Data Exports**
+6. **Reporting Center, Data Exports & LCDPR Compliance**
    * Overview balance sheet showing farm counts, plot counts, total harvested bags, and total expenses.
    * Direct **CSV** spreadsheet exports for **Costs**, **Sales**, and **Harvests**.
+   * Native **LCDPR (Livro Caixa Digital do Produtor Rural)** export compliant with the Brazilian Federal Revenue format (`0000`, `0030`, `Q100`, `9999`).
    * One-click **PDF** print/save support for farm audits and accounting.
 
-7. **PWA & Offline-First Data Sync**
+7. **Harvester & Daily Picking Management**
+   * Registration and daily management of seasonal coffee pickers.
+   * Daily harvest tracking by **volume (measures/buckets)**, negotiated rate, cash advances, and automated payroll settlement.
+
+8. **Specialty Coffee Batch Tracing with QR Code**
+   * Micro-lot certification with unique lot identifiers (`ES-XXXXXXXX`).
+   * Public page (`/trace/{code}`) accessible without authentication for roasters and consumers to inspect terroir, altitude, variety, post-harvest drying, SCA score, and cupping notes.
+
+9. **PWA & Offline-First Data Sync**
    * Mobile-first installation support via Service Worker and Web App Manifest.
    * Network interruption detection with local record queuing in `localStorage`.
    * Resilient batch synchronization endpoint (`POST /api/sync`) with partial-failure tolerance.
+   * Real-time online/offline connectivity badge on the navigation bar.
 
-8. **Enterprise Security & Hardening**
+10. **Enterprise Security & Hardening**
    * **Multi-Tenant Ownership & Anti-IDOR**: All data access is scoped to the authenticated user JWT PID.
    * **Brute-Force Defense**: IP-based rate limiting, 15-minute account lockout after 5 consecutive failures, and structured `tracing::warn!` security logging.
    * **Server-Side Session Invalidation & RTR**: Logout bumps `token_version` to invalidate legacy JWTs; Refresh Token Rotation detects reuse attempts.
@@ -175,7 +195,7 @@ The application will be running at `http://localhost:5150`.
 
 #### Running Tests
 ```bash
-# Run the 43 automated regression and security tests
+# Run the 46 automated regression and security tests
 cargo test
 ```
 

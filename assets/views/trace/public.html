@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="h-full bg-slate-900 text-slate-100 antialiased">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ trace.batch_name }} — Rastreabilidade SafraCafé</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-full flex flex-col justify-between p-4 sm:p-8">
+    <div class="max-w-2xl mx-auto w-full">
+        <!-- Header com Badge de Origem -->
+        <div class="text-center mb-8">
+            <span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 mb-3">
+                ☕ Origem Espírito Santo • Rastreabilidade Certificada
+            </span>
+            <h1 class="text-3xl sm:text-4xl font-black tracking-tight text-white">{{ trace.batch_name }}</h1>
+            <p class="text-xs text-slate-400 font-mono mt-1">LOTE #{{ trace.public_code }}</p>
+        </div>
+
+        <!-- Card Principal do Terroir -->
+        <div class="bg-slate-800/80 border border-slate-700/80 rounded-2xl p-6 sm:p-8 shadow-2xl backdrop-blur-md mb-6">
+            <h2 class="text-lg font-bold text-white mb-4 border-b border-slate-700 pb-2 flex items-center justify-between">
+                <span>Terroir & Origem</span>
+                <span class="text-xs font-normal text-slate-400">Safra {{ harvest.year }}</span>
+            </h2>
+            <dl class="grid grid-cols-2 gap-4 text-sm mb-6">
+                <div>
+                    <dt class="text-slate-400 text-xs">Produtor(a)</dt>
+                    <dd class="font-semibold text-white mt-0.5">{{ producer_name }}</dd>
+                </div>
+                <div>
+                    <dt class="text-slate-400 text-xs">Propriedade</dt>
+                    <dd class="font-semibold text-white mt-0.5">{{ farm.name }}</dd>
+                </div>
+                <div>
+                    <dt class="text-slate-400 text-xs">Município</dt>
+                    <dd class="font-semibold text-white mt-0.5">{{ farm.municipality }} / ES</dd>
+                </div>
+                <div>
+                    <dt class="text-slate-400 text-xs">Variedade do Talhão</dt>
+                    <dd class="font-semibold text-white mt-0.5">{{ plot.variety }} ({{ plot.name }})</dd>
+                </div>
+                {% if trace.altitude %}
+                <div>
+                    <dt class="text-slate-400 text-xs">Altitude</dt>
+                    <dd class="font-semibold text-emerald-400 mt-0.5">{{ trace.altitude }} metros</dd>
+                </div>
+                {% endif %}
+                <div>
+                    <dt class="text-slate-400 text-xs">Processo de Pós-Colheita</dt>
+                    <dd class="font-semibold text-amber-300 mt-0.5">{{ trace.process_type }}</dd>
+                </div>
+            </dl>
+
+            <!-- Laudo Sensorial se houver SCA -->
+            {% if trace.sca_score %}
+            <div class="bg-slate-900/60 border border-slate-700 rounded-xl p-4 mt-4">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Pontuação SCA</span>
+                    <span class="text-xl font-black text-amber-400">{{ trace.sca_score }} pts</span>
+                </div>
+                {% if trace.sensory_notes %}
+                <p class="text-xs text-slate-300 italic">"{{ trace.sensory_notes }}"</p>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="text-center text-xs text-slate-500">
+            <p>Autenticado pela plataforma <strong class="text-slate-400">SafraCafé</strong>.</p>
+            <p class="mt-1">Criado por Robert Garcia (@robertgarciabr)</p>
+        </div>
+    </div>
+</body>
+</html>

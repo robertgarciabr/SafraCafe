@@ -14,3 +14,4 @@ pub mod pickings;
 pub mod reports;
 pub mod sales;
 pub mod sync;
+pub mod traces;
