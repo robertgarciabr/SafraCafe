@@ -69,6 +69,8 @@ impl Hooks for App {
             .add_route(controllers::reports::routes())
             .add_route(controllers::traces::routes())
             .add_route(controllers::sync::routes())
+            .add_route(controllers::agronomy::routes())
+            .add_route(controllers::weather::routes())
             .add_route(controllers::auth::routes())
     }
     async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {

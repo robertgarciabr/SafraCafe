@@ -15,3 +15,5 @@ pub mod reports;
 pub mod sales;
 pub mod sync;
 pub mod traces;
+pub mod agronomy;
+pub mod weather;

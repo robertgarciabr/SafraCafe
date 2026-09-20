@@ -1230,4 +1230,76 @@ async fn test_quote_history_and_market_stats_endpoint() {
     .await;
 }
 
+#[tokio::test]
+#[serial_test::serial]
+async fn test_agronomy_and_weather_endpoints() {
+    request::<App, _, _>(|req, ctx| async move {
+        let (_user, token) = create_and_login_user(&req, &ctx, "agronomy_test@test.com").await;
+
+        // 1. Teste de Calagem: Saturação atual 35%, CTC 8.0, Meta 60%, PRNT 85%
+        // NC = ((60 - 35) * 8.0) / 85 = 200 / 85 = 2.35 t/ha
+        let res_calagem = req
+            .post("/api/agronomy/calagem")
+            .add_header(
+                prepare_data::auth_header(&token).0,
+                prepare_data::auth_header(&token).1,
+            )
+            .json(&json!({
+                "v1_percent": 35.0,
+                "ctc_t": 8.0,
+                "target_v2_percent": 60.0,
+                "prnt_percent": 85.0,
+                "area_ha": 3.0
+            }))
+            .await;
+
+        assert_eq!(res_calagem.status_code(), 200);
+        let calagem_json: serde_json::Value = serde_json::from_str(&res_calagem.text()).unwrap();
+        assert_eq!(calagem_json["nc_tons_per_ha"].as_f64().unwrap(), 2.35);
+        assert_eq!(calagem_json["bags_50kg_per_ha"].as_u64().unwrap(), 47);
+        assert_eq!(calagem_json["total_tons_area"].as_f64().unwrap(), 7.05);
+
+        // 2. Teste de Adubação N-P-K para Conilon (60 sacas/ha)
+        let res_adubacao = req
+            .post("/api/agronomy/adubacao")
+            .add_header(
+                prepare_data::auth_header(&token).0,
+                prepare_data::auth_header(&token).1,
+            )
+            .json(&json!({
+                "coffee_type": "Conilon",
+                "expected_bags_ha": 60.0,
+                "p_soil_mg_dm3": 15.0,
+                "k_soil_mg_dm3": 85.0
+            }))
+            .await;
+
+        assert_eq!(res_adubacao.status_code(), 200);
+        let adubacao_json: serde_json::Value = serde_json::from_str(&res_adubacao.text()).unwrap();
+        assert_eq!(adubacao_json["coffee_type"].as_str().unwrap(), "Café Conilon");
+        assert_eq!(adubacao_json["total_n_kg_ha"].as_f64().unwrap(), 300.0);
+        let splits = adubacao_json["splits"].as_array().unwrap();
+        assert_eq!(splits.len(), 4);
+
+        // 3. Teste da Previsão Meteorológica Hiperlocal (Open-Meteo com fallback)
+        let res_weather = req
+            .get("/api/weather/forecast")
+            .add_header(
+                prepare_data::auth_header(&token).0,
+                prepare_data::auth_header(&token).1,
+            )
+            .await;
+
+        assert_eq!(res_weather.status_code(), 200);
+        let weather_json: serde_json::Value = serde_json::from_str(&res_weather.text()).unwrap();
+        assert!(weather_json["location_name"].is_string());
+        assert!(weather_json["current_temperature"].is_number());
+        let daily = weather_json["daily_forecast"].as_array().unwrap();
+        assert!(!daily.is_empty(), "Previsão diária deve conter registros");
+        assert!(daily[0]["spray_condition"].is_string());
+    })
+    .await;
+}
+
+
 

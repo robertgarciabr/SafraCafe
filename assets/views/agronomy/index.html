@@ -1,0 +1,354 @@
+{% extends "layouts/base.html" %}
+
+{% block content %}
+<div class="space-y-8" x-data="agronomyApp()">
+    <!-- Header -->
+    <div class="border-b border-slate-200 pb-5 sm:flex sm:items-center sm:justify-between">
+        <div>
+            <h1 class="text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-3">
+                <span>Assistente Agronômico de Nutrição</span>
+                <span class="inline-flex items-center rounded-full bg-emerald-100 px-3 py-0.5 text-xs font-semibold text-emerald-800">
+                    Padrão Incaper / ES
+                </span>
+            </h1>
+            <p class="mt-2 text-sm text-slate-600 max-w-3xl">
+                Cálculos técnicos imediatos para correção de acidez de solo e recomendação de adubação N-P-K por saca esperada, desenhados para a realidade de <strong>Conilon das baixadas</strong> e <strong>Arábica das montanhas do Caparaó</strong>.
+            </p>
+        </div>
+
+        <!-- Abas -->
+        <div class="mt-4 sm:mt-0 flex gap-2">
+            <button @click="currentTab = 'calagem'" :class="currentTab === 'calagem' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white text-slate-700 hover:bg-slate-50 border border-slate-200'" class="px-4 py-2 rounded-lg text-sm font-semibold transition">
+                🪨 Calagem & Saturação (V%)
+            </button>
+            <button @click="currentTab = 'adubacao'" :class="currentTab === 'adubacao' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white text-slate-700 hover:bg-slate-50 border border-slate-200'" class="px-4 py-2 rounded-lg text-sm font-semibold transition">
+                🌱 Simulador N-P-K por Saca
+            </button>
+        </div>
+    </div>
+
+    <!-- ─── ABA 1: CALAGEM ────────────────────────────────────────────────── -->
+    <div x-show="currentTab === 'calagem'" class="grid grid-cols-1 lg:grid-cols-3 gap-8" style="display: none;">
+        <!-- Formulário da Análise de Solo -->
+        <div class="lg:col-span-1 bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+            <h2 class="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
+                <span>Laudo da Análise de Solo</span>
+            </h2>
+            <form @submit.prevent="calcularCalagem()" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                        Saturação por Bases Atual (V₁ %) *
+                    </label>
+                    <input type="number" step="0.1" min="0" max="100" required x-model.number="calagemForm.v1" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:ring-emerald-500" placeholder="Ex: 35.5">
+                    <p class="mt-1 text-xs text-slate-500">Campo V% do laudo do laboratório.</p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                        Capacidade de Troca Catiônica (CTC ou T) *
+                    </label>
+                    <input type="number" step="0.01" min="0.1" required x-model.number="calagemForm.ctc" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:ring-emerald-500" placeholder="Ex: 7.80 cmol_c/dm³">
+                    <p class="mt-1 text-xs text-slate-500">Valor "T a pH 7,0" expresso em cmol_c/dm³.</p>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                            Meta de Saturação (V₂ %)
+                        </label>
+                        <input type="number" step="1" min="1" max="100" x-model.number="calagemForm.target_v2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:ring-emerald-500" placeholder="60">
+                        <span class="text-[10px] text-slate-400">Padrão Café: 60%</span>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                            PRNT do Calcário (%)
+                        </label>
+                        <input type="number" step="1" min="1" max="150" x-model.number="calagemForm.prnt" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:ring-emerald-500" placeholder="85">
+                        <span class="text-[10px] text-slate-400">Padrão comercial: 80-90%</span>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                        Área da Gleba / Talhão (Hectares)
+                    </label>
+                    <input type="number" step="0.1" min="0" x-model.number="calagemForm.area" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-emerald-500" placeholder="Opcional (Ex: 4.5)">
+                </div>
+
+                <button type="submit" :disabled="loadingCalagem" class="w-full mt-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+                    <span x-show="!loadingCalagem">Calcular Necessidade de Calagem</span>
+                    <span x-show="loadingCalagem" style="display: none;">Calculando...</span>
+                </button>
+            </form>
+        </div>
+
+        <!-- Resultado do Diagnóstico de Calagem -->
+        <div class="lg:col-span-2 space-y-6">
+            <template x-if="calagemResult">
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-6 animate-fade-in">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+                        <h3 class="text-base font-bold text-slate-900">Laudo Interpretativo de Correção de Solo</h3>
+                        <span class="text-xs px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full font-medium">Método Elevação Saturação por Bases</span>
+                    </div>
+
+                    <!-- Cards de Resultado -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="bg-slate-50 border border-slate-200 p-4 rounded-xl">
+                            <span class="text-xs font-semibold text-slate-500 uppercase">Necessidade de Calagem</span>
+                            <div class="mt-1 text-2xl font-black text-slate-900">
+                                <span x-text="calagemResult.nc_tons_per_ha"></span> <span class="text-sm font-normal text-slate-500">t/ha</span>
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-50 border border-slate-200 p-4 rounded-xl">
+                            <span class="text-xs font-semibold text-slate-500 uppercase">Em Sacos de 50 kg</span>
+                            <div class="mt-1 text-2xl font-black text-emerald-600">
+                                <span x-text="calagemResult.bags_50kg_per_ha"></span> <span class="text-sm font-normal text-slate-500">sacos/ha</span>
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-50 border border-slate-200 p-4 rounded-xl">
+                            <span class="text-xs font-semibold text-slate-500 uppercase">Total para o Talhão</span>
+                            <div class="mt-1 text-2xl font-black text-slate-900">
+                                <span x-text="calagemResult.total_tons_area ? calagemResult.total_tons_area + ' t' : 'Sob Demanda'"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Orientação Técnica -->
+                    <div class="bg-emerald-50/60 border border-emerald-200 p-4 rounded-xl text-sm text-emerald-950">
+                        <strong class="font-bold block mb-1">Orientação Prática de Aplicação:</strong>
+                        <p x-text="calagemResult.recommendation"></p>
+                    </div>
+
+                    <div class="text-xs text-slate-500 italic">
+                        * Dica agronômica: Se o teor de Magnésio ($Mg$) do laudo for inferior a $0,8\ cmol_c/dm³$, dê preferência ao Calcário Dolomítico (> 12% de $MgO$) para garantir o suprimento do elemento durante a florada e granação.
+                    </div>
+                </div>
+            </template>
+
+            <!-- Estado Vazio / Instrução Inicial -->
+            <div x-show="!calagemResult" class="bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl p-12 text-center">
+                <div class="mx-auto w-12 h-12 text-slate-400 mb-3 text-3xl">🧪</div>
+                <h3 class="text-base font-bold text-slate-700">Aguardando Laudo de Análise</h3>
+                <p class="text-sm text-slate-500 mt-1 max-w-md mx-auto">
+                    Preencha os valores de saturação ($V_1\%$) e CTC ($T$) ao lado para obter a dose recomendada de calcário dolomítico/calcítico.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ─── ABA 2: SIMULADOR N-P-K POR SACA ───────────────────────────────── -->
+    <div x-show="currentTab === 'adubacao'" class="grid grid-cols-1 lg:grid-cols-3 gap-8" style="display: none;">
+        <!-- Formulário do Alvo de Produtividade -->
+        <div class="lg:col-span-1 bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+            <h2 class="text-lg font-bold text-slate-900 mb-4">Meta Produtiva & Manejo</h2>
+            <form @submit.prevent="calcularAdubacao()" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                        Cultivar / Espécie *
+                    </label>
+                    <select x-model="adubacaoForm.coffee_type" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:ring-emerald-500">
+                        <option value="Conilon">Café Conilon (Robusta Tropical)</option>
+                        <option value="Arábica">Café Arábica (Montanhas / Caparaó)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                        Produtividade Estimada (Sacas 60kg / ha) *
+                    </label>
+                    <input type="number" step="1" min="5" max="180" required x-model.number="adubacaoForm.expected_bags_ha" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:ring-emerald-500" placeholder="Ex: 60">
+                    <p class="mt-1 text-xs text-slate-500">Média esperada de sacas beneficiadas por hectare.</p>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                            Teor de P (Solo)
+                        </label>
+                        <input type="number" step="0.1" min="0" x-model.number="adubacaoForm.p_soil" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:ring-emerald-500" placeholder="mg/dm³ (opc)">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                            Teor de K (Solo)
+                        </label>
+                        <input type="number" step="0.1" min="0" x-model.number="adubacaoForm.k_soil" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:ring-emerald-500" placeholder="mg/dm³ (opc)">
+                    </div>
+                </div>
+
+                <button type="submit" :disabled="loadingAdubacao" class="w-full mt-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+                    <span x-show="!loadingAdubacao">Gerar Cronograma de Parcelamento</span>
+                    <span x-show="loadingAdubacao" style="display: none;">Calculando...</span>
+                </button>
+            </form>
+        </div>
+
+        <!-- Resultados e Parcelamento N-P-K -->
+        <div class="lg:col-span-2 space-y-6">
+            <template x-if="adubacaoResult">
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-6 animate-fade-in">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+                        <div>
+                            <h3 class="text-base font-bold text-slate-900" x-text="'Plano Nutricional — ' + adubacaoResult.coffee_type"></h3>
+                            <p class="text-xs text-slate-500" x-text="'Meta: ' + adubacaoResult.expected_bags_ha + ' sacas de 60kg por hectare'"></p>
+                        </div>
+                        <span class="text-xs px-2.5 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-full font-medium">Recomendação Balizada Incaper</span>
+                    </div>
+
+                    <!-- Totais de Nutrientes -->
+                    <div class="grid grid-cols-3 gap-4">
+                        <div class="bg-blue-50/60 border border-blue-200 p-4 rounded-xl text-center">
+                            <span class="text-xs font-bold text-blue-700 uppercase tracking-wider">Nitrogênio (N)</span>
+                            <div class="mt-1 text-2xl font-black text-blue-950">
+                                <span x-text="adubacaoResult.total_n_kg_ha"></span> <span class="text-xs font-normal">kg/ha</span>
+                            </div>
+                        </div>
+
+                        <div class="bg-amber-50/60 border border-amber-200 p-4 rounded-xl text-center">
+                            <span class="text-xs font-bold text-amber-700 uppercase tracking-wider">Fósforo (P₂O₅)</span>
+                            <div class="mt-1 text-2xl font-black text-amber-950">
+                                <span x-text="adubacaoResult.total_p2o5_kg_ha"></span> <span class="text-xs font-normal">kg/ha</span>
+                            </div>
+                        </div>
+
+                        <div class="bg-rose-50/60 border border-rose-200 p-4 rounded-xl text-center">
+                            <span class="text-xs font-bold text-rose-700 uppercase tracking-wider">Potássio (K₂O)</span>
+                            <div class="mt-1 text-2xl font-black text-rose-950">
+                                <span x-text="adubacaoResult.total_k2o_kg_ha"></span> <span class="text-xs font-normal">kg/ha</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tabela de Cronograma de Parcelamento -->
+                    <div>
+                        <h4 class="text-sm font-bold text-slate-900 mb-3">Cronograma de Parcelamento das Chuvas (Outubro a Março)</h4>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
+                                <thead class="bg-slate-50 text-slate-600 font-semibold uppercase">
+                                    <tr>
+                                        <th class="py-2.5 px-3">Parcela & Época</th>
+                                        <th class="py-2.5 px-3 text-center text-blue-700">N (kg/ha)</th>
+                                        <th class="py-2.5 px-3 text-center text-amber-700">P₂O₅ (kg/ha)</th>
+                                        <th class="py-2.5 px-3 text-center text-rose-700">K₂O (kg/ha)</th>
+                                        <th class="py-2.5 px-3">Objetivo Fisiológico</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 text-slate-700">
+                                    <template x-for="p in adubacaoResult.splits" :key="p.period">
+                                        <tr class="hover:bg-slate-50/80">
+                                            <td class="py-3 px-3 font-semibold text-slate-900" x-text="p.period"></td>
+                                            <td class="py-3 px-3 text-center font-bold text-blue-900" x-text="p.n_kg"></td>
+                                            <td class="py-3 px-3 text-center font-bold text-amber-900" x-text="p.p2o5_kg"></td>
+                                            <td class="py-3 px-3 text-center font-bold text-rose-900" x-text="p.k2o_kg"></td>
+                                            <td class="py-3 px-3 text-slate-600 text-[11px]" x-text="p.obs"></td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Nota agronômica -->
+                    <div class="bg-slate-50 border border-slate-200 p-4 rounded-xl text-xs text-slate-600" x-text="adubacaoResult.agronomic_advice"></div>
+                </div>
+            </template>
+
+            <!-- Estado Vazio -->
+            <div x-show="!adubacaoResult" class="bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl p-12 text-center">
+                <div class="mx-auto w-12 h-12 text-slate-400 mb-3 text-3xl">☕</div>
+                <h3 class="text-base font-bold text-slate-700">Simulação de Nutrição</h3>
+                <p class="text-sm text-slate-500 mt-1 max-w-md mx-auto">
+                    Informe a produtividade esperada do seu cafezal para receber o fracionamento técnico de Nitrogênio, Fósforo e Potássio durante a safra.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function agronomyApp() {
+    return {
+        currentTab: 'calagem',
+        loadingCalagem: false,
+        loadingAdubacao: false,
+        calagemForm: {
+            v1: 38.0,
+            ctc: 8.2,
+            target_v2: 60.0,
+            prnt: 85.0,
+            area: null
+        },
+        calagemResult: null,
+        adubacaoForm: {
+            coffee_type: 'Conilon',
+            expected_bags_ha: 60,
+            p_soil: null,
+            k_soil: null
+        },
+        adubacaoResult: null,
+
+        async calcularCalagem() {
+            this.loadingCalagem = true;
+            try {
+                const token = localStorage.getItem('token');
+                const res = await fetch('/api/agronomy/calagem', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': token ? `Bearer ${token}` : ''
+                    },
+                    body: JSON.stringify({
+                        v1_percent: this.calagemForm.v1,
+                        ctc_t: this.calagemForm.ctc,
+                        target_v2_percent: this.calagemForm.target_v2,
+                        prnt_percent: this.calagemForm.prnt,
+                        area_ha: this.calagemForm.area
+                    })
+                });
+                if (!res.ok) {
+                    const err = await res.json();
+                    alert(err.message || 'Erro ao calcular calagem');
+                    return;
+                }
+                this.calagemResult = await res.json();
+            } catch (e) {
+                alert('Falha na comunicação com o servidor');
+            } finally {
+                this.loadingCalagem = false;
+            }
+        },
+
+        async calcularAdubacao() {
+            this.loadingAdubacao = true;
+            try {
+                const token = localStorage.getItem('token');
+                const res = await fetch('/api/agronomy/adubacao', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': token ? `Bearer ${token}` : ''
+                    },
+                    body: JSON.stringify({
+                        coffee_type: this.adubacaoForm.coffee_type,
+                        expected_bags_ha: this.adubacaoForm.expected_bags_ha,
+                        p_soil_mg_dm3: this.adubacaoForm.p_soil,
+                        k_soil_mg_dm3: this.adubacaoForm.k_soil
+                    })
+                });
+                if (!res.ok) {
+                    const err = await res.json();
+                    alert(err.message || 'Erro ao calcular adubação');
+                    return;
+                }
+                this.adubacaoResult = await res.json();
+            } catch (e) {
+                alert('Falha na comunicação com o servidor');
+            } finally {
+                this.loadingAdubacao = false;
+            }
+        }
+    };
+}
+</script>
+{% endblock %}
