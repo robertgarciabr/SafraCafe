@@ -693,3 +693,71 @@ async fn test_crud_deletions_and_global_farm_cost() {
     .await;
 }
 
+#[tokio::test]
+#[serial_test::serial]
+async fn test_csv_reports_export_with_idor_isolation() {
+    request::<App, _, _>(|req, ctx| async move {
+        let (_user_a, token_a) = create_and_login_user(&req, &ctx, "rep_a@test.com").await;
+        let (_user_b, token_b) = create_and_login_user(&req, &ctx, "rep_b@test.com").await;
+
+        // User A cria fazenda e custo
+        let res_farm = req
+            .post("/farms/api/farms")
+            .add_header(
+                prepare_data::auth_header(&token_a).0,
+                prepare_data::auth_header(&token_a).1,
+            )
+            .json(&json!({
+                "name": "Fazenda Exportadora",
+                "municipality": "Castelo",
+                "total_area": 50.0
+            }))
+            .await;
+        let farm_json: serde_json::Value = serde_json::from_str(&res_farm.text()).unwrap();
+        let farm_id = farm_json["id"].as_i64().unwrap();
+
+        req.post("/costs/api/costs")
+            .add_header(
+                prepare_data::auth_header(&token_a).0,
+                prepare_data::auth_header(&token_a).1,
+            )
+            .json(&json!({
+                "category": "Adubação Especial",
+                "amount": 1800.0,
+                "date": "2024-06-15",
+                "farm_id": farm_id,
+                "plot_id": null,
+                "description": "Superfosfato"
+            }))
+            .await;
+
+        // User A exporta CSV de custos -> Deve conter o custo cadastrado
+        let res_csv_a = req
+            .get("/api/reports/costs.csv")
+            .add_header(
+                prepare_data::auth_header(&token_a).0,
+                prepare_data::auth_header(&token_a).1,
+            )
+            .await;
+        assert_eq!(res_csv_a.status_code(), 200);
+        let csv_text_a = res_csv_a.text();
+        assert!(csv_text_a.contains("Adubação Especial"));
+        assert!(csv_text_a.contains("1800.00"));
+
+        // User B exporta CSV de custos -> NÃO PODE conter dados de User A (isolamento IDOR)
+        let res_csv_b = req
+            .get("/api/reports/costs.csv")
+            .add_header(
+                prepare_data::auth_header(&token_b).0,
+                prepare_data::auth_header(&token_b).1,
+            )
+            .await;
+        assert_eq!(res_csv_b.status_code(), 200);
+        let csv_text_b = res_csv_b.text();
+        assert!(!csv_text_b.contains("Adubação Especial"));
+        assert!(!csv_text_b.contains("1800.00"));
+    })
+    .await;
+}
+
+

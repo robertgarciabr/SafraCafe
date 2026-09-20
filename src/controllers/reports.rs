@@ -1,0 +1,203 @@
+use axum::http::header;
+use loco_rs::controller::views::engine::TeraView;
+use loco_rs::prelude::*;
+use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+
+use crate::models::_entities::{costs, farms, harvests, plots, sales, users};
+
+async fn get_user_id(ctx: &AppContext, auth: &auth::JWT) -> Result<i64> {
+    let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
+    Ok(user.id)
+}
+
+/// Página visual do centro de relatórios com filtros e exportações
+pub async fn reports_view(
+    ViewEngine(v): ViewEngine<TeraView>,
+    auth: auth::JWT,
+    State(ctx): State<AppContext>,
+) -> Result<Response> {
+    let user_id = get_user_id(&ctx, &auth).await?;
+
+    let user_farms = farms::Entity::find()
+        .filter(farms::Column::UserId.eq(user_id))
+        .all(&ctx.db)
+        .await?;
+    let farm_ids: Vec<i64> = user_farms.iter().map(|f| f.id).collect();
+
+    let user_plots = plots::Entity::find()
+        .filter(plots::Column::FarmId.is_in(farm_ids.clone()))
+        .all(&ctx.db)
+        .await?;
+
+    let user_harvests = harvests::Entity::find()
+        .filter(harvests::Column::PlotId.is_in(user_plots.iter().map(|p| p.id).collect::<Vec<_>>()))
+        .all(&ctx.db)
+        .await?;
+
+    let user_costs = costs::Entity::find()
+        .filter(costs::Column::FarmId.is_in(farm_ids))
+        .all(&ctx.db)
+        .await?;
+
+    let total_costs: f32 = user_costs.iter().map(|c| c.amount).sum();
+    let total_bags: i64 = user_harvests.iter().filter_map(|h| h.bags_harvested).sum();
+
+    let context = serde_json::json!({
+        "farms_count": user_farms.len(),
+        "plots_count": user_plots.len(),
+        "total_bags": total_bags,
+        "total_costs": total_costs,
+    });
+
+    format::render().view(&v, "reports/index.html", context)
+}
+
+/// Exportação CSV de Lançamentos de Custos (com validação estrita de IDOR)
+pub async fn export_costs_csv(
+    auth: auth::JWT,
+    State(ctx): State<AppContext>,
+) -> Result<Response> {
+    let user_id = get_user_id(&ctx, &auth).await?;
+
+    let user_farms = farms::Entity::find()
+        .filter(farms::Column::UserId.eq(user_id))
+        .all(&ctx.db)
+        .await?;
+    let farm_ids: Vec<i64> = user_farms.iter().map(|f| f.id).collect();
+
+    let user_costs = costs::Entity::find()
+        .filter(costs::Column::FarmId.is_in(farm_ids))
+        .all(&ctx.db)
+        .await?;
+
+    let mut csv_content = String::from("id,data,categoria,valor,fazenda_id,talhao_id,descricao\n");
+    for c in user_costs {
+        let desc = c.description.unwrap_or_default().replace(',', ";");
+        let plot_str = c.plot_id.map(|p| p.to_string()).unwrap_or_else(|| "Geral".to_string());
+        csv_content.push_str(&format!(
+            "{},{},{},{:.2},{},{},\"{}\"\n",
+            c.id, c.date, c.category, c.amount, c.farm_id, plot_str, desc
+        ));
+    }
+
+    let mut headers = axum::http::HeaderMap::new();
+    headers.insert(
+        header::CONTENT_TYPE,
+        "text/csv; charset=utf-8".parse().unwrap(),
+    );
+    headers.insert(
+        header::CONTENT_DISPOSITION,
+        "attachment; filename=\"safracafe_custos.csv\"".parse().unwrap(),
+    );
+
+    Ok((headers, csv_content).into_response())
+}
+
+/// Exportação CSV de Histórico de Vendas (com validação estrita de IDOR)
+pub async fn export_sales_csv(
+    auth: auth::JWT,
+    State(ctx): State<AppContext>,
+) -> Result<Response> {
+    let user_id = get_user_id(&ctx, &auth).await?;
+
+    let user_farms = farms::Entity::find()
+        .filter(farms::Column::UserId.eq(user_id))
+        .all(&ctx.db)
+        .await?;
+    let farm_ids: Vec<i64> = user_farms.iter().map(|f| f.id).collect();
+
+    let user_plots = plots::Entity::find()
+        .filter(plots::Column::FarmId.is_in(farm_ids))
+        .all(&ctx.db)
+        .await?;
+    let plot_ids: Vec<i64> = user_plots.iter().map(|p| p.id).collect();
+
+    let user_harvests = harvests::Entity::find()
+        .filter(harvests::Column::PlotId.is_in(plot_ids))
+        .all(&ctx.db)
+        .await?;
+    let harvest_ids: Vec<i64> = user_harvests.iter().map(|h| h.id).collect();
+
+    let user_sales = sales::Entity::find()
+        .filter(sales::Column::HarvestId.is_in(harvest_ids))
+        .all(&ctx.db)
+        .await?;
+
+    let mut csv_content = String::from("id,data,colheita_id,comprador_id,sacas_vendidas,preco_unitario,valor_total\n");
+    for s in user_sales {
+        let total = (s.bags_sold as f32) * s.price;
+        csv_content.push_str(&format!(
+            "{},{},{},{},{},{:.2},{:.2}\n",
+            s.id, s.date, s.harvest_id, s.buyer_id, s.bags_sold, s.price, total
+        ));
+    }
+
+    let mut headers = axum::http::HeaderMap::new();
+    headers.insert(
+        header::CONTENT_TYPE,
+        "text/csv; charset=utf-8".parse().unwrap(),
+    );
+    headers.insert(
+        header::CONTENT_DISPOSITION,
+        "attachment; filename=\"safracafe_vendas.csv\"".parse().unwrap(),
+    );
+
+    Ok((headers, csv_content).into_response())
+}
+
+/// Exportação CSV de Colheitas (com validação estrita de IDOR)
+pub async fn export_harvests_csv(
+    auth: auth::JWT,
+    State(ctx): State<AppContext>,
+) -> Result<Response> {
+    let user_id = get_user_id(&ctx, &auth).await?;
+
+    let user_farms = farms::Entity::find()
+        .filter(farms::Column::UserId.eq(user_id))
+        .all(&ctx.db)
+        .await?;
+    let farm_ids: Vec<i64> = user_farms.iter().map(|f| f.id).collect();
+
+    let user_plots = plots::Entity::find()
+        .filter(plots::Column::FarmId.is_in(farm_ids))
+        .all(&ctx.db)
+        .await?;
+    let plot_ids: Vec<i64> = user_plots.iter().map(|p| p.id).collect();
+
+    let user_harvests = harvests::Entity::find()
+        .filter(harvests::Column::PlotId.is_in(plot_ids))
+        .all(&ctx.db)
+        .await?;
+
+    let mut csv_content = String::from("id,ano_safra,talhao_id,sacas_colhidas,tipo_colheita,inicio,fim\n");
+    for h in user_harvests {
+        let bags = h.bags_harvested.unwrap_or(0);
+        let h_type = h.harvest_type.unwrap_or_else(|| "Manual".to_string());
+        let start = h.start_date.map(|d| d.to_string()).unwrap_or_else(|| "-".to_string());
+        let end = h.end_date.map(|d| d.to_string()).unwrap_or_else(|| "-".to_string());
+        csv_content.push_str(&format!(
+            "{},{},{},{},{},{},{}\n",
+            h.id, h.year, h.plot_id, bags, h_type, start, end
+        ));
+    }
+
+    let mut headers = axum::http::HeaderMap::new();
+    headers.insert(
+        header::CONTENT_TYPE,
+        "text/csv; charset=utf-8".parse().unwrap(),
+    );
+    headers.insert(
+        header::CONTENT_DISPOSITION,
+        "attachment; filename=\"safracafe_colheitas.csv\"".parse().unwrap(),
+    );
+
+    Ok((headers, csv_content).into_response())
+}
+
+pub fn routes() -> Routes {
+    Routes::new()
+        .add("/reports", get(reports_view))
+        .add("/api/reports/costs.csv", get(export_costs_csv))
+        .add("/api/reports/sales.csv", get(export_sales_csv))
+        .add("/api/reports/harvests.csv", get(export_harvests_csv))
+}

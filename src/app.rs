@@ -64,6 +64,7 @@ impl Hooks for App {
             .add_route(controllers::costs::routes())
             .add_route(controllers::harvests::routes())
             .add_route(controllers::plots::routes())
+            .add_route(controllers::reports::routes())
             .add_route(controllers::sync::routes())
             .add_route(controllers::auth::routes())
     }
