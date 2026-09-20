@@ -1,0 +1,180 @@
+use super::prepare_data;
+use loco_rs::testing::prelude::*;
+use loco_rs::{app::AppContext, TestServer};
+use safracafe::{
+    app::App,
+    controllers::auth::RefreshParams,
+    models::users,
+    views::auth::{LoginResponse, RefreshResponse},
+};
+use sea_orm::{ActiveModelTrait, IntoActiveModel, Set};
+use serde_json::json;
+
+async fn create_test_user(
+    request: &TestServer,
+    ctx: &AppContext,
+    email: &str,
+    password: &str,
+) -> users::Model {
+    let register_payload = json!({
+        "name": "Security Tester",
+        "email": email,
+        "password": password
+    });
+
+    request
+        .post("/api/auth/register")
+        .json(&register_payload)
+        .await;
+
+    let user = users::Model::find_by_email(&ctx.db, email).await.unwrap();
+    let mut active = user.into_active_model();
+    active.email_verified_at = Set(Some(chrono::Utc::now().into()));
+    active.update(&ctx.db).await.unwrap()
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn test_brute_force_account_lockout() {
+    request::<App, _, _>(|req, ctx| async move {
+        let email = "bruteforce@test.com";
+        let password = "CorrectPassword123";
+        create_test_user(&req, &ctx, email, password).await;
+
+        // Tentar 5 senhas erradas consecutivas
+        for attempt in 1..=5 {
+            let res = req
+                .post("/api/auth/login")
+                .json(&json!({ "email": email, "password": "WrongPassword!" }))
+                .await;
+            assert_eq!(
+                res.status_code(),
+                401,
+                "Tentativa {} com senha errada deve retornar 401",
+                attempt
+            );
+        }
+
+        // A 6ª tentativa, MESMO COM A SENHA CORRETA, deve ser bloqueada (Account Lockout)
+        let res_locked = req
+            .post("/api/auth/login")
+            .json(&json!({ "email": email, "password": password }))
+            .await;
+
+        println!("Texto retornado ao tentar logar com conta bloqueada: {}", res_locked.text());
+        assert_eq!(
+            res_locked.status_code(),
+            400,
+            "Conta deve ser rejeitada com 400 após 5 falhas consecutivas!"
+        );
+        assert!(
+            res_locked.text().contains("bloqueada temporariamente"),
+            "Resposta deve indicar bloqueio temporário por força bruta. Recebido: {}",
+            res_locked.text()
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn test_refresh_token_rotation_and_revocation() {
+    request::<App, _, _>(|req, ctx| async move {
+        let email = "rotation@test.com";
+        let password = "ValidPassword123";
+        create_test_user(&req, &ctx, email, password).await;
+
+        // Login com sucesso
+        let login_res = req
+            .post("/api/auth/login")
+            .json(&json!({ "email": email, "password": password }))
+            .await;
+
+        assert_eq!(login_res.status_code(), 200);
+        let login_data: LoginResponse = serde_json::from_str(&login_res.text()).unwrap();
+        let refresh_token = login_data.refresh_token.expect("Deve retornar refresh_token");
+
+        // Rotação: usar refresh_token para obter novo par
+        let refresh_res = req
+            .post("/api/auth/refresh")
+            .json(&RefreshParams {
+                refresh_token: refresh_token.clone(),
+            })
+            .await;
+
+        assert_eq!(refresh_res.status_code(), 200);
+        let refresh_data: RefreshResponse = serde_json::from_str(&refresh_res.text()).unwrap();
+        let new_refresh_token = refresh_data.refresh_token;
+        assert_ne!(refresh_token, new_refresh_token, "O refresh token DEVE rotacionar");
+
+        // Reuso do token antigo deve FALHAR e revogar tudo (Detecção de reuso)
+        let reuse_res = req
+            .post("/api/auth/refresh")
+            .json(&RefreshParams {
+                refresh_token: refresh_token.clone(),
+            })
+            .await;
+
+        assert_eq!(
+            reuse_res.status_code(),
+            401,
+            "Reuso de refresh token antigo deve retornar 401"
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn test_server_side_logout_invalidation() {
+    request::<App, _, _>(|req, ctx| async move {
+        let email = "logout_server@test.com";
+        let password = "ValidPassword123";
+        create_test_user(&req, &ctx, email, password).await;
+
+        // Login
+        let login_res = req
+            .post("/api/auth/login")
+            .json(&json!({ "email": email, "password": password }))
+            .await;
+
+        let login_data: LoginResponse = serde_json::from_str(&login_res.text()).unwrap();
+        let token = login_data.token;
+
+        // Validar que o token funciona em /api/auth/current
+        let current_res = req
+            .get("/api/auth/current")
+            .add_header(
+                prepare_data::auth_header(&token).0,
+                prepare_data::auth_header(&token).1,
+            )
+            .await;
+        assert_eq!(current_res.status_code(), 200);
+
+        // Executa LOGOUT NO SERVIDOR
+        let logout_res = req
+            .post("/api/auth/logout")
+            .add_header(
+                prepare_data::auth_header(&token).0,
+                prepare_data::auth_header(&token).1,
+            )
+            .await;
+        assert_eq!(logout_res.status_code(), 200);
+
+        // Tentar usar o MESMO token antigo agora DEVE FALHAR (Invalidação Server-Side)
+        let after_logout_res = req
+            .get("/api/auth/current")
+            .add_header(
+                prepare_data::auth_header(&token).0,
+                prepare_data::auth_header(&token).1,
+            )
+            .await;
+
+        assert_eq!(
+            after_logout_res.status_code(),
+            401,
+            "Token antigo DEVE ser rejeitado com 401 após logout no servidor!"
+        );
+    })
+    .await;
+}

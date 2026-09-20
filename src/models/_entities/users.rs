@@ -24,16 +24,34 @@ pub struct Model {
     pub email_verified_at: Option<DateTimeWithTimeZone>,
     pub magic_link_token: Option<String>,
     pub magic_link_expiration: Option<DateTimeWithTimeZone>,
+    #[serde(default)]
+    pub failed_login_attempts: i64,
+    pub locked_until: Option<DateTimeWithTimeZone>,
+    #[serde(default = "default_token_version")]
+    pub token_version: i64,
+    pub last_activity_at: Option<DateTimeWithTimeZone>,
+}
+
+fn default_token_version() -> i64 {
+    1
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
     #[sea_orm(has_many = "super::farms::Entity")]
     Farms,
+    #[sea_orm(has_many = "super::refresh_tokens::Entity")]
+    RefreshTokens,
 }
 
 impl Related<super::farms::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Farms.def()
+    }
+}
+
+impl Related<super::refresh_tokens::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::RefreshTokens.def()
     }
 }

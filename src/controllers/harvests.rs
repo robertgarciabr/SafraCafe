@@ -1,8 +1,12 @@
-use loco_rs::prelude::*;
+use crate::models::_entities::{farms, harvests, plots, users};
 use loco_rs::controller::views::engine::TeraView;
-use serde::{Deserialize, Serialize};
+use loco_rs::prelude::*;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
-use crate::models::_entities::{harvests, plots, farms, users};
+use serde::{Deserialize, Serialize};
+async fn get_user_id(ctx: &AppContext, auth: &auth::JWT) -> Result<i64> {
+    let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
+    Ok(user.id)
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Params {
@@ -15,53 +19,52 @@ pub struct Params {
     pub notes: Option<String>,
 }
 
-async fn get_user_id(ctx: &AppContext, auth: &auth::JWT) -> Result<i64> {
-    let user = users::Entity::find()
-        .filter(users::Column::Pid.eq(auth.claims.pid.clone()))
-        .one(&ctx.db)
-        .await?
-        .ok_or(Error::Unauthorized("User not found".to_string()))?;
-    Ok(user.id)
-}
-
-pub async fn list_view(ViewEngine(v): ViewEngine<TeraView>, auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+pub async fn list_view(
+    ViewEngine(v): ViewEngine<TeraView>,
+    auth: auth::JWT,
+    State(ctx): State<AppContext>,
+) -> Result<Response> {
     let user_id = get_user_id(&ctx, &auth).await?;
-    
+
     // Buscar fazendas do usuario
     let user_farms = farms::Entity::find()
         .filter(farms::Column::UserId.eq(user_id))
         .all(&ctx.db)
         .await?;
     let farm_ids: Vec<i64> = user_farms.iter().map(|f| f.id).collect();
-    
+
     // Buscar talhões
     let user_plots = plots::Entity::find()
         .filter(plots::Column::FarmId.is_in(farm_ids))
         .all(&ctx.db)
         .await?;
     let plot_ids: Vec<i64> = user_plots.iter().map(|p| p.id).collect();
-    
+
     // Buscar colheitas atreladas aos talhões deste usuário
     let user_harvests = harvests::Entity::find()
         .filter(harvests::Column::PlotId.is_in(plot_ids))
         .all(&ctx.db)
         .await?;
-        
+
     let context = serde_json::json!({
         "harvests": user_harvests
     });
     format::render().view(&v, "harvests/index.html", context)
 }
 
-pub async fn new_harvest_view(ViewEngine(v): ViewEngine<TeraView>, auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+pub async fn new_harvest_view(
+    ViewEngine(v): ViewEngine<TeraView>,
+    auth: auth::JWT,
+    State(ctx): State<AppContext>,
+) -> Result<Response> {
     let user_id = get_user_id(&ctx, &auth).await?;
-    
+
     let user_farms = farms::Entity::find()
         .filter(farms::Column::UserId.eq(user_id))
         .all(&ctx.db)
         .await?;
     let farm_ids: Vec<i64> = user_farms.iter().map(|f| f.id).collect();
-    
+
     let user_plots = plots::Entity::find()
         .filter(plots::Column::FarmId.is_in(farm_ids))
         .all(&ctx.db)
@@ -73,24 +76,36 @@ pub async fn new_harvest_view(ViewEngine(v): ViewEngine<TeraView>, auth: auth::J
     format::render().view(&v, "harvests/new.html", context)
 }
 
-pub async fn create(auth: auth::JWT, State(ctx): State<AppContext>, Json(params): Json<Params>) -> Result<Response> {
+pub async fn create(
+    auth: auth::JWT,
+    State(ctx): State<AppContext>,
+    Json(params): Json<Params>,
+) -> Result<Response> {
     let user_id = get_user_id(&ctx, &auth).await?;
-    
+
     // SEGURANÇA (IDOR): A Colheita só pode ser registrada em um talhão (plot) que pertence a uma fazenda (farm) do usuário
-    let plot = plots::Entity::find_by_id(params.plot_id).one(&ctx.db).await?
+    let plot = plots::Entity::find_by_id(params.plot_id)
+        .one(&ctx.db)
+        .await?
         .ok_or(Error::NotFound)?;
-        
-    let farm = farms::Entity::find_by_id(plot.farm_id).one(&ctx.db).await?
+
+    let farm = farms::Entity::find_by_id(plot.farm_id)
+        .one(&ctx.db)
+        .await?
         .ok_or(Error::NotFound)?;
-        
+
     if farm.user_id != user_id {
-        return Err(Error::Unauthorized("Acesso negado à propriedade do talhão informado".to_string()));
+        return Err(Error::Unauthorized(
+            "Acesso negado à propriedade do talhão informado".to_string(),
+        ));
     }
-    
+
     // Business Logic Validation
     if let Some(bags) = params.bags_harvested {
         if bags < 0 {
-            return Err(Error::BadRequest("O total de sacas não pode ser negativo".to_string()));
+            return Err(Error::BadRequest(
+                "O total de sacas não pode ser negativo".to_string(),
+            ));
         }
     }
 
@@ -106,9 +121,12 @@ pub async fn create(auth: auth::JWT, State(ctx): State<AppContext>, Json(params)
     item.notes = Set(params.notes);
 
     let harvest = item.insert(&ctx.db).await?;
-    
+
     let mut headers = axum::http::HeaderMap::new();
-    headers.insert("HX-Redirect", axum::http::HeaderValue::from_static("/harvests"));
+    headers.insert(
+        "HX-Redirect",
+        axum::http::HeaderValue::from_static("/harvests"),
+    );
     Ok((headers, format::json(harvest)).into_response())
 }
 

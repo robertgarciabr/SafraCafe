@@ -22,6 +22,8 @@ server:
   host: http://localhost
   # Out of the box middleware configuration. to disable middleware you can changed the `enable` field to `false` of comment the middleware block
   middlewares: 
+    powered_by:
+      enable: false
     static:
       enable: true
       must_exist: true
@@ -91,6 +93,6 @@ auth:
   # JWT authentication
   jwt:
     # Secret key for token generation and verification
-    secret: <%= get_env(name="JWT_SECRET", default="88XxXICN8QS3GhsymY0b_test_only") %>
-    # Token expiration time in seconds
-    expiration: 604800 # 7 days
+    secret: <%= get_env(name="JWT_SECRET", default="dummysecretforlocaltestsonly") %>
+    # Token expiration time in seconds (15 minutos)
+    expiration: 900

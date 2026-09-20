@@ -13,7 +13,7 @@
 
   <div class="mt-10 sm:mx-auto sm:w-full sm:max-w-[480px]">
     <div class="bg-white px-6 py-12 shadow sm:rounded-xl sm:px-12 ring-1 ring-slate-200">
-      <form class="space-y-6" id="login-form">
+      <form class="space-y-6" id="login-form" hx-disable>
         <div>
           <label for="email" class="block text-sm font-medium leading-6 text-slate-900">E-mail</label>
           <div class="mt-2">
@@ -60,7 +60,7 @@ document.getElementById('login-form').addEventListener('submit', async function(
     const errorMsg = document.getElementById('error-msg');
     
     try {
-        const response = await fetch('/auth/login', {
+        const response = await fetch('/api/auth/login', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ email, password })
@@ -68,9 +68,17 @@ document.getElementById('login-form').addEventListener('submit', async function(
         
         if (response.ok) {
             const data = await response.json();
+            const rememberMe = document.getElementById('remember-me').checked;
             localStorage.setItem('auth_token', data.token);
-            // Armazena num cookie tbm pro SSR inicial (mesmo MVP)
-            document.cookie = `auth_token=${data.token}; path=/; max-age=86400`;
+            if (data.refresh_token) {
+                localStorage.setItem('refresh_token', data.refresh_token);
+            }
+            // Cookie com 15 minutos de expiração (900s)
+            if (rememberMe) {
+                document.cookie = `auth_token=${data.token}; path=/; max-age=900; SameSite=Lax`;
+            } else {
+                document.cookie = `auth_token=${data.token}; path=/; SameSite=Lax`;
+            }
             window.location.href = '/';
         } else {
             const errorData = await response.json().catch(() => ({}));

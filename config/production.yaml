@@ -39,6 +39,21 @@ server:
   host: <%= get_env(name="HOST") %>
   # Out of the box middleware configuration. to disable middleware you can changed the `enable` field to `false` of comment the middleware block
   middlewares:
+    cors:
+      enable: true
+      allow_origins:
+        - <%= get_env(name="CORS_ALLOWED_ORIGIN", default="https://app.safracafe.com.br") %>
+      allow_methods:
+        - GET
+        - POST
+        - PUT
+        - DELETE
+      allow_headers:
+        - authorization
+        - content-type
+        - x-refresh-token
+    powered_by:
+      enable: false
     limit:
       enable: true
       max_requests: 100
@@ -121,5 +136,5 @@ auth:
     # Secret key for token generation and verification. Required: a secret
     # committed to the repository is a secret your users can forge tokens with.
     secret: <%= get_env(name="JWT_SECRET") %>
-    # Token expiration time in seconds
-    expiration: 604800 # 7 days
+    # Token expiration time in seconds (15 minutes)
+    expiration: 900

@@ -26,6 +26,9 @@ server:
   host: http://localhost
   # Out of the box middleware configuration. to disable middleware you can changed the `enable` field to `false` of comment the middleware block
   middlewares:
+    # powered_by:
+    #   ident: false
+    #   enable: false
     static:
       enable: true
       must_exist: true
@@ -93,9 +96,9 @@ auth:
   # JWT authentication
   jwt:
     # Secret key for token generation and verification
-    secret: <%= get_env(name="JWT_SECRET", default="AzIyHjRsHwjfxNQeRkdK_dev_only") %>
-    # Token expiration time in seconds
-    expiration: 604800 # 7 days
+    secret: <%= get_env(name="JWT_SECRET", default="dummysecretforlocaltestsonly") %>
+    # Token expiration time in seconds (15 minutos para access token seguro)
+    expiration: 900
     # Where to read the token from. Omitted => `Authorization: Bearer <token>`.
     # A cookie or query parameter is a single map with a `from:` tag:
     #

@@ -1,8 +1,12 @@
-use loco_rs::prelude::*;
+use crate::models::_entities::{farms, plots, users};
 use loco_rs::controller::views::engine::TeraView;
-use serde::{Deserialize, Serialize};
+use loco_rs::prelude::*;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
-use crate::models::_entities::{plots, farms, users};
+use serde::{Deserialize, Serialize};
+async fn get_user_id(ctx: &AppContext, auth: &auth::JWT) -> Result<i64> {
+    let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
+    Ok(user.id)
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Params {
@@ -15,38 +19,37 @@ pub struct Params {
     pub farm_id: i64,
 }
 
-async fn get_user_id(ctx: &AppContext, auth: &auth::JWT) -> Result<i64> {
-    let user = users::Entity::find()
-        .filter(users::Column::Pid.eq(auth.claims.pid.clone()))
-        .one(&ctx.db)
-        .await?
-        .ok_or(Error::Unauthorized("User not found".to_string()))?;
-    Ok(user.id)
-}
-
-pub async fn list_view(ViewEngine(v): ViewEngine<TeraView>, auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+pub async fn list_view(
+    ViewEngine(v): ViewEngine<TeraView>,
+    auth: auth::JWT,
+    State(ctx): State<AppContext>,
+) -> Result<Response> {
     let user_id = get_user_id(&ctx, &auth).await?;
-    
+
     let user_farms = farms::Entity::find()
         .filter(farms::Column::UserId.eq(user_id))
         .all(&ctx.db)
         .await?;
-        
+
     let farm_ids: Vec<i64> = user_farms.iter().map(|f| f.id).collect();
-    
+
     // Busca talhões junto com o nome da fazenda (se usasse find_also_related seria melhor, mas pra MVP listamos cru)
     let user_plots = plots::Entity::find()
         .filter(plots::Column::FarmId.is_in(farm_ids))
         .all(&ctx.db)
         .await?;
-        
+
     let context = serde_json::json!({
         "plots": user_plots
     });
     format::render().view(&v, "plots/index.html", context)
 }
 
-pub async fn new_plot_view(ViewEngine(v): ViewEngine<TeraView>, auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+pub async fn new_plot_view(
+    ViewEngine(v): ViewEngine<TeraView>,
+    auth: auth::JWT,
+    State(ctx): State<AppContext>,
+) -> Result<Response> {
     let user_id = get_user_id(&ctx, &auth).await?;
     let user_farms = farms::Entity::find()
         .filter(farms::Column::UserId.eq(user_id))
@@ -59,18 +62,28 @@ pub async fn new_plot_view(ViewEngine(v): ViewEngine<TeraView>, auth: auth::JWT,
     format::render().view(&v, "plots/new.html", context)
 }
 
-pub async fn create(auth: auth::JWT, State(ctx): State<AppContext>, Json(params): Json<Params>) -> Result<Response> {
+pub async fn create(
+    auth: auth::JWT,
+    State(ctx): State<AppContext>,
+    Json(params): Json<Params>,
+) -> Result<Response> {
     let user_id = get_user_id(&ctx, &auth).await?;
-    
-    let farm = farms::Entity::find_by_id(params.farm_id).one(&ctx.db).await?
+
+    let farm = farms::Entity::find_by_id(params.farm_id)
+        .one(&ctx.db)
+        .await?
         .ok_or(Error::NotFound)?;
-        
+
     if farm.user_id != user_id {
-        return Err(Error::Unauthorized("Você não tem permissão para cadastrar talhões nesta fazenda".to_string()));
+        return Err(Error::Unauthorized(
+            "Você não tem permissão para cadastrar talhões nesta fazenda".to_string(),
+        ));
     }
-    
+
     if params.area <= 0.0 {
-        return Err(Error::BadRequest("A área deve ser maior que zero".to_string()));
+        return Err(Error::BadRequest(
+            "A área deve ser maior que zero".to_string(),
+        ));
     }
 
     let mut item = plots::ActiveModel {
@@ -88,7 +101,10 @@ pub async fn create(auth: auth::JWT, State(ctx): State<AppContext>, Json(params)
     // Formulario HTML via HTMX geralmente exige redirecionamento ou fragmento:
     // Retornamos 200 pro script HTMX interceptar (HX-Redirect na response)
     let mut headers = axum::http::HeaderMap::new();
-    headers.insert("HX-Redirect", axum::http::HeaderValue::from_static("/plots"));
+    headers.insert(
+        "HX-Redirect",
+        axum::http::HeaderValue::from_static("/plots"),
+    );
     Ok((headers, format::json(plot)).into_response())
 }
 

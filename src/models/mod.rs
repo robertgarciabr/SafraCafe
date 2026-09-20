@@ -4,4 +4,7 @@ pub mod costs;
 pub mod farms;
 pub mod harvests;
 pub mod plots;
+pub mod price_quotes;
+pub mod sales;
 pub mod users;
+pub mod refresh_tokens;

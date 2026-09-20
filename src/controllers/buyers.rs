@@ -56,6 +56,18 @@ async fn create(
     State(ctx): State<AppContext>,
     Json(params): Json<CreateBuyer>,
 ) -> Result<Response> {
+    if params.name.trim().is_empty() {
+        return Err(Error::BadRequest(
+            "O nome do comprador não pode ser vazio".to_string(),
+        ));
+    }
+
+    if params.buyer_type.trim().is_empty() {
+        return Err(Error::BadRequest(
+            "O tipo de comprador é obrigatório".to_string(),
+        ));
+    }
+
     let item = ActiveModel {
         name: Set(params.name),
         buyer_type: Set(params.buyer_type),

@@ -7,18 +7,18 @@ pub struct Migration;
 #[async_trait::async_trait]
 impl MigrationTrait for Migration {
     async fn up(&self, m: &SchemaManager) -> Result<(), DbErr> {
-        create_table(m, "sales",
+        create_table(
+            m,
+            "sales",
             &[
-            ("id", ColType::PkAuto),
-            ("bags_sold", ColType::BigInteger),
-            ("price", ColType::Float),
-            ("date", ColType::Date),
+                ("id", ColType::PkAuto),
+                ("bags_sold", ColType::BigInteger),
+                ("price", ColType::Float),
+                ("date", ColType::Date),
             ],
-            &[
-            ("harvest", ""),
-            ("buyer", ""),
-            ]
-        ).await
+            &[("harvest", ""), ("buyer", "")],
+        )
+        .await
     }
 
     async fn down(&self, m: &SchemaManager) -> Result<(), DbErr> {

@@ -30,10 +30,18 @@ pub enum Relation {
         on_delete = "Cascade"
     )]
     Plots,
+    #[sea_orm(has_many = "super::sales::Entity")]
+    Sales,
 }
 
 impl Related<super::plots::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Plots.def()
+    }
+}
+
+impl Related<super::sales::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Sales.def()
     }
 }

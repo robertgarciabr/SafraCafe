@@ -13,7 +13,7 @@
 
   <div class="mt-10 sm:mx-auto sm:w-full sm:max-w-[480px]">
     <div class="bg-white px-6 py-12 shadow sm:rounded-xl sm:px-12 ring-1 ring-slate-200">
-      <form class="space-y-6" id="register-form">
+      <form class="space-y-6" id="register-form" hx-disable>
         <div>
           <label for="name" class="block text-sm font-medium leading-6 text-slate-900">Nome Completo</label>
           <div class="mt-2">
@@ -58,7 +58,7 @@ document.getElementById('register-form').addEventListener('submit', async functi
     const msg = document.getElementById('msg');
     
     try {
-        const response = await fetch('/auth/register', {
+        const response = await fetch('/api/auth/register', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ name, email, password })

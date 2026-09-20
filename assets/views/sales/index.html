@@ -3,47 +3,74 @@
 {% block title %}Comercialização - SafraCafé{% endblock %}
 
 {% block content %}
+<script>
+    if(!localStorage.getItem('auth_token') && !document.cookie.includes('auth_token')) {
+        window.location.href = '/login';
+    }
+</script>
+
 <div class="mb-8 flex justify-between items-end">
     <div>
         <h1 class="text-3xl font-bold tracking-tight text-slate-900">Comercialização</h1>
         <p class="mt-2 text-sm text-slate-600">Acompanhe preços do mercado, sua lista de compradores e histórico de vendas.</p>
     </div>
     <div class="flex gap-x-4">
-        <button class="inline-flex items-center justify-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50">
+        <button onclick="abrirModalComprador()"
+            class="inline-flex items-center justify-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50">
             Novo Comprador
         </button>
-        <button class="inline-flex items-center justify-center rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-500">
+        <button onclick="abrirModalVenda()"
+            class="inline-flex items-center justify-center rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-500">
             Registrar Venda
         </button>
     </div>
 </div>
 
-<div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 mb-8">
+<!-- Cards de resumo -->
+<div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 mb-8">
     <div class="overflow-hidden rounded-xl bg-white px-4 py-5 shadow sm:p-6 ring-1 ring-slate-200 flex flex-col justify-between">
-        <dt class="truncate text-sm font-medium text-slate-500">Cotação Atual (Arábica Tipo 6)</dt>
+        <dt class="truncate text-sm font-medium text-slate-500 flex justify-between items-center">
+            <span class="font-semibold text-emerald-800">Conilon Tipo 7/8 (ES)</span>
+            <button onclick="atualizarCotacaoAoVivo()" title="Atualizar cotações em tempo real"
+                class="text-xs text-brand-600 hover:text-brand-800 flex items-center gap-1 font-semibold">
+                <svg class="w-3.5 h-3.5 animate-spin hidden" id="spin-cotacao" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <span id="btn-cotacao-txt">Atualizar 🔄</span>
+            </button>
+        </dt>
         <dd class="mt-1 flex items-baseline justify-between md:block lg:flex">
             <div class="flex items-baseline text-2xl font-semibold text-slate-900">
-                R$ 980,00
-                <span class="ml-2 text-sm font-medium text-green-600">+2.5%</span>
+                <span id="cotacao-conilon">--</span>
             </div>
-            <div class="text-xs text-slate-500">Atualizado hoje</div>
+            <div class="text-xs text-slate-500" id="cotacao-conilon-data">Cachoeiro / ES</div>
+        </dd>
+    </div>
+
+    <!-- Cotação Arábica Regional / Caparaó -->
+    <div class="overflow-hidden rounded-xl bg-white px-4 py-5 shadow sm:p-6 ring-1 ring-slate-200 flex flex-col justify-between">
+        <dt class="truncate text-sm font-medium text-slate-500">
+            <span class="font-semibold text-amber-900">Arábica Tipo 6 (Caparaó / Região)</span>
+        </dt>
+        <dd class="mt-1 flex items-baseline justify-between md:block lg:flex">
+            <div class="flex items-baseline text-2xl font-semibold text-slate-900">
+                <span id="cotacao-arabica">--</span>
+            </div>
+            <div class="text-xs text-slate-500" id="cotacao-arabica-data">Sul / Caparaó ES</div>
         </dd>
     </div>
     <div class="overflow-hidden rounded-xl bg-white px-4 py-5 shadow sm:p-6 ring-1 ring-slate-200 flex flex-col justify-between">
         <dt class="truncate text-sm font-medium text-slate-500">Sacas Disponíveis (Estoque)</dt>
         <dd class="mt-1 flex items-baseline justify-between md:block lg:flex">
-            <div class="flex items-baseline text-2xl font-semibold text-slate-900">
-                450
-            </div>
+            <div class="flex items-baseline text-2xl font-semibold text-slate-900" id="sacas-disponiveis">--</div>
             <div class="text-xs text-slate-500">safra atual</div>
         </dd>
     </div>
     <div class="overflow-hidden rounded-xl bg-brand-600 px-4 py-5 shadow sm:p-6 ring-1 ring-slate-200 flex flex-col justify-between text-white">
         <dt class="truncate text-sm font-medium text-brand-100">Total Faturado</dt>
         <dd class="mt-1 flex items-baseline justify-between md:block lg:flex">
-            <div class="flex items-baseline text-2xl font-semibold text-white">
-                R$ 147.000,00
-            </div>
+            <div class="flex items-baseline text-2xl font-semibold text-white" id="total-faturado">--</div>
         </dd>
     </div>
 </div>
@@ -52,37 +79,9 @@
     <!-- Lista de Compradores -->
     <div class="lg:col-span-1">
         <h3 class="text-lg font-medium leading-6 text-slate-900 mb-4">Meus Compradores</h3>
-        <ul role="list" class="divide-y divide-slate-200 overflow-hidden bg-white shadow-sm ring-1 ring-slate-200 sm:rounded-xl">
-            <li class="px-4 py-4 sm:px-6 hover:bg-slate-50 cursor-pointer">
-                <div class="flex items-center justify-between">
-                    <p class="truncate text-sm font-medium text-brand-600">Cooperativa Cooxupé</p>
-                    <div class="ml-2 flex flex-shrink-0">
-                        <span class="inline-flex rounded-full bg-green-100 px-2 text-xs font-semibold leading-5 text-green-800">Ativo</span>
-                    </div>
-                </div>
-                <div class="mt-2 sm:flex sm:justify-between">
-                    <div class="sm:flex">
-                        <p class="flex items-center text-sm text-slate-500">
-                            (35) 9999-0000
-                        </p>
-                    </div>
-                </div>
-            </li>
-            <li class="px-4 py-4 sm:px-6 hover:bg-slate-50 cursor-pointer">
-                <div class="flex items-center justify-between">
-                    <p class="truncate text-sm font-medium text-brand-600">Exportadora CaféBR</p>
-                    <div class="ml-2 flex flex-shrink-0">
-                        <span class="inline-flex rounded-full bg-green-100 px-2 text-xs font-semibold leading-5 text-green-800">Ativo</span>
-                    </div>
-                </div>
-                <div class="mt-2 sm:flex sm:justify-between">
-                    <div class="sm:flex">
-                        <p class="flex items-center text-sm text-slate-500">
-                            (11) 3333-4444
-                        </p>
-                    </div>
-                </div>
-            </li>
+        <ul id="lista-compradores" role="list"
+            class="divide-y divide-slate-200 overflow-hidden bg-white shadow-sm ring-1 ring-slate-200 sm:rounded-xl">
+            <li class="px-4 py-4 text-sm text-slate-400">Carregando...</li>
         </ul>
     </div>
 
@@ -97,24 +96,318 @@
                         <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-slate-900">Comprador</th>
                         <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-slate-900">Volume (Sacas)</th>
                         <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-slate-900">Valor Total</th>
+                        <th scope="col" class="px-3 py-3.5"></th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-200 bg-white">
-                    <tr>
-                        <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-slate-900 sm:pl-6">10/05/2026</td>
-                        <td class="whitespace-nowrap px-3 py-4 text-sm text-slate-500">Cooperativa Cooxupé</td>
-                        <td class="whitespace-nowrap px-3 py-4 text-sm text-slate-500">100</td>
-                        <td class="whitespace-nowrap px-3 py-4 text-sm text-brand-600 font-semibold">R$ 98.000,00</td>
-                    </tr>
-                    <tr>
-                        <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-slate-900 sm:pl-6">15/04/2026</td>
-                        <td class="whitespace-nowrap px-3 py-4 text-sm text-slate-500">Exportadora CaféBR</td>
-                        <td class="whitespace-nowrap px-3 py-4 text-sm text-slate-500">50</td>
-                        <td class="whitespace-nowrap px-3 py-4 text-sm text-brand-600 font-semibold">R$ 49.000,00</td>
-                    </tr>
+                <tbody id="tabela-vendas" class="divide-y divide-slate-200 bg-white">
+                    <tr><td colspan="5" class="py-4 pl-4 text-sm text-slate-400">Carregando...</td></tr>
                 </tbody>
             </table>
         </div>
     </div>
 </div>
+
+<!-- Modal: Novo Comprador -->
+<div id="modal-comprador" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-md p-6">
+        <h2 class="text-lg font-semibold text-slate-900 mb-4">Novo Comprador</h2>
+        <form id="form-comprador" class="space-y-4" hx-disable>
+            <div>
+                <label class="block text-sm font-medium text-slate-700">Nome</label>
+                <input name="name" required class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm px-3 py-2 border" />
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-700">Tipo</label>
+                <select name="buyer_type" class="mt-1 block w-full rounded-md border-slate-300 shadow-sm text-sm px-3 py-2 border">
+                    <option value="cooperativa">Cooperativa</option>
+                    <option value="exportadora">Exportadora</option>
+                    <option value="torrefadora">Torrefadora</option>
+                    <option value="particular">Particular</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-700">Contato</label>
+                <input name="contact" class="mt-1 block w-full rounded-md border-slate-300 shadow-sm text-sm px-3 py-2 border" />
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-700">Município</label>
+                <input name="municipality" class="mt-1 block w-full rounded-md border-slate-300 shadow-sm text-sm px-3 py-2 border" />
+            </div>
+            <div class="flex justify-end gap-3 pt-2">
+                <button type="button" onclick="fecharModalComprador()"
+                    class="rounded-md px-3 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50">Cancelar</button>
+                <button type="submit"
+                    class="rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-500">Salvar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Registrar Venda -->
+<div id="modal-venda" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-md p-6">
+        <h2 class="text-lg font-semibold text-slate-900 mb-4">Registrar Venda</h2>
+        <form id="form-venda" class="space-y-4" hx-disable>
+            <div>
+                <label class="block text-sm font-medium text-slate-700">Comprador</label>
+                <select name="buyer_id" id="select-comprador-venda" required
+                    class="mt-1 block w-full rounded-md border-slate-300 shadow-sm text-sm px-3 py-2 border">
+                    <option value="">Selecione...</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-700">Colheita (ID)</label>
+                <select name="harvest_id" id="select-colheita-venda" required
+                    class="mt-1 block w-full rounded-md border-slate-300 shadow-sm text-sm px-3 py-2 border">
+                    <option value="">Carregando colheitas...</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-700">Sacas Vendidas</label>
+                <input name="bags_sold" type="number" min="1" required
+                    class="mt-1 block w-full rounded-md border-slate-300 shadow-sm text-sm px-3 py-2 border" />
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-700">Preço por Saca (R\$)</label>
+                <input name="price" type="number" step="0.01" min="0" required
+                    class="mt-1 block w-full rounded-md border-slate-300 shadow-sm text-sm px-3 py-2 border" />
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-700">Data da Venda</label>
+                <input name="date" type="date" required
+                    class="mt-1 block w-full rounded-md border-slate-300 shadow-sm text-sm px-3 py-2 border" />
+            </div>
+            <div class="flex justify-end gap-3 pt-2">
+                <button type="button" onclick="fecharModalVenda()"
+                    class="rounded-md px-3 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50">Cancelar</button>
+                <button type="submit"
+                    class="rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-500">Registrar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+  // ── Helpers ──────────────────────────────────────────────────────────────────
+
+  function token() {
+    return localStorage.getItem('auth_token') ||
+      (document.cookie.split('; ').find(r => r.startsWith('auth_token=')) || '').split('=')[1] || '';
+  }
+
+  function authHeaders() {
+    return { 'Authorization': 'Bearer ' + token(), 'Content-Type': 'application/json' };
+  }
+
+  function brl(valor) {
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor);
+  }
+
+  function dataLocal(iso) {
+    if (!iso) return '--';
+    const [y, m, d] = iso.split('-');
+    return d + '/' + m + '/' + y;
+  }
+
+  // ── Carregamento ─────────────────────────────────────────────────────────────
+
+  async function carregarResumo() {
+    try {
+      const r = await fetch('/api/sales/summary', { headers: authHeaders() });
+      if (!r.ok) return;
+      const d = await r.json();
+      
+      const conilonEl = document.getElementById('cotacao-conilon');
+      if (conilonEl) conilonEl.textContent = d.conilon_price > 0 ? brl(d.conilon_price) : '--';
+      
+      const conilonDateEl = document.getElementById('cotacao-conilon-data');
+      if (conilonDateEl && d.conilon_date && d.conilon_date !== '-') {
+        conilonDateEl.textContent = 'Cachoeiro/ES • ' + dataLocal(d.conilon_date);
+      }
+
+      const arabicaEl = document.getElementById('cotacao-arabica');
+      if (arabicaEl) arabicaEl.textContent = d.arabica_price > 0 ? brl(d.arabica_price) : '--';
+      
+      const arabicaDateEl = document.getElementById('cotacao-arabica-data');
+      if (arabicaDateEl && d.arabica_date && d.arabica_date !== '-') {
+        arabicaDateEl.textContent = 'Caparaó/ES • ' + dataLocal(d.arabica_date);
+      }
+
+      document.getElementById('sacas-disponiveis').textContent = d.available_bags;
+      document.getElementById('total-faturado').textContent = brl(d.total_revenue);
+    } catch(e) { console.error('resumo:', e); }
+  }
+
+  async function atualizarCotacaoAoVivo() {
+    const spin = document.getElementById('spin-cotacao');
+    const txt = document.getElementById('btn-cotacao-txt');
+    spin.classList.remove('hidden');
+    txt.textContent = 'Buscando...';
+    try {
+      const r = await fetch('/api/price-quotes/refresh', {
+        method: 'POST',
+        headers: authHeaders()
+      });
+      if (r.ok) {
+        await carregarResumo();
+      } else if (r.status === 401) {
+        alert('Sessão expirada. Por favor, faça login novamente.');
+        window.location.href = '/login';
+      } else {
+        const err = await r.json().catch(() => ({}));
+        alert('Aviso: ' + (err.description || err.error || 'Não foi possível obter a cotação no momento.'));
+      }
+    } catch(e) {
+      console.error('refresh cotacao:', e);
+      alert('Erro de conexão ao buscar cotação.');
+    } finally {
+      spin.classList.add('hidden');
+      txt.textContent = 'Atualizar 🔄';
+    }
+  }
+
+  async function carregarCompradores() {
+    try {
+      const r = await fetch('/api/buyers', { headers: authHeaders() });
+      if (!r.ok) return;
+      const d = await r.json();
+      const lista = document.getElementById('lista-compradores');
+      const selectVenda = document.getElementById('select-comprador-venda');
+
+      if (!d.items || d.items.length === 0) {
+        lista.innerHTML = '<li class="px-4 py-4 text-sm text-slate-400">Nenhum comprador cadastrado.</li>';
+        return;
+      }
+
+      lista.innerHTML = d.items.map(b => `
+        <li class="px-4 py-4 sm:px-6 hover:bg-slate-50 cursor-pointer">
+          <div class="flex items-center justify-between">
+            <p class="truncate text-sm font-medium text-brand-600">${b.name}</p>
+            <span class="inline-flex rounded-full bg-green-100 px-2 text-xs font-semibold leading-5 text-green-800">Ativo</span>
+          </div>
+          <div class="mt-1 text-sm text-slate-500">${b.contact || b.municipality || b.buyer_type}</div>
+        </li>`).join('');
+
+      // Popula select do modal de vendas
+      selectVenda.innerHTML = '<option value="">Selecione...</option>' +
+        d.items.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+    } catch(e) { console.error('compradores:', e); }
+  }
+
+  async function carregarVendas() {
+    try {
+      const r = await fetch('/api/sales', { headers: authHeaders() });
+      if (!r.ok) return;
+      const d = await r.json();
+      const tbody = document.getElementById('tabela-vendas');
+
+      if (!d.items || d.items.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="py-4 pl-4 text-sm text-slate-400">Nenhuma venda registrada.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = d.items.map(v => `
+        <tr>
+          <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-slate-900 sm:pl-6">${dataLocal(v.date)}</td>
+          <td class="whitespace-nowrap px-3 py-4 text-sm text-slate-500">${v.buyer_name || '--'}</td>
+          <td class="whitespace-nowrap px-3 py-4 text-sm text-slate-500">${v.bags_sold}</td>
+          <td class="whitespace-nowrap px-3 py-4 text-sm text-brand-600 font-semibold">${brl(v.total)}</td>
+          <td class="whitespace-nowrap px-3 py-4 text-sm">
+            <button onclick="excluirVenda(${v.id})" class="text-red-500 hover:text-red-700 text-xs font-medium">Excluir</button>
+          </td>
+        </tr>`).join('');
+    } catch(e) { console.error('vendas:', e); }
+  }
+
+  async function carregarColheitas() {
+    try {
+      const r = await fetch('/api/harvests', { headers: authHeaders() });
+      if (!r.ok) return;
+      const d = await r.json();
+      const sel = document.getElementById('select-colheita-venda');
+      sel.innerHTML = '<option value="">Selecione...</option>' +
+        (d.items || []).map(h => `<option value="${h.id}">${h.year} — ${h.bags_harvested || 0} sacas</option>`).join('');
+    } catch(e) { console.error('colheitas:', e); }
+  }
+
+  // ── Modais ────────────────────────────────────────────────────────────────────
+
+  function abrirModalComprador() {
+    document.getElementById('form-comprador').reset();
+    document.getElementById('modal-comprador').classList.remove('hidden');
+  }
+  function fecharModalComprador() {
+    document.getElementById('modal-comprador').classList.add('hidden');
+  }
+
+  function abrirModalVenda() {
+    document.getElementById('form-venda').reset();
+    carregarColheitas();
+    document.getElementById('modal-venda').classList.remove('hidden');
+  }
+  function fecharModalVenda() {
+    document.getElementById('modal-venda').classList.add('hidden');
+  }
+
+  // ── Submissão dos forms ───────────────────────────────────────────────────────
+
+  document.getElementById('form-comprador').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const fd = new FormData(this);
+    const payload = Object.fromEntries(fd.entries());
+    payload.contact = payload.contact || null;
+    payload.municipality = payload.municipality || null;
+
+    const r = await fetch('/api/buyers', {
+      method: 'POST', headers: authHeaders(), body: JSON.stringify(payload)
+    });
+    if (r.ok) {
+      fecharModalComprador();
+      carregarCompradores();
+    } else {
+      alert('Erro ao cadastrar comprador.');
+    }
+  });
+
+  document.getElementById('form-venda').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const fd = new FormData(this);
+    const payload = {
+      buyer_id: parseInt(fd.get('buyer_id')),
+      harvest_id: parseInt(fd.get('harvest_id')),
+      bags_sold: parseInt(fd.get('bags_sold')),
+      price: parseFloat(fd.get('price')),
+      date: fd.get('date'),
+    };
+
+    const r = await fetch('/api/sales', {
+      method: 'POST', headers: authHeaders(), body: JSON.stringify(payload)
+    });
+    if (r.ok) {
+      fecharModalVenda();
+      carregarVendas();
+      carregarResumo();
+    } else {
+      const err = await r.json().catch(() => ({}));
+      alert('Erro: ' + (err.description || err.message || r.status));
+    }
+  });
+
+  async function excluirVenda(id) {
+    if (!confirm('Excluir esta venda?')) return;
+    const r = await fetch('/api/sales/' + id, {
+      method: 'DELETE', headers: authHeaders()
+    });
+    if (r.ok) {
+      carregarVendas();
+      carregarResumo();
+    }
+  }
+
+  // ── Inicialização ────────────────────────────────────────────────────────────
+
+  carregarResumo();
+  carregarCompradores();
+  carregarVendas();
+</script>
 {% endblock %}

@@ -18,17 +18,25 @@ FROM debian:bookworm-slim
 
 WORKDIR /usr/app
 
-# Instala dependências de runtime
+# Instala dependências de runtime e cria usuário não-root (Prevenção de Container Escape)
 RUN apt-get update && \
     apt-get install -y ca-certificates libsqlite3-0 && \
-    rm -rf /var/lib/apt/lists/*
+    rm -rf /var/lib/apt/lists/* && \
+    groupadd -g 10001 safracafe && \
+    useradd -u 10001 -g safracafe -m -s /bin/bash appuser
 
 # Copia o binário compilado
-COPY --from=builder /usr/src/app/target/release/safracafe-cli /usr/app/safracafe
+COPY --from=builder --chown=appuser:safracafe /usr/src/app/target/release/safracafe-cli /usr/app/safracafe
 
 # Copia pastas de config, assets e migrations necessárias pro Loco
-COPY --from=builder /usr/src/app/config /usr/app/config
-COPY --from=builder /usr/src/app/assets /usr/app/assets
+COPY --from=builder --chown=appuser:safracafe /usr/src/app/config /usr/app/config
+COPY --from=builder --chown=appuser:safracafe /usr/src/app/assets /usr/app/assets
+
+# Configura diretório de trabalho com permissões adequadas
+RUN chown -R appuser:safracafe /usr/app
+
+# Muda para usuário não-privilegiado
+USER appuser
 
 # Configura a porta
 ENV PORT=8080

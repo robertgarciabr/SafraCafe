@@ -2,14 +2,20 @@ use crate::{
     mailers::auth::AuthMailer,
     models::{
         _entities::users,
+        refresh_tokens,
         users::{LoginParams, RegisterParams},
     },
-    views::auth::{CurrentResponse, LoginResponse},
+    views::auth::{CurrentResponse, LoginResponse, RefreshResponse},
 };
-use loco_rs::prelude::*;
+use axum::http::HeaderMap;
+use loco_rs::{environment::Environment, prelude::*};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
-use std::sync::OnceLock;
+use std::{
+    collections::HashMap,
+    sync::{Mutex, OnceLock},
+    time::Instant,
+};
 
 pub static EMAIL_DOMAIN_RE: OnceLock<Regex> = OnceLock::new();
 
@@ -17,6 +23,45 @@ fn get_allow_email_domain_re() -> &'static Regex {
     EMAIL_DOMAIN_RE.get_or_init(|| {
         Regex::new(r"@example\.com$|@gmail\.com$").expect("Failed to compile regex")
     })
+}
+
+// Rate limiter em memória por IP (Janela deslizante de 1 minuto: máx 10 tentativas de login por IP)
+static LOGIN_RATE_LIMITER: OnceLock<Mutex<HashMap<String, (u32, Instant)>>> = OnceLock::new();
+
+fn check_rate_limit(ip: &str, max_attempts: u32, window_secs: u64) -> bool {
+    let limiter = LOGIN_RATE_LIMITER.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut map = limiter.lock().unwrap();
+    let now = Instant::now();
+
+    let entry = map.entry(ip.to_string()).or_insert((0, now));
+    if now.duration_since(entry.1).as_secs() > window_secs {
+        *entry = (1, now);
+        true
+    } else {
+        entry.0 += 1;
+        entry.0 <= max_attempts
+    }
+}
+
+fn extract_client_ip(headers: &HeaderMap) -> String {
+    if let Some(forwarded) = headers.get("x-forwarded-for") {
+        if let Ok(val) = forwarded.to_str() {
+            if let Some(first_ip) = val.split(',').next() {
+                return first_ip.trim().to_string();
+            }
+        }
+    }
+    if let Some(real_ip) = headers.get("x-real-ip") {
+        if let Ok(val) = real_ip.to_str() {
+            return val.trim().to_string();
+        }
+    }
+    "127.0.0.1".to_string()
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct RefreshParams {
+    pub refresh_token: String,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -132,22 +177,50 @@ async fn reset(State(ctx): State<AppContext>, Json(params): Json<ResetParams>) -
     format::json(())
 }
 
-/// Creates a user login and returns a token
+/// Creates a user login and returns access token + refresh token
 #[debug_handler]
-async fn login(State(ctx): State<AppContext>, Json(params): Json<LoginParams>) -> Result<Response> {
+async fn login(
+    headers: HeaderMap,
+    State(ctx): State<AppContext>,
+    Json(params): Json<LoginParams>,
+) -> Result<Response> {
+    let client_ip = extract_client_ip(&headers);
+
+    // 1. Rate limiting por IP: Máximo 10 requisições de login por minuto (apenas fora do ambiente de teste)
+    if ctx.environment != Environment::Test && !check_rate_limit(&client_ip, 10, 60) {
+        tracing::warn!(ip = client_ip, "Rate limit excedido no endpoint de login");
+        return bad_request("Muitas tentativas a partir deste IP. Aguarde 1 minuto.");
+    }
+
     let Ok(user) = users::Model::find_by_email(&ctx.db, &params.email).await else {
         tracing::debug!(
             email = params.email,
             "login attempt with non-existent email"
         );
-        return unauthorized("Invalid credentials!");
+        return unauthorized("Credenciais inválidas!");
     };
+
+    // 2. Proteção contra Brute Force: Verifica se a conta está bloqueada
+    if user.is_locked() {
+        tracing::warn!(
+            email = user.email,
+            "Tentativa de login em conta bloqueada por força bruta"
+        );
+        return bad_request("Conta bloqueada temporariamente devido a múltiplas tentativas. Tente novamente em 15 minutos.");
+    }
 
     let valid = user.verify_password(&params.password);
 
     if !valid {
-        return unauthorized("unauthorized!");
+        // Registra falha e bloqueia após 5 tentativas
+        let user_active = user.into_active_model();
+        let _ = user_active.record_failed_login(&ctx.db).await;
+        return unauthorized("Credenciais inválidas!");
     }
+
+    // 3. Login bem-sucedido: zera falhas e atualiza última atividade
+    let user_active = user.into_active_model();
+    let user = user_active.record_successful_login(&ctx.db).await?;
 
     let jwt_secret = ctx.config.get_jwt_config()?;
 
@@ -155,12 +228,81 @@ async fn login(State(ctx): State<AppContext>, Json(params): Json<LoginParams>) -
         .generate_jwt(&jwt_secret.secret, jwt_secret.expiration)
         .or_else(|_| unauthorized("unauthorized!"))?;
 
-    format::json(LoginResponse::new(&user, &token))
+    // 4. Cria Refresh Token seguro com rotação
+    let (_model, refresh_token) =
+        refresh_tokens::Model::create_for_user(&ctx.db, user.id).await?;
+
+    format::json(LoginResponse::with_refresh(
+        &user,
+        &token,
+        &refresh_token,
+        jwt_secret.expiration,
+    ))
+}
+
+/// Rotação de Refresh Token (Refresh Token Rotation)
+#[debug_handler]
+async fn refresh(
+    State(ctx): State<AppContext>,
+    Json(params): Json<RefreshParams>,
+) -> Result<Response> {
+    let Ok((_model, new_refresh_token, user_id)) =
+        refresh_tokens::Model::rotate(&ctx.db, &params.refresh_token).await
+    else {
+        return unauthorized("Refresh token inválido, expirado ou reutilizado.");
+    };
+
+    let Some(user) = users::Entity::find_by_id(user_id).one(&ctx.db).await? else {
+        return unauthorized("Usuário não encontrado.");
+    };
+
+    let jwt_secret = ctx.config.get_jwt_config()?;
+    let access_token = user
+        .generate_jwt(&jwt_secret.secret, jwt_secret.expiration)
+        .or_else(|_| unauthorized("unauthorized!"))?;
+
+    format::json(RefreshResponse {
+        token: access_token,
+        refresh_token: new_refresh_token,
+        expires_in: jwt_secret.expiration,
+    })
+}
+
+/// Logout seguro no backend: revoga todos os refresh tokens e incrementa token_version do usuário
+#[debug_handler]
+async fn logout(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+    let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
+    let user_id = user.id;
+
+    // 1. Revoga todos os refresh tokens do usuário no banco
+    refresh_tokens::Model::revoke_all_for_user(&ctx.db, user_id).await?;
+
+    // 2. Incrementa token_version no banco (invalida todos os Access Tokens JWT imediatamente)
+    user.into_active_model().invalidate_sessions(&ctx.db).await?;
+
+    tracing::info!(user_id = user_id, "Logout server-side executado com sucesso");
+    format::json(serde_json::json!({
+        "status": "success",
+        "message": "Sessão encerrada com sucesso no servidor."
+    }))
 }
 
 #[debug_handler]
 async fn current(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
     let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
+
+    // Validação de token_version (Invalidação server-side de tokens pós-logout)
+    if let Some(token_ver_val) = auth.claims.claims.get("token_version") {
+        if let Some(token_ver) = token_ver_val.as_i64() {
+            if token_ver != user.token_version {
+                return unauthorized("Sessão revogada no servidor. Faça login novamente.");
+            }
+        }
+    }
+
+    // Atualiza atividade no servidor
+    let _ = user.clone().into_active_model().touch_activity(&ctx.db).await;
+
     format::json(CurrentResponse::new(&user))
 }
 
@@ -264,6 +406,8 @@ pub fn routes() -> Routes {
         .add("/register", post(register))
         .add("/verify/{token}", get(verify))
         .add("/login", post(login))
+        .add("/refresh", post(refresh))
+        .add("/logout", post(logout))
         .add("/forgot", post(forgot))
         .add("/reset", post(reset))
         .add("/current", get(current))

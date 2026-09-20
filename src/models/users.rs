@@ -265,19 +265,90 @@ impl Model {
         Ok(user)
     }
 
-    /// Creates a JWT
+    /// Creates a JWT with token version claim
     ///
     /// # Errors
     ///
     /// when could not convert user claims to jwt token
     pub fn generate_jwt(&self, secret: &str, expiration: u64) -> ModelResult<String> {
+        let mut claims = Map::new();
+        claims.insert(
+            "token_version".to_string(),
+            serde_json::Value::from(self.token_version),
+        );
         jwt::JWT::new(secret)
-            .generate_token(expiration, self.pid.to_string(), Map::new())
+            .generate_token(expiration, self.pid.to_string(), claims)
             .map_err(ModelError::from)
+    }
+
+    /// Verifica se a conta está temporariamente bloqueada por força bruta
+    #[must_use]
+    pub fn is_locked(&self) -> bool {
+        if let Some(locked_until) = self.locked_until {
+            let now: chrono::DateTime<chrono::FixedOffset> = chrono::Local::now().into();
+            locked_until > now
+        } else {
+            false
+        }
     }
 }
 
 impl ActiveModel {
+    /// Registra tentativa de login com falha e aplica bloqueio temporário após 5 tentativas consecutivas
+    pub async fn record_failed_login(
+        mut self,
+        db: &DatabaseConnection,
+    ) -> ModelResult<Model> {
+        let attempts = self.failed_login_attempts.as_ref() + 1;
+        self.failed_login_attempts = ActiveValue::Set(attempts);
+
+        if attempts >= 5 {
+            // Bloqueia a conta por 15 minutos
+            let lock_until: chrono::DateTime<chrono::FixedOffset> =
+                (chrono::Local::now() + Duration::minutes(15)).into();
+            self.locked_until = ActiveValue::Set(Some(lock_until));
+            tracing::warn!(
+                attempts = attempts,
+                "Conta bloqueada temporariamente por 15 minutos devido a múltiplas tentativas com falha."
+            );
+        }
+
+        self.update(db).await.map_err(ModelError::from)
+    }
+
+    /// Registra login bem-sucedido, zerando contadores de falhas e atualizando atividade
+    pub async fn record_successful_login(
+        mut self,
+        db: &DatabaseConnection,
+    ) -> ModelResult<Model> {
+        let now: chrono::DateTime<chrono::FixedOffset> = chrono::Local::now().into();
+        self.failed_login_attempts = ActiveValue::Set(0);
+        self.locked_until = ActiveValue::Set(None);
+        self.last_activity_at = ActiveValue::Set(Some(now));
+        self.update(db).await.map_err(ModelError::from)
+    }
+
+    /// Invalida todas as sessões ativas do usuário no backend (incrementa token_version)
+    pub async fn invalidate_sessions(
+        mut self,
+        db: &DatabaseConnection,
+    ) -> ModelResult<Model> {
+        let next_version = self.token_version.as_ref() + 1;
+        self.token_version = ActiveValue::Set(next_version);
+        self.last_activity_at = ActiveValue::Set(None);
+        self.update(db).await.map_err(ModelError::from)
+    }
+
+    /// Atualiza timestamp de última atividade do usuário
+    pub async fn touch_activity(
+        mut self,
+        db: &DatabaseConnection,
+    ) -> ModelResult<Model> {
+        let now: chrono::DateTime<chrono::FixedOffset> = chrono::Local::now().into();
+        self.last_activity_at = ActiveValue::Set(Some(now));
+        self.update(db).await.map_err(ModelError::from)
+    }
+
     /// Sets the email verification information for the user and
     /// updates it in the database.
     ///

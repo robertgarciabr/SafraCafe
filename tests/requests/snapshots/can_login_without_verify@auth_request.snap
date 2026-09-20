@@ -1,5 +1,6 @@
 ---
 source: tests/requests/auth.rs
+assertion_line: 198
 expression: login_response.text()
 ---
-"{\"token\":\"TOKEN\",\"pid\":\"PID\",\"name\":\"loco\",\"is_verified\":false}"
+"{\"token\":\"TOKEN\",\"pid\":\"PID\",\"name\":\"loco\",\"is_verified\":false,\"refresh_token\":\"rt_PID_PID\",\"expires_in\":900}"

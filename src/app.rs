@@ -15,7 +15,10 @@ use std::path::Path;
 
 #[allow(unused_imports)]
 use crate::{
-    controllers, initializers, models::_entities::users, tasks, workers::downloader::DownloadWorker,
+    controllers, initializers,
+    models::_entities::{buyers, costs, farms, harvests, plots, price_quotes, refresh_tokens, sales, users},
+    tasks,
+    workers::downloader::DownloadWorker,
 };
 
 pub struct App;
@@ -75,6 +78,14 @@ impl Hooks for App {
         tasks.register(tasks::user_create::UserCreate);
     }
     async fn truncate(ctx: &AppContext) -> Result<()> {
+        truncate_table(&ctx.db, sales::Entity).await?;
+        truncate_table(&ctx.db, price_quotes::Entity).await?;
+        truncate_table(&ctx.db, buyers::Entity).await?;
+        truncate_table(&ctx.db, harvests::Entity).await?;
+        truncate_table(&ctx.db, costs::Entity).await?;
+        truncate_table(&ctx.db, plots::Entity).await?;
+        truncate_table(&ctx.db, farms::Entity).await?;
+        truncate_table(&ctx.db, refresh_tokens::Entity).await?;
         truncate_table(&ctx.db, users::Entity).await?;
         Ok(())
     }

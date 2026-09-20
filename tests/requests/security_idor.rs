@@ -1,26 +1,28 @@
+use super::prepare_data;
 use loco_rs::testing::prelude::*;
 use loco_rs::{app::AppContext, TestServer};
 use safracafe::{app::App, models::users, views::auth::LoginResponse};
-use axum::http::{HeaderName, HeaderValue};
+use sea_orm::{ActiveModelTrait, IntoActiveModel, Set};
 use serde_json::json;
-use sea_orm::{ActiveModelTrait, Set, IntoActiveModel};
 
-pub fn auth_header(token: &str) -> (HeaderName, HeaderValue) {
-    let auth_header_value = HeaderValue::from_str(&format!("Bearer {}", &token)).unwrap();
-    (HeaderName::from_static("authorization"), auth_header_value)
-}
-
-async fn create_and_login_user(request: &TestServer, ctx: &AppContext, email: &str) -> (users::Model, String) {
+async fn create_and_login_user(
+    request: &TestServer,
+    ctx: &AppContext,
+    email: &str,
+) -> (users::Model, String) {
     let register_payload = json!({
         "name": "Test User",
         "email": email,
         "password": "Password123"
     });
 
-    request.post("/api/auth/register").json(&register_payload).await;
-    
+    request
+        .post("/api/auth/register")
+        .json(&register_payload)
+        .await;
+
     let user = users::Model::find_by_email(&ctx.db, email).await.unwrap();
-    
+
     let mut active_user = user.into_active_model();
     active_user.email_verified_at = Set(Some(chrono::Utc::now().into()));
     let user = active_user.update(&ctx.db).await.unwrap();
@@ -38,25 +40,38 @@ async fn create_and_login_user(request: &TestServer, ctx: &AppContext, email: &s
 #[serial_test::serial]
 async fn test_idor_protection_on_costs_and_plots() {
     request::<App, _, _>(|req, ctx| async move {
-        let (user_a, token_a) = create_and_login_user(&req, &ctx, "user_a@test.com").await;
-        let (user_b, token_b) = create_and_login_user(&req, &ctx, "user_b@test.com").await;
+        let (_user_a, token_a) = create_and_login_user(&req, &ctx, "user_a@test.com").await;
+        let (_user_b, token_b) = create_and_login_user(&req, &ctx, "user_b@test.com").await;
 
-        let res_farm_a = req.post("/farms/api/farms")
-            .add_header(auth_header(&token_a).0, auth_header(&token_a).1)
+        let res_farm_a = req
+            .post("/farms/api/farms")
+            .add_header(
+                prepare_data::auth_header(&token_a).0,
+                prepare_data::auth_header(&token_a).1,
+            )
             .json(&json!({
                 "name": "Fazenda do A",
                 "municipality": "Cachoeiro",
                 "total_area": 10.5
             }))
             .await;
-            
-        assert_eq!(res_farm_a.status_code(), 200, "User A should create farm");
-        
+
+        assert_eq!(
+            res_farm_a.status_code(),
+            200,
+            "User A should create farm, but got: {}",
+            res_farm_a.text()
+        );
+
         let farm_json: serde_json::Value = serde_json::from_str(&res_farm_a.text()).unwrap();
         let farm_id_a = farm_json["id"].as_i64().unwrap();
 
-        let res_cost_b = req.post("/costs/api/costs")
-            .add_header(auth_header(&token_b).0, auth_header(&token_b).1)
+        let res_cost_b = req
+            .post("/costs/api/costs")
+            .add_header(
+                prepare_data::auth_header(&token_b).0,
+                prepare_data::auth_header(&token_b).1,
+            )
             .json(&json!({
                 "category": "Insumo",
                 "amount": 500.0,
@@ -66,10 +81,18 @@ async fn test_idor_protection_on_costs_and_plots() {
             }))
             .await;
 
-        assert_eq!(res_cost_b.status_code(), 401, "Security Fail: User B bypassed IDOR on User A's farm!");
+        assert_eq!(
+            res_cost_b.status_code(),
+            401,
+            "Security Fail: User B bypassed IDOR on User A's farm!"
+        );
 
-        let res_plot_b = req.post("/plots/api/plots")
-            .add_header(auth_header(&token_b).0, auth_header(&token_b).1)
+        let res_plot_b = req
+            .post("/plots/api/plots")
+            .add_header(
+                prepare_data::auth_header(&token_b).0,
+                prepare_data::auth_header(&token_b).1,
+            )
             .json(&json!({
                 "name": "Talhão do Mal",
                 "area": 5.0,
@@ -78,7 +101,415 @@ async fn test_idor_protection_on_costs_and_plots() {
             }))
             .await;
 
-        assert_eq!(res_plot_b.status_code(), 401, "Security Fail: User B created a plot on User A's farm!");
+        assert_eq!(
+            res_plot_b.status_code(),
+            401,
+            "Security Fail: User B created a plot on User A's farm!"
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn test_idor_protection_on_sales() {
+    request::<App, _, _>(|req, ctx| async move {
+        let (_user_a, token_a) = create_and_login_user(&req, &ctx, "user_sale_a@test.com").await;
+        let (_user_b, token_b) = create_and_login_user(&req, &ctx, "user_sale_b@test.com").await;
+
+        // 1. User A cria fazenda, talhão e colheita
+        let res_farm_a = req
+            .post("/farms/api/farms")
+            .add_header(
+                prepare_data::auth_header(&token_a).0,
+                prepare_data::auth_header(&token_a).1,
+            )
+            .json(&json!({
+                "name": "Fazenda das Vendas",
+                "municipality": "Cachoeiro",
+                "total_area": 50.0
+            }))
+            .await;
+        assert_eq!(res_farm_a.status_code(), 200);
+        let farm_json: serde_json::Value = serde_json::from_str(&res_farm_a.text()).unwrap();
+        let farm_id_a = farm_json["id"].as_i64().unwrap();
+
+        let res_plot_a = req
+            .post("/plots/api/plots")
+            .add_header(
+                prepare_data::auth_header(&token_a).0,
+                prepare_data::auth_header(&token_a).1,
+            )
+            .json(&json!({
+                "name": "Talhão Conilon A",
+                "area": 20.0,
+                "variety": "Conilon Vitória",
+                "farm_id": farm_id_a
+            }))
+            .await;
+        assert_eq!(res_plot_a.status_code(), 200);
+        let plot_json: serde_json::Value = serde_json::from_str(&res_plot_a.text()).unwrap();
+        let plot_id_a = plot_json["id"].as_i64().unwrap();
+
+        let res_harvest_a = req
+            .post("/harvests/api/harvests")
+            .add_header(
+                prepare_data::auth_header(&token_a).0,
+                prepare_data::auth_header(&token_a).1,
+            )
+            .json(&json!({
+                "plot_id": plot_id_a,
+                "year": "2024",
+                "bags_harvested": 100
+            }))
+            .await;
+        assert_eq!(res_harvest_a.status_code(), 200);
+        let harvest_json: serde_json::Value = serde_json::from_str(&res_harvest_a.text()).unwrap();
+        let harvest_id_a = harvest_json["id"].as_i64().unwrap();
+
+        // Cria comprador
+        let res_buyer = req
+            .post("/api/buyers")
+            .add_header(
+                prepare_data::auth_header(&token_a).0,
+                prepare_data::auth_header(&token_a).1,
+            )
+            .json(&json!({
+                "name": "Cooabriel",
+                "buyer_type": "Cooperativa",
+                "contact": "Gerente Comercial",
+                "municipality": "São Gabriel da Palha"
+            }))
+            .await;
+        assert_eq!(res_buyer.status_code(), 201);
+        let buyer_json: serde_json::Value = serde_json::from_str(&res_buyer.text()).unwrap();
+        let buyer_id = buyer_json["id"].as_i64().unwrap();
+
+        // 2. User B tenta criar uma venda associada à colheita do User A -> DEVE RETORNAR 401
+        let res_sale_b = req
+            .post("/api/sales")
+            .add_header(
+                prepare_data::auth_header(&token_b).0,
+                prepare_data::auth_header(&token_b).1,
+            )
+            .json(&json!({
+                "bags_sold": 50,
+                "price": 1200.0,
+                "date": "2024-06-01",
+                "harvest_id": harvest_id_a,
+                "buyer_id": buyer_id
+            }))
+            .await;
+        assert_eq!(
+            res_sale_b.status_code(),
+            401,
+            "Security Fail: User B registered sale on User A's harvest!"
+        );
+
+        // 3. User A cria a venda com sucesso
+        let res_sale_a = req
+            .post("/api/sales")
+            .add_header(
+                prepare_data::auth_header(&token_a).0,
+                prepare_data::auth_header(&token_a).1,
+            )
+            .json(&json!({
+                "bags_sold": 30,
+                "price": 1150.0,
+                "date": "2024-06-01",
+                "harvest_id": harvest_id_a,
+                "buyer_id": buyer_id
+            }))
+            .await;
+        assert_eq!(res_sale_a.status_code(), 201);
+        let sale_json: serde_json::Value = serde_json::from_str(&res_sale_a.text()).unwrap();
+        let sale_id_a = sale_json["id"].as_i64().unwrap();
+
+        // 4. User B tenta obter a venda do User A -> DEVE RETORNAR 404
+        let res_get_b = req
+            .get(&format!("/api/sales/{sale_id_a}"))
+            .add_header(
+                prepare_data::auth_header(&token_b).0,
+                prepare_data::auth_header(&token_b).1,
+            )
+            .await;
+        assert_eq!(
+            res_get_b.status_code(),
+            404,
+            "Security Fail: User B can see User A's sale by ID!"
+        );
+
+        // 5. User B lista vendas -> DEVE RETORNAR LISTA VAZIA (0 itens)
+        let res_list_b = req
+            .get("/api/sales")
+            .add_header(
+                prepare_data::auth_header(&token_b).0,
+                prepare_data::auth_header(&token_b).1,
+            )
+            .await;
+        assert_eq!(res_list_b.status_code(), 200);
+        let list_json: serde_json::Value = serde_json::from_str(&res_list_b.text()).unwrap();
+        assert_eq!(
+            list_json["total_items"].as_i64().unwrap(),
+            0,
+            "Security Fail: User B can list User A's sales!"
+        );
+
+        // 6. User B tenta deletar a venda do User A -> DEVE RETORNAR 401
+        let res_del_b = req
+            .delete(&format!("/api/sales/{sale_id_a}"))
+            .add_header(
+                prepare_data::auth_header(&token_b).0,
+                prepare_data::auth_header(&token_b).1,
+            )
+            .await;
+        assert_eq!(
+            res_del_b.status_code(),
+            401,
+            "Security Fail: User B deleted User A's sale!"
+        );
+
+        // 7. User A visualiza o resumo de vendas isolado
+        let res_summary_a = req
+            .get("/api/sales/summary")
+            .add_header(
+                prepare_data::auth_header(&token_a).0,
+                prepare_data::auth_header(&token_a).1,
+            )
+            .await;
+        assert_eq!(res_summary_a.status_code(), 200);
+        let summary_json: serde_json::Value = serde_json::from_str(&res_summary_a.text()).unwrap();
+        assert_eq!(summary_json["available_bags"].as_i64().unwrap(), 70); // 100 colhidas - 30 vendidas
+        assert_eq!(summary_json["total_revenue"].as_f64().unwrap(), 34500.0); // 30 * 1150
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn test_backend_input_validation() {
+    request::<App, _, _>(|req, ctx| async move {
+        let (_user, token) = create_and_login_user(&req, &ctx, "val_user@test.com").await;
+
+        // 1. Tentar criar fazenda com total_area <= 0 -> DEVE RETORNAR 400
+        let res_farm_invalid_area = req
+            .post("/farms/api/farms")
+            .add_header(
+                prepare_data::auth_header(&token).0,
+                prepare_data::auth_header(&token).1,
+            )
+            .json(&json!({
+                "name": "Fazenda Inválida",
+                "municipality": "Cachoeiro",
+                "total_area": 0.0
+            }))
+            .await;
+        assert_eq!(
+            res_farm_invalid_area.status_code(),
+            400,
+            "Security Fail: Farm allowed total_area <= 0!"
+        );
+
+        // 2. Tentar criar fazenda com nome vazio -> DEVE RETORNAR 400
+        let res_farm_empty_name = req
+            .post("/farms/api/farms")
+            .add_header(
+                prepare_data::auth_header(&token).0,
+                prepare_data::auth_header(&token).1,
+            )
+            .json(&json!({
+                "name": "   ",
+                "municipality": "Cachoeiro",
+                "total_area": 10.0
+            }))
+            .await;
+        assert_eq!(
+            res_farm_empty_name.status_code(),
+            400,
+            "Security Fail: Farm allowed blank name!"
+        );
+
+        // Criar fazenda e talhão válidos para teste de vendas
+        let res_farm = req
+            .post("/farms/api/farms")
+            .add_header(
+                prepare_data::auth_header(&token).0,
+                prepare_data::auth_header(&token).1,
+            )
+            .json(&json!({
+                "name": "Fazenda Validação",
+                "municipality": "Cachoeiro",
+                "total_area": 15.0
+            }))
+            .await;
+        let farm_json: serde_json::Value = serde_json::from_str(&res_farm.text()).unwrap();
+        let farm_id = farm_json["id"].as_i64().unwrap();
+
+        let res_plot = req
+            .post("/plots/api/plots")
+            .add_header(
+                prepare_data::auth_header(&token).0,
+                prepare_data::auth_header(&token).1,
+            )
+            .json(&json!({
+                "name": "Talhão Validação",
+                "area": 5.0,
+                "variety": "Conilon",
+                "farm_id": farm_id
+            }))
+            .await;
+        let plot_json: serde_json::Value = serde_json::from_str(&res_plot.text()).unwrap();
+        let plot_id = plot_json["id"].as_i64().unwrap();
+
+        let res_harvest = req
+            .post("/harvests/api/harvests")
+            .add_header(
+                prepare_data::auth_header(&token).0,
+                prepare_data::auth_header(&token).1,
+            )
+            .json(&json!({
+                "plot_id": plot_id,
+                "year": "2024",
+                "bags_harvested": 50
+            }))
+            .await;
+        let harvest_json: serde_json::Value = serde_json::from_str(&res_harvest.text()).unwrap();
+        let harvest_id = harvest_json["id"].as_i64().unwrap();
+
+        // Criar comprador para os testes de venda
+        let res_buyer = req
+            .post("/api/buyers")
+            .add_header(
+                prepare_data::auth_header(&token).0,
+                prepare_data::auth_header(&token).1,
+            )
+            .json(&json!({
+                "name": "Comprador Teste",
+                "buyer_type": "Cooperativa"
+            }))
+            .await;
+        let buyer_json: serde_json::Value = serde_json::from_str(&res_buyer.text()).unwrap();
+        let buyer_id = buyer_json["id"].as_i64().unwrap();
+
+        // 3. Tentar criar venda com bags_sold <= 0 -> DEVE RETORNAR 400
+        let res_sale_zero_bags = req
+            .post("/api/sales")
+            .add_header(
+                prepare_data::auth_header(&token).0,
+                prepare_data::auth_header(&token).1,
+            )
+            .json(&json!({
+                "bags_sold": 0,
+                "price": 1000.0,
+                "date": "2024-06-01",
+                "harvest_id": harvest_id,
+                "buyer_id": buyer_id
+            }))
+            .await;
+        assert_eq!(
+            res_sale_zero_bags.status_code(),
+            400,
+            "Security Fail: Sale allowed bags_sold <= 0!"
+        );
+
+        // 4. Tentar criar venda com price <= 0 -> DEVE RETORNAR 400
+        let res_sale_zero_price = req
+            .post("/api/sales")
+            .add_header(
+                prepare_data::auth_header(&token).0,
+                prepare_data::auth_header(&token).1,
+            )
+            .json(&json!({
+                "bags_sold": 10,
+                "price": -100.0,
+                "date": "2024-06-01",
+                "harvest_id": harvest_id,
+                "buyer_id": buyer_id
+            }))
+            .await;
+        assert_eq!(
+            res_sale_zero_price.status_code(),
+            400,
+            "Security Fail: Sale allowed price <= 0!"
+        );
+
+        // 5. Tentar enviar string "abc" no campo numérico bags_sold -> DEVE RETORNAR 422 (Serde/Axum deserialization error)
+        let res_sale_string_numeric = req
+            .post("/api/sales")
+            .add_header(
+                prepare_data::auth_header(&token).0,
+                prepare_data::auth_header(&token).1,
+            )
+            .json(&json!({
+                "bags_sold": "abc",
+                "price": 1000.0,
+                "date": "2024-06-01",
+                "harvest_id": harvest_id,
+                "buyer_id": buyer_id
+            }))
+            .await;
+        assert_eq!(
+            res_sale_string_numeric.status_code(),
+            422,
+            "Security Fail: String 'abc' accepted into numeric bags_sold!"
+        );
+
+        // 6. Tentar criar comprador com nome vazio -> DEVE RETORNAR 400
+        let res_buyer_blank = req
+            .post("/api/buyers")
+            .add_header(
+                prepare_data::auth_header(&token).0,
+                prepare_data::auth_header(&token).1,
+            )
+            .json(&json!({
+                "name": "",
+                "buyer_type": "Cooperativa"
+            }))
+            .await;
+        assert_eq!(
+            res_buyer_blank.status_code(),
+            400,
+            "Security Fail: Buyer allowed blank name!"
+        );
+
+        // 7. Teste de Lógica de Negócio (Double-Spend / Overselling):
+        // Colheita tem 50 sacas. Vender 30 sacas primeiro:
+        let res_sale_first = req
+            .post("/api/sales")
+            .add_header(
+                prepare_data::auth_header(&token).0,
+                prepare_data::auth_header(&token).1,
+            )
+            .json(&json!({
+                "bags_sold": 30,
+                "price": 1100.0,
+                "date": "2024-06-01",
+                "harvest_id": harvest_id,
+                "buyer_id": buyer_id
+            }))
+            .await;
+        assert_eq!(res_sale_first.status_code(), 201);
+
+        // Tentativa de double-spend: vender mais 25 sacas (restavam apenas 20) -> DEVE RETORNAR 400
+        let res_sale_oversell = req
+            .post("/api/sales")
+            .add_header(
+                prepare_data::auth_header(&token).0,
+                prepare_data::auth_header(&token).1,
+            )
+            .json(&json!({
+                "bags_sold": 25,
+                "price": 1100.0,
+                "date": "2024-06-01",
+                "harvest_id": harvest_id,
+                "buyer_id": buyer_id
+            }))
+            .await;
+        assert_eq!(
+            res_sale_oversell.status_code(),
+            400,
+            "Security Fail: Allowed overselling / double-spend of harvest bags!"
+        );
     })
     .await;
 }

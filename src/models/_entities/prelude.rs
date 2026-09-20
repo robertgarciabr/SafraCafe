@@ -5,4 +5,7 @@ pub use super::costs::Entity as Costs;
 pub use super::farms::Entity as Farms;
 pub use super::harvests::Entity as Harvests;
 pub use super::plots::Entity as Plots;
+pub use super::price_quotes::Entity as PriceQuotes;
+pub use super::refresh_tokens::Entity as RefreshTokens;
+pub use super::sales::Entity as Sales;
 pub use super::users::Entity as Users;

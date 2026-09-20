@@ -17,4 +17,21 @@ pub struct Model {
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
-pub enum Relation {}
+pub enum Relation {
+    #[sea_orm(has_many = "super::price_quotes::Entity")]
+    PriceQuotes,
+    #[sea_orm(has_many = "super::sales::Entity")]
+    Sales,
+}
+
+impl Related<super::price_quotes::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::PriceQuotes.def()
+    }
+}
+
+impl Related<super::sales::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Sales.def()
+    }
+}
