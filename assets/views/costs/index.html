@@ -5,13 +5,79 @@
 {% block content %}
 <div class="mb-8 flex justify-between items-end">
     <div>
-        <h1 class="text-3xl font-bold tracking-tight text-slate-900">Custos e Lançamentos</h1>
-        <p class="mt-2 text-sm text-slate-600">Registre insumos, mão de obra e outros custos operacionais.</p>
+        <h1 class="text-3xl font-bold tracking-tight text-slate-900">Custos e Gestão da Lavoura</h1>
+        <p class="mt-2 text-sm text-slate-600">Acompanhe as 6 etapas do ciclo cafeeiro, custos por saca e ponto de equilíbrio (Break-Even).</p>
     </div>
     <div>
         <a href="/costs/new" class="inline-flex items-center justify-center rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-500">
             Novo Lançamento
         </a>
+    </div>
+</div>
+
+<!-- Cards Analíticos do Ciclo Cafeeiro -->
+<div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 mb-8">
+    <div class="overflow-hidden rounded-xl bg-white px-4 py-5 shadow sm:p-6 ring-1 ring-slate-200 flex flex-col justify-between">
+        <dt class="truncate text-sm font-medium text-slate-500">Investimento Total na Lavoura</dt>
+        <dd class="mt-1 flex items-baseline justify-between md:block lg:flex">
+            <div class="text-2xl font-bold text-slate-900">R$ {{ total_cost | default(value=0.0) }}</div>
+            <div class="text-xs text-slate-500">todas as safras</div>
+        </dd>
+    </div>
+
+    <div class="overflow-hidden rounded-xl bg-white px-4 py-5 shadow sm:p-6 ring-1 ring-slate-200 flex flex-col justify-between">
+        <dt class="truncate text-sm font-medium text-slate-500">Volume Colhido Total</dt>
+        <dd class="mt-1 flex items-baseline justify-between md:block lg:flex">
+            <div class="text-2xl font-bold text-brand-700">{{ total_bags | default(value=0) }} sacas</div>
+            <div class="text-xs text-slate-500">base de rateio</div>
+        </dd>
+    </div>
+
+    <div class="overflow-hidden rounded-xl bg-white px-4 py-5 shadow sm:p-6 ring-1 ring-slate-200 flex flex-col justify-between">
+        <dt class="truncate text-sm font-medium text-slate-500">Ponto de Equilíbrio (Break-Even)</dt>
+        <dd class="mt-1 flex items-baseline justify-between md:block lg:flex">
+            <div class="text-2xl font-bold text-rose-600">R$ {{ break_even_per_bag | default(value=0.0) }}</div>
+            <div class="text-xs text-slate-500">custo mín. / saca</div>
+        </dd>
+    </div>
+
+    <div class="overflow-hidden rounded-xl bg-emerald-700 px-4 py-5 shadow sm:p-6 ring-1 ring-slate-200 flex flex-col justify-between text-white">
+        <dt class="truncate text-sm font-medium text-emerald-100">Cotação Atual (Conilon Tipo 7/8)</dt>
+        <dd class="mt-1 flex items-baseline justify-between md:block lg:flex">
+            <div class="text-2xl font-bold text-white">R$ {{ conilon_price | default(value=0.0) }}</div>
+            <div class="text-xs text-emerald-100">Cachoeiro / ES</div>
+        </dd>
+    </div>
+</div>
+
+<!-- Painel das 6 Etapas do Ciclo Cafeeiro -->
+<div class="mb-8 overflow-hidden bg-white shadow-sm ring-1 ring-slate-200 sm:rounded-xl p-5">
+    <h3 class="text-sm font-semibold text-slate-900 uppercase tracking-wider mb-4">Investimento por Etapa do Ciclo Agronômico</h3>
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div class="rounded-lg bg-slate-50 p-3 border border-slate-100">
+            <span class="text-xs font-medium text-slate-500 block">1. Preparo do Solo</span>
+            <span class="text-sm font-bold text-slate-800">R$ {{ stage_breakdown["1. Preparo do Solo"] | default(value=0.0) }}</span>
+        </div>
+        <div class="rounded-lg bg-slate-50 p-3 border border-slate-100">
+            <span class="text-xs font-medium text-slate-500 block">2. Plantio / Formação</span>
+            <span class="text-sm font-bold text-slate-800">R$ {{ stage_breakdown["2. Plantio / Implantação"] | default(value=0.0) }}</span>
+        </div>
+        <div class="rounded-lg bg-emerald-50 p-3 border border-emerald-100">
+            <span class="text-xs font-medium text-emerald-700 block">3. Tratos & Manejo</span>
+            <span class="text-sm font-bold text-emerald-800">R$ {{ stage_breakdown["3. Tratos Culturais / Manejo"] | default(value=stage_breakdown["Manejo"] | default(value=0.0)) }}</span>
+        </div>
+        <div class="rounded-lg bg-amber-50 p-3 border border-amber-100">
+            <span class="text-xs font-medium text-amber-700 block">4. Colheita & Panha</span>
+            <span class="text-sm font-bold text-amber-800">R$ {{ stage_breakdown["4. Colheita / Panha"] | default(value=0.0) }}</span>
+        </div>
+        <div class="rounded-lg bg-orange-50 p-3 border border-orange-100">
+            <span class="text-xs font-medium text-orange-700 block">5. Secagem & Pós</span>
+            <span class="text-sm font-bold text-orange-800">R$ {{ stage_breakdown["5. Pós-Colheita / Secagem"] | default(value=0.0) }}</span>
+        </div>
+        <div class="rounded-lg bg-purple-50 p-3 border border-purple-100">
+            <span class="text-xs font-medium text-purple-700 block">6. Estocagem / Com.</span>
+            <span class="text-sm font-bold text-purple-800">R$ {{ stage_breakdown["6. Estocagem / Comercialização"] | default(value=0.0) }}</span>
+        </div>
     </div>
 </div>
 
