@@ -11,3 +11,4 @@ pub mod dashboard;
 pub mod farms;
 pub mod frontend_auth;
 pub mod sales;
+pub mod sync;

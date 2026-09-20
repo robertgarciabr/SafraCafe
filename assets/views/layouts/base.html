@@ -127,7 +127,8 @@
       if(records.length === 0) return;
       
       try {
-        const token = document.cookie.split('; ').find(row => row.startsWith('loco_session='))?.split('=')[1];
+        const token = localStorage.getItem('auth_token') || document.cookie.split('; ').find(row => row.startsWith('auth_token='))?.split('=')[1];
+        if(!token) return;
         // Envia para endpoint de batch sync
         const res = await fetch('/api/sync', {
           method: 'POST',

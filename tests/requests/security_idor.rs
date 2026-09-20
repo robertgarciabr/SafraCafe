@@ -513,3 +513,95 @@ async fn test_backend_input_validation() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial_test::serial]
+async fn test_offline_batch_sync() {
+    request::<App, _, _>(|req, ctx| async move {
+        let (_user, token) = create_and_login_user(&req, &ctx, "sync_user@test.com").await;
+
+        // 1. Criar fazenda e talhão primeiro para termos IDs válidos
+        let res_farm = req
+            .post("/farms/api/farms")
+            .add_header(
+                prepare_data::auth_header(&token).0,
+                prepare_data::auth_header(&token).1,
+            )
+            .json(&json!({
+                "name": "Fazenda Sync",
+                "municipality": "Cachoeiro",
+                "total_area": 25.0
+            }))
+            .await;
+        let farm_json: serde_json::Value = serde_json::from_str(&res_farm.text()).unwrap();
+        let farm_id = farm_json["id"].as_i64().unwrap();
+
+        let res_plot = req
+            .post("/plots/api/plots")
+            .add_header(
+                prepare_data::auth_header(&token).0,
+                prepare_data::auth_header(&token).1,
+            )
+            .json(&json!({
+                "name": "Talhão Sync 01",
+                "area": 10.0,
+                "variety": "Conilon",
+                "farm_id": farm_id
+            }))
+            .await;
+        let plot_json: serde_json::Value = serde_json::from_str(&res_plot.text()).unwrap();
+        let plot_id = plot_json["id"].as_i64().unwrap();
+
+        // 2. Simular envio de lote offline (contendo custo, colheita e um registro inválido com amount <= 0)
+        let sync_payload = json!({
+            "records": [
+                {
+                    "type": "/costs/api/costs",
+                    "data": {
+                        "category": "Insumos",
+                        "amount": 450.0,
+                        "date": "2024-05-10",
+                        "farm_id": farm_id,
+                        "plot_id": plot_id,
+                        "description": "Adubo sincronizado offline"
+                    }
+                },
+                {
+                    "type": "/harvests/api/harvests",
+                    "data": {
+                        "plot_id": plot_id,
+                        "year": "2024",
+                        "bags_harvested": 85,
+                        "harvest_type": "Manual"
+                    }
+                },
+                {
+                    "type": "/costs/api/costs",
+                    "data": {
+                        "category": "Insumos Inválido",
+                        "amount": -50.0,
+                        "date": "2024-05-10",
+                        "farm_id": farm_id,
+                        "plot_id": plot_id
+                    }
+                }
+            ]
+        });
+
+        let res_sync = req
+            .post("/api/sync")
+            .add_header(
+                prepare_data::auth_header(&token).0,
+                prepare_data::auth_header(&token).1,
+            )
+            .json(&sync_payload)
+            .await;
+
+        assert_eq!(res_sync.status_code(), 200);
+        let sync_res: serde_json::Value = serde_json::from_str(&res_sync.text()).unwrap();
+        assert_eq!(sync_res["total"].as_i64().unwrap(), 3);
+        assert_eq!(sync_res["processed"].as_i64().unwrap(), 2);
+        assert_eq!(sync_res["failed"].as_i64().unwrap(), 1);
+    })
+    .await;
+}
