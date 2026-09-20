@@ -49,7 +49,16 @@ A arquitetura segue o princípio estrito de **Backend Authority** e **Zero Confi
    * Monitoramento duplo regional: **Conilon Tipo 7/8 (Cooabriel / CCCV / ES)** e **Arábica Tipo 6 (Caparaó e Montanhas do ES)**.
    * Worker resiliente com fallback inteligente: fonte primária de mercado físico regional e contingência em tempo real para mercado futuro (ICE NY KC=F via Yahoo Finance + USD/BRL AwesomeAPI/Banco Central).
 
-6. **Segurança Avançada e Hardening**
+6. **Centro de Relatórios e Exportações**
+   * Emissão de balanço geral consolidado com contadores de fazendas, talhões, sacas colhidas e despesas totais.
+   * Exportações em formato **CSV** pronto para planilhas (Excel/Google Planilhas) para **Custos**, **Vendas** e **Colheitas**.
+   * Suporte a impressão direta e salvamento em formato **PDF**.
+
+7. **PWA & Sincronização Offline-First**
+   * Instalação direta no celular ou desktop via Service Worker e Web App Manifest.
+   * Interceptação de submissões offline com fila local em `localStorage` e endpoint de lote (`POST /api/sync`) com conciliação transacional e tolerância a falhas parciais.
+
+8. **Segurança Avançada e Hardening**
    * **Isolamento Multiusuário e Anti-IDOR**: Cadeia estrita de propriedade validada pelo JWT do usuário autenticado.
    * **Proteção Anti-Brute Force**: Rate limiting por IP e bloqueio de conta por 15 minutos após 5 tentativas incorretas (`locked_until`), com alertas estruturados `tracing::warn!`.
    * **Invalidação Server-Side e Refresh Token Rotation (RTR)**: Bumping de `token_version` no logout e revogação de famílias de tokens comprometidos.
@@ -125,7 +134,17 @@ The architecture strictly adheres to **Backend Authority** and **Zero Trust in t
    * Dual regional market tracking: **Conilon Type 7/8 (Cooabriel / CCCV / ES)** and **Arabica Type 6 (Caparaó & ES Mountains)**.
    * Background worker with automatic fallback from physical cash markets to ICE NY KC=F futures + USD/BRL currency conversion.
 
-6. **Enterprise Security & Hardening**
+6. **Reporting Center & Data Exports**
+   * Overview balance sheet showing farm counts, plot counts, total harvested bags, and total expenses.
+   * Direct **CSV** spreadsheet exports for **Costs**, **Sales**, and **Harvests**.
+   * One-click **PDF** print/save support for farm audits and accounting.
+
+7. **PWA & Offline-First Data Sync**
+   * Mobile-first installation support via Service Worker and Web App Manifest.
+   * Network interruption detection with local record queuing in `localStorage`.
+   * Resilient batch synchronization endpoint (`POST /api/sync`) with partial-failure tolerance.
+
+8. **Enterprise Security & Hardening**
    * **Multi-Tenant Ownership & Anti-IDOR**: All data access is scoped to the authenticated user JWT PID.
    * **Brute-Force Defense**: IP-based rate limiting, 15-minute account lockout after 5 consecutive failures, and structured `tracing::warn!` security logging.
    * **Server-Side Session Invalidation & RTR**: Logout bumps `token_version` to invalidate legacy JWTs; Refresh Token Rotation detects reuse attempts.
@@ -156,7 +175,7 @@ The application will be running at `http://localhost:5150`.
 
 #### Running Tests
 ```bash
-# Run the 40 automated regression and security tests
+# Run the 43 automated regression and security tests
 cargo test
 ```
 
