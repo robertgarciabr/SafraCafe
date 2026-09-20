@@ -47,9 +47,12 @@ A arquitetura segue o princípio estrito de **Backend Authority** e **Zero Confi
    * **Prevenção de Double-Spend / Overselling**: O backend audita o estoque restante real do lote (`total_colhido - já_vendido`), bloqueando qualquer tentativa de venda excedente.
    * Cálculo em tempo real de sacas em estoque disponível e receita acumulada.
 
-5. **Cotações de Mercado em Tempo Real**
+5. **Cotações em Tempo Real, Curva de Mercado & Análise Histórica**
    * Monitoramento duplo regional: **Conilon Tipo 7/8 (Cooabriel / CCCV / ES)** e **Arábica Tipo 6 (Caparaó e Montanhas do ES)**.
+   * **Curva de Tendência Temporal**: Gráfico interativo com alternância rápida (7 dias, 30 dias, 90 dias e 1 ano/safra) e sobreposição da linha de Break-Even individual.
+   * **Relatório de Mercado Aprofundado (Progressive Disclosure)**: Painel sob demanda com preços mínimos, máximos, médios e variação percentual acumulada no período.
    * Worker resiliente com fallback inteligente: fonte primária de mercado físico regional e contingência em tempo real para mercado futuro (ICE NY KC=F via Yahoo Finance + USD/BRL AwesomeAPI/Banco Central).
+
 
 6. **Centro de Relatórios, Exportações & Fiscal (LCDPR)**
    * Emissão de balanço geral consolidado com contadores de fazendas, talhões, sacas colhidas e despesas totais.
@@ -99,9 +102,9 @@ cargo loco start
 ```
 O servidor estará acessível em: `http://localhost:5150`
 
-#### Executando Testes Automatizados
+##### Executando Testes Automatizados
 ```bash
-# Executa os 47 testes automatizados de regressão e segurança
+# Executa os 48 testes automatizados de regressão e segurança
 cargo test
 ```
 
@@ -138,15 +141,17 @@ The architecture strictly adheres to **Backend Authority** and **Zero Trust in t
    * Multi-year reference harvest support (e.g. `2024/2025`, `2025/2026`) and standardized cost types (Inputs, Labor, Fuel/Energy, Maintenance, Freight/Services, Fees).
    * Real-time automated calculation of **Break-Even Cost per 60kg Bag** contrasted against live physical cash quotes.
 
-
 4. **Commercialization & Coffee Trading Module**
    * Coffee sales logging linked to buyers and cooperatives with price and date.
    * **Double-Spend / Overselling Prevention**: The server computes real unsold inventory (`total_harvested - already_sold`), instantly rejecting over-allocation attempts.
    * Real-time available bag stock and total revenue metrics.
 
-5. **Real-Time Regional Price Quotes**
+5. **Real-Time Market Quotes, Price History Curves & Deep Analytics**
    * Dual regional market tracking: **Conilon Type 7/8 (Cooabriel / CCCV / ES)** and **Arabica Type 6 (Caparaó & ES Mountains)**.
+   * **Interactive Trend Curve**: Chart.js visualization with 1-click intervals (7d, 30d, 90d, 1-year season) and farmer's Break-Even threshold overlay.
+   * **On-Demand Deep Market Report (Progressive Disclosure)**: Expandable metrics dashboard with min/max/average prices and period percentage changes.
    * Background worker with automatic fallback from physical cash markets to ICE NY KC=F futures + USD/BRL currency conversion.
+
 
 6. **Reporting Center, Data Exports & LCDPR Compliance**
    * Overview balance sheet showing farm counts, plot counts, total harvested bags, and total expenses.

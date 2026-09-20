@@ -42,6 +42,34 @@ pub struct CreatePriceQuote {
     pub buyer_id: i64,
 }
 
+#[derive(serde::Serialize, serde::Deserialize, TS, Clone, Debug)]
+#[ts(export, export_to = "../frontend/src/bindings/")]
+pub struct QuoteHistoryPoint {
+    pub date: String,
+    pub conilon_price: Option<f32>,
+    pub arabica_price: Option<f32>,
+}
+
+#[derive(serde::Serialize, serde::Deserialize, TS, Clone, Debug)]
+#[ts(export, export_to = "../frontend/src/bindings/")]
+pub struct QuoteMarketStats {
+    pub min_price: f32,
+    pub max_price: f32,
+    pub avg_price: f32,
+    pub variation_pct: f32,
+}
+
+#[derive(serde::Serialize, serde::Deserialize, TS, Clone, Debug)]
+#[ts(export, export_to = "../frontend/src/bindings/")]
+pub struct QuoteHistoryResponse {
+    pub period_days: u32,
+    pub history: Vec<QuoteHistoryPoint>,
+    pub conilon_stats: Option<QuoteMarketStats>,
+    pub arabica_stats: Option<QuoteMarketStats>,
+    pub break_even: Option<f32>,
+}
+
+
 // ── Sale ──────────────────────────────────────────────────────────────────────
 
 #[derive(serde::Serialize, serde::Deserialize, TS)]

@@ -1,14 +1,18 @@
 use axum::http::StatusCode;
 use loco_rs::prelude::*;
-use sea_orm::{ActiveModelTrait, EntityTrait, IntoActiveModel, QueryOrder, Set};
+use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, IntoActiveModel, QueryFilter, QueryOrder, Set};
+use serde::Deserialize;
 
 use crate::{
     dtos::{
         common::{ApiError, Page},
-        sales::{CreatePriceQuote, CreateSale, PriceQuoteDto, SaleDto, SalesSummaryDto},
+        sales::{
+            CreatePriceQuote, CreateSale, PriceQuoteDto, QuoteHistoryPoint, QuoteHistoryResponse,
+            QuoteMarketStats, SaleDto, SalesSummaryDto,
+        },
     },
     models::_entities::{
-        buyers, harvests,
+        buyers, costs, farms, harvests, plots,
         price_quotes::{self, Column as PqCol, Entity as PqEntity},
         sales::{self, Column as SaleCol, Entity as SaleEntity},
     },
@@ -419,6 +423,130 @@ async fn refresh_quotes(_auth: auth::JWT, State(ctx): State<AppContext>) -> Resu
         .into_response())
 }
 
+/// Query params para histórico de cotações
+#[derive(Deserialize, Debug)]
+pub struct HistoryQuery {
+    pub days: Option<u32>,
+}
+
+/// GET /api/price-quotes/history?days=30
+#[debug_handler]
+async fn get_quote_history(
+    auth: auth::JWT,
+    State(ctx): State<AppContext>,
+    Query(query): Query<HistoryQuery>,
+) -> Result<Response> {
+    let days = query.days.unwrap_or(30).clamp(7, 365);
+    let user_id = get_user_id(&ctx, &auth).await?;
+
+    // Break-even do produtor para sobreposição no gráfico
+    let user_farms = farms::Entity::find()
+        .filter(farms::Column::UserId.eq(user_id))
+        .all(&ctx.db)
+        .await?;
+    let farm_ids: Vec<i64> = user_farms.iter().map(|f| f.id).collect();
+
+    let user_plots = plots::Entity::find()
+        .filter(plots::Column::FarmId.is_in(farm_ids.clone()))
+        .all(&ctx.db)
+        .await?;
+    let plot_ids: Vec<i64> = user_plots.iter().map(|p| p.id).collect();
+
+    let user_costs = costs::Entity::find()
+        .filter(costs::Column::FarmId.is_in(farm_ids))
+        .all(&ctx.db)
+        .await?;
+    let total_cost: f32 = user_costs.iter().map(|c| c.amount).sum();
+
+    let user_harvests = harvests::Entity::find()
+        .filter(harvests::Column::PlotId.is_in(plot_ids))
+        .all(&ctx.db)
+        .await?;
+    let total_bags: i64 = user_harvests.iter().map(|h| h.bags_harvested.unwrap_or(0)).sum();
+
+    let break_even = if total_bags > 0 {
+        Some(((total_cost / total_bags as f32) * 100.0).round() / 100.0)
+    } else {
+        None
+    };
+
+    // Filtra histórico de cotações pelo intervalo de dias
+    let start_date = chrono::Local::now().date_naive() - chrono::Duration::days(days as i64);
+
+    let quotes = PqEntity::find()
+        .filter(price_quotes::Column::Date.gte(start_date))
+        .order_by_asc(price_quotes::Column::Date)
+        .all(&ctx.db)
+        .await?;
+
+    // Agrupa por data
+    let mut date_map: std::collections::BTreeMap<String, (Option<f32>, Option<f32>)> =
+        std::collections::BTreeMap::new();
+
+    let mut conilon_prices: Vec<f32> = Vec::new();
+    let mut arabica_prices: Vec<f32> = Vec::new();
+
+    for q in &quotes {
+        let date_str = q.date.to_string();
+        let entry = date_map.entry(date_str).or_insert((None, None));
+        if q.coffee_type.contains("Conilon") {
+            entry.0 = Some(q.price_per_bag);
+            conilon_prices.push(q.price_per_bag);
+        } else if q.coffee_type.contains("Arábica") {
+            entry.1 = Some(q.price_per_bag);
+            arabica_prices.push(q.price_per_bag);
+        }
+    }
+
+    let history: Vec<QuoteHistoryPoint> = date_map
+        .into_iter()
+        .map(|(date, (c_price, a_price))| QuoteHistoryPoint {
+            date,
+            conilon_price: c_price,
+            arabica_price: a_price,
+        })
+        .collect();
+
+    // Helper para estatísticas
+    let calc_stats = |prices: &[f32]| -> Option<QuoteMarketStats> {
+        if prices.is_empty() {
+            return None;
+        }
+        let min_price = prices.iter().cloned().fold(f32::INFINITY, f32::min);
+        let max_price = prices.iter().cloned().fold(f32::NEG_INFINITY, f32::max);
+        let sum: f32 = prices.iter().sum();
+        let avg_price = ((sum / prices.len() as f32) * 100.0).round() / 100.0;
+
+        let first = prices.first().unwrap();
+        let last = prices.last().unwrap();
+        let variation_pct = if *first > 0.0 {
+            (((last - first) / first) * 100.0 * 100.0).round() / 100.0
+        } else {
+            0.0
+        };
+
+        Some(QuoteMarketStats {
+            min_price,
+            max_price,
+            avg_price,
+            variation_pct,
+        })
+    };
+
+    let conilon_stats = calc_stats(&conilon_prices);
+    let arabica_stats = calc_stats(&arabica_prices);
+
+    let response = QuoteHistoryResponse {
+        period_days: days,
+        history,
+        conilon_stats,
+        arabica_stats,
+        break_even,
+    };
+
+    Ok(Json(response).into_response())
+}
+
 // ─── View HTML ───────────────────────────────────────────────────────────────
 
 /// GET /sales  (página Tera)
@@ -444,4 +572,5 @@ pub fn routes() -> Routes {
         .add("/api/price-quotes", get(list_price_quotes))
         .add("/api/price-quotes", post(create_price_quote))
         .add("/api/price-quotes/refresh", post(refresh_quotes))
+        .add("/api/price-quotes/history", get(get_quote_history))
 }

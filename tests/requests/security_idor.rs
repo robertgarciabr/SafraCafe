@@ -1128,3 +1128,106 @@ async fn test_crop_cycle_stages_and_safra_costs() {
     .await;
 }
 
+#[tokio::test]
+#[serial_test::serial]
+async fn test_quote_history_and_market_stats_endpoint() {
+    request::<App, _, _>(|req, ctx| async move {
+        let (_user, token) = create_and_login_user(&req, &ctx, "market_user@test.com").await;
+
+        // 1. Cadastra comprador de referência para cotação
+        let res_buyer = req
+            .post("/api/buyers")
+            .add_header(
+                prepare_data::auth_header(&token).0,
+                prepare_data::auth_header(&token).1,
+            )
+            .json(&json!({
+                "name": "Mercado Físico Teste",
+                "buyer_type": "Cooperativa"
+            }))
+            .await;
+        assert_eq!(res_buyer.status_code(), 201);
+        let buyer_json: serde_json::Value = serde_json::from_str(&res_buyer.text()).unwrap();
+        let buyer_id = buyer_json["id"].as_i64().unwrap();
+
+        // 2. Insere cotações históricas de Conilon e Arábica
+        let today = chrono::Local::now().date_naive();
+        let yesterday = today - chrono::Duration::days(1);
+        let three_days_ago = today - chrono::Duration::days(3);
+
+        let res_q1 = req
+            .post("/api/price-quotes")
+            .add_header(
+                prepare_data::auth_header(&token).0,
+                prepare_data::auth_header(&token).1,
+            )
+            .json(&json!({
+                "coffee_type": "Conilon Tipo 7/8 (Espírito Santo)",
+                "price_per_bag": 1200.0,
+                "date": three_days_ago.to_string(),
+                "source": "CCCV",
+                "buyer_id": buyer_id
+            }))
+            .await;
+        assert_eq!(res_q1.status_code(), 201);
+
+        let res_q2 = req
+            .post("/api/price-quotes")
+            .add_header(
+                prepare_data::auth_header(&token).0,
+                prepare_data::auth_header(&token).1,
+            )
+            .json(&json!({
+                "coffee_type": "Conilon Tipo 7/8 (Espírito Santo)",
+                "price_per_bag": 1250.0,
+                "date": today.to_string(),
+                "source": "CCCV",
+                "buyer_id": buyer_id
+            }))
+            .await;
+        assert_eq!(res_q2.status_code(), 201);
+
+        let res_q3 = req
+            .post("/api/price-quotes")
+            .add_header(
+                prepare_data::auth_header(&token).0,
+                prepare_data::auth_header(&token).1,
+            )
+            .json(&json!({
+                "coffee_type": "Arábica Tipo 6 (Caparaó / Regional)",
+                "price_per_bag": 1500.0,
+                "date": yesterday.to_string(),
+                "source": "Caparaó",
+                "buyer_id": buyer_id
+            }))
+            .await;
+        assert_eq!(res_q3.status_code(), 201);
+
+        // 3. Consulta endpoint de histórico com days=30
+        let res_history = req
+            .get("/api/price-quotes/history?days=30")
+            .add_header(
+                prepare_data::auth_header(&token).0,
+                prepare_data::auth_header(&token).1,
+            )
+            .await;
+        assert_eq!(res_history.status_code(), 200);
+        let history_json: serde_json::Value = serde_json::from_str(&res_history.text()).unwrap();
+
+        assert_eq!(history_json["period_days"].as_u64().unwrap(), 30);
+        let history_points = history_json["history"].as_array().unwrap();
+        assert!(!history_points.is_empty(), "Histórico de cotações não deve estar vazio");
+
+        // Valida estatísticas de mercado do Conilon
+        let conilon_stats = &history_json["conilon_stats"];
+        assert!(conilon_stats.is_object());
+        assert_eq!(conilon_stats["min_price"].as_f64().unwrap(), 1200.0);
+        assert_eq!(conilon_stats["max_price"].as_f64().unwrap(), 1250.0);
+        assert_eq!(conilon_stats["avg_price"].as_f64().unwrap(), 1225.0);
+        // Variação de 1200 para 1250 = +4.17%
+        assert!(conilon_stats["variation_pct"].as_f64().unwrap() > 4.0);
+    })
+    .await;
+}
+
+
