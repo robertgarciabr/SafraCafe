@@ -19,6 +19,9 @@ pub struct Model {
     pub farm_id: i64,
     #[sea_orm(nullable)]
     pub plot_id: Option<i64>,
+    pub crop_stage: String,
+    pub crop_year: String,
+    pub cost_type: String,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
@@ -52,3 +55,4 @@ impl Related<super::plots::Entity> for Entity {
         Relation::Plots.def()
     }
 }
+

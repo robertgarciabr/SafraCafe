@@ -1041,4 +1041,90 @@ async fn test_lcdpr_export_with_idor_isolation() {
     .await;
 }
 
+#[tokio::test]
+#[serial_test::serial]
+async fn test_crop_cycle_stages_and_safra_costs() {
+    request::<App, _, _>(|req, ctx| async move {
+        let (_user_a, token_a) = create_and_login_user(&req, &ctx, "ciclo_a@test.com").await;
+
+        // 1. Cria fazenda
+        let res_farm = req
+            .post("/farms/api/farms")
+            .add_header(
+                prepare_data::auth_header(&token_a).0,
+                prepare_data::auth_header(&token_a).1,
+            )
+            .json(&json!({
+                "name": "Fazenda Ciclo Cafeeiro",
+                "municipality": "Cachoeiro de Itapemirim",
+                "total_area": 35.0
+            }))
+            .await;
+        assert_eq!(res_farm.status_code(), 200);
+        let farm_json: serde_json::Value = serde_json::from_str(&res_farm.text()).unwrap();
+        let farm_id = farm_json["id"].as_i64().unwrap();
+
+        // 2. Lança custos nas diversas etapas do ciclo do café
+        let res_cost_preparo = req
+            .post("/costs/api/costs")
+            .add_header(
+                prepare_data::auth_header(&token_a).0,
+                prepare_data::auth_header(&token_a).1,
+            )
+            .json(&json!({
+                "farm_id": farm_id,
+                "plot_id": null,
+                "crop_year": "2024/2025",
+                "crop_stage": "1. Preparo do Solo",
+                "cost_type": "Serviços & Frete",
+                "category": "Calagem e Aração com Trator",
+                "amount": 1400.0,
+                "date": "2024-02-15",
+                "description": "2 diárias de tratorista e 5 toneladas de calcário"
+            }))
+            .await;
+        assert_eq!(res_cost_preparo.status_code(), 200);
+        let cost_preparo_json: serde_json::Value = serde_json::from_str(&res_cost_preparo.text()).unwrap();
+        assert_eq!(cost_preparo_json["crop_stage"].as_str().unwrap(), "1. Preparo do Solo");
+        assert_eq!(cost_preparo_json["crop_year"].as_str().unwrap(), "2024/2025");
+        assert_eq!(cost_preparo_json["cost_type"].as_str().unwrap(), "Serviços & Frete");
+
+        // 3. Lança custo de pós-colheita/secagem
+        let res_cost_secagem = req
+            .post("/costs/api/costs")
+            .add_header(
+                prepare_data::auth_header(&token_a).0,
+                prepare_data::auth_header(&token_a).1,
+            )
+            .json(&json!({
+                "farm_id": farm_id,
+                "plot_id": null,
+                "crop_year": "2024/2025",
+                "crop_stage": "5. Pós-Colheita / Secagem",
+                "cost_type": "Combustível / Energia",
+                "category": "Lenha de Eucalipto para Secador",
+                "amount": 850.0,
+                "date": "2024-06-25",
+                "description": "Carga fechada de lenha de reflorestamento"
+            }))
+            .await;
+        assert_eq!(res_cost_secagem.status_code(), 200);
+
+        // 4. Exporta CSV e verifica se as etapas e safras estão presentes nas colunas
+        let res_csv = req
+            .get("/api/reports/costs.csv")
+            .add_header(
+                prepare_data::auth_header(&token_a).0,
+                prepare_data::auth_header(&token_a).1,
+            )
+            .await;
+        assert_eq!(res_csv.status_code(), 200);
+        let csv_txt = res_csv.text();
+        assert!(csv_txt.contains("1. Preparo do Solo"));
+        assert!(csv_txt.contains("5. Pós-Colheita / Secagem"));
+        assert!(csv_txt.contains("2024/2025"));
+        assert!(csv_txt.contains("Combustível / Energia"));
+    })
+    .await;
+}
 

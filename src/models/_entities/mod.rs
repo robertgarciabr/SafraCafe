@@ -2,6 +2,7 @@
 
 pub mod prelude;
 
+pub mod batch_traces;
 pub mod buyers;
 pub mod costs;
 pub mod farms;
@@ -13,4 +14,3 @@ pub mod price_quotes;
 pub mod refresh_tokens;
 pub mod sales;
 pub mod users;
-pub mod batch_traces;

@@ -20,16 +20,27 @@
         {% for cost in costs %}
         <li class="relative flex justify-between gap-x-6 px-4 py-5 hover:bg-slate-50 sm:px-6" id="cost-{{ cost.id }}">
             <div class="flex min-w-0 gap-x-4 items-center">
-                <div class="h-10 w-10 flex-shrink-0 bg-red-100 rounded-full flex items-center justify-center">
+                <div class="h-10 w-10 flex-shrink-0 bg-amber-100 rounded-full flex items-center justify-center">
                     <!-- Icon: currency-dollar -->
-                    <svg class="h-6 w-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                    <svg class="h-6 w-6 text-amber-700" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                 </div>
                 <div class="min-w-0 flex-auto">
-                    <p class="text-sm font-semibold leading-6 text-slate-900">
-                        {{ cost.category }} — <span class="text-red-600">R$ {{ cost.amount }}</span>
-                    </p>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <p class="text-sm font-semibold leading-6 text-slate-900">
+                            {{ cost.category }} — <span class="text-emerald-700 font-bold">R$ {{ cost.amount }}</span>
+                        </p>
+                        <span class="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+                            {{ cost.crop_stage | default(value="Manejo") }}
+                        </span>
+                        <span class="inline-flex items-center rounded-md bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-700/10">
+                            {{ cost.cost_type | default(value="Insumos") }}
+                        </span>
+                        <span class="inline-flex items-center rounded-md bg-purple-50 px-2 py-0.5 text-xs font-medium text-purple-700 ring-1 ring-inset ring-purple-700/10">
+                            Safra {{ cost.crop_year | default(value="2024") }}
+                        </span>
+                    </div>
                     <p class="mt-1 flex text-xs leading-5 text-slate-500">
-                        Data: <span class="font-medium text-slate-700 ml-1">{{ cost.date }}</span> &bull;
+                        Data: <span class="font-medium text-slate-700 ml-1 mr-2">{{ cost.date }}</span> &bull;
                         Descrição: <span class="font-medium text-slate-700 ml-1">{{ cost.description | default(value="Sem descrição") }}</span>
                     </p>
                 </div>

@@ -15,6 +15,9 @@ pub struct CostDto {
     #[ts(type = "string")]
     pub date: Date,
     pub description: Option<String>,
+    pub crop_stage: String,
+    pub crop_year: String,
+    pub cost_type: String,
     #[ts(type = "string")]
     pub created_at: DateTimeWithTimeZone,
     #[ts(type = "string")]
@@ -31,6 +34,9 @@ impl From<crate::models::_entities::costs::Model> for CostDto {
             amount: m.amount,
             date: m.date,
             description: m.description,
+            crop_stage: m.crop_stage,
+            crop_year: m.crop_year,
+            cost_type: m.cost_type,
             created_at: m.created_at,
             updated_at: m.updated_at,
         }
@@ -49,6 +55,9 @@ pub struct CreateCost {
     #[ts(type = "string")]
     pub date: Date,
     pub description: Option<String>,
+    pub crop_stage: Option<String>,
+    pub crop_year: Option<String>,
+    pub cost_type: Option<String>,
 }
 
 #[derive(serde::Serialize, serde::Deserialize, TS)]
@@ -63,4 +72,7 @@ pub struct UpdateCost {
     #[ts(type = "string")]
     pub date: Date,
     pub description: Option<String>,
+    pub crop_stage: Option<String>,
+    pub crop_year: Option<String>,
+    pub cost_type: Option<String>,
 }

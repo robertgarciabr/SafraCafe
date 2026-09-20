@@ -67,7 +67,7 @@ pub async fn export_costs_csv(auth: auth::JWT, State(ctx): State<AppContext>) ->
         .all(&ctx.db)
         .await?;
 
-    let mut csv_content = String::from("id,data,categoria,valor,fazenda_id,talhao_id,descricao\n");
+    let mut csv_content = String::from("id,data,safra,etapa_ciclo,tipo_custo,categoria,valor,fazenda_id,talhao_id,descricao\n");
     for c in user_costs {
         let desc = c.description.unwrap_or_default().replace(',', ";");
         let plot_str = c
@@ -75,8 +75,8 @@ pub async fn export_costs_csv(auth: auth::JWT, State(ctx): State<AppContext>) ->
             .map(|p| p.to_string())
             .unwrap_or_else(|| "Geral".to_string());
         csv_content.push_str(&format!(
-            "{},{},{},{:.2},{},{},\"{}\"\n",
-            c.id, c.date, c.category, c.amount, c.farm_id, plot_str, desc
+            "{},{},{},{},{},{},{:.2},{},{},\"{}\"\n",
+            c.id, c.date, c.crop_year, c.crop_stage, c.cost_type, c.category, c.amount, c.farm_id, plot_str, desc
         ));
     }
 
@@ -207,10 +207,7 @@ pub async fn export_harvests_csv(
 }
 
 /// Exportação do Livro Caixa Digital do Produtor Rural (LCDPR - Receita Federal)
-pub async fn export_lcdpr(
-    auth: auth::JWT,
-    State(ctx): State<AppContext>,
-) -> Result<Response> {
+pub async fn export_lcdpr(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
     let user_id = get_user_id(&ctx, &auth).await?;
     let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
 
@@ -265,7 +262,12 @@ pub async fn export_lcdpr(
         let desc = c.description.as_deref().unwrap_or(&c.category);
         out.push_str(&format!(
             "Q100|{}|{}|{}|{}|{}|2|{:.2}|D\r\n",
-            date_str, c.farm_id, c.plot_id.unwrap_or(0), desc, c.id, c.amount
+            date_str,
+            c.farm_id,
+            c.plot_id.unwrap_or(0),
+            desc,
+            c.id,
+            c.amount
         ));
     }
 

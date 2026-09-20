@@ -14,6 +14,7 @@ mod m20260920_130800_add_auth_security_features;
 mod m20260920_152445_make_costs_plot_id_optional;
 mod m20260920_172807_create_harvesters_and_pickings;
 mod m20260920_174048_create_batch_traces;
+mod m20260920_181153_add_crop_stage_and_safra_to_costs;
 pub struct Migrator;
 
 #[async_trait::async_trait]
@@ -32,6 +33,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20260920_152445_make_costs_plot_id_optional::Migration),
             Box::new(m20260920_172807_create_harvesters_and_pickings::Migration),
             Box::new(m20260920_174048_create_batch_traces::Migration),
+            Box::new(m20260920_181153_add_crop_stage_and_safra_to_costs::Migration),
             // inject-above (do not remove this comment)
         ]
     }

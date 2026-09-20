@@ -16,6 +16,9 @@ pub struct Params {
     pub description: Option<String>,
     pub farm_id: i64,
     pub plot_id: Option<i64>,
+    pub crop_stage: Option<String>,
+    pub crop_year: Option<String>,
+    pub cost_type: Option<String>,
 }
 
 pub async fn list_view(
@@ -98,6 +101,10 @@ pub async fn create(
         }
     }
 
+    let crop_stage = params.crop_stage.unwrap_or_else(|| "Manejo".to_string());
+    let crop_year = params.crop_year.unwrap_or_else(|| "2024".to_string());
+    let cost_type = params.cost_type.unwrap_or_else(|| "Insumos".to_string());
+
     let mut item = costs::ActiveModel {
         ..Default::default()
     };
@@ -107,6 +114,9 @@ pub async fn create(
     item.description = Set(params.description);
     item.farm_id = Set(params.farm_id);
     item.plot_id = Set(params.plot_id);
+    item.crop_stage = Set(crop_stage);
+    item.crop_year = Set(crop_year);
+    item.cost_type = Set(cost_type);
 
     let cost = item.insert(&ctx.db).await?;
 

@@ -152,6 +152,12 @@ async fn process_cost_record(
         .map_err(|e| format!("Formato de data inválido (use YYYY-MM-DD): {e}"))?;
 
     let description = data["description"].as_str().map(|s| s.to_string());
+    let crop_stage = data["crop_stage"]
+        .as_str()
+        .unwrap_or("Manejo")
+        .to_string();
+    let crop_year = data["crop_year"].as_str().unwrap_or("2024").to_string();
+    let cost_type = data["cost_type"].as_str().unwrap_or("Insumos").to_string();
 
     let item = costs::ActiveModel {
         category: Set(category),
@@ -160,6 +166,9 @@ async fn process_cost_record(
         description: Set(description),
         farm_id: Set(farm_id),
         plot_id: Set(Some(plot_id)),
+        crop_stage: Set(crop_stage),
+        crop_year: Set(crop_year),
+        cost_type: Set(cost_type),
         ..Default::default()
     };
 

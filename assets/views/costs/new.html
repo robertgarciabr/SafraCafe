@@ -43,21 +43,55 @@
             </div>
 
             <div class="sm:col-span-3">
-                <label for="category" class="block text-sm font-medium leading-6 text-slate-900">Categoria do Custo</label>
+                <label for="crop_year" class="block text-sm font-medium leading-6 text-slate-900">Safra de Referência</label>
                 <div class="mt-2">
-                    <select id="category" name="category" required class="block w-full rounded-md border-0 py-1.5 px-3 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-brand-600 sm:text-sm sm:leading-6">
-                        <option value="Insumo">Insumo (Fertilizantes, etc)</option>
-                        <option value="Mão de Obra">Mão de Obra</option>
-                        <option value="Combustível">Combustível</option>
-                        <option value="Manutenção">Manutenção de Equipamentos</option>
-                        <option value="Impostos">Impostos / Taxas</option>
-                        <option value="Outros">Outros</option>
+                    <select id="crop_year" name="crop_year" required class="block w-full rounded-md border-0 py-1.5 px-3 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-brand-600 sm:text-sm sm:leading-6">
+                        <option value="2025/2026">Safra 2025/2026 (Atual)</option>
+                        <option value="2024/2025">Safra 2024/2025</option>
+                        <option value="2023/2024">Safra 2023/2024</option>
+                        <option value="2024">Ano 2024</option>
+                        <option value="2025">Ano 2025</option>
                     </select>
                 </div>
             </div>
 
             <div class="sm:col-span-3">
-                <label for="amount" class="block text-sm font-medium leading-6 text-slate-900">Valor (R$)</label>
+                <label for="crop_stage" class="block text-sm font-medium leading-6 text-slate-900">Etapa da Lavoura</label>
+                <div class="mt-2">
+                    <select id="crop_stage" name="crop_stage" required class="block w-full rounded-md border-0 py-1.5 px-3 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-brand-600 sm:text-sm sm:leading-6">
+                        <option value="1. Preparo do Solo">1. Preparo do Solo (Análise, Calagem, Aração)</option>
+                        <option value="2. Plantio / Implantação">2. Plantio / Implantação (Mudas, Coveamento)</option>
+                        <option value="3. Tratos Culturais / Manejo" selected>3. Tratos Culturais / Manejo (Adubação, Poda, Defensivos)</option>
+                        <option value="4. Colheita / Panha">4. Colheita / Panha (Apanhadores, Derriça)</option>
+                        <option value="5. Pós-Colheita / Secagem">5. Pós-Colheita / Secagem (Terreiro, Secador)</option>
+                        <option value="6. Estocagem / Comercialização">6. Estocagem / Comercialização (Frete, Armazém)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="sm:col-span-3">
+                <label for="cost_type" class="block text-sm font-medium leading-6 text-slate-900">Tipo de Despesa</label>
+                <div class="mt-2">
+                    <select id="cost_type" name="cost_type" required class="block w-full rounded-md border-0 py-1.5 px-3 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-brand-600 sm:text-sm sm:leading-6">
+                        <option value="Insumos" selected>Insumos (Adubos, Defensivos, Corretivos)</option>
+                        <option value="Mão de Obra">Mão de Obra (Diaristas, Equipe Fixa, Empreitada)</option>
+                        <option value="Combustível / Energia">Combustível / Energia (Trator, Secador, Bomba d'água)</option>
+                        <option value="Manutenção & Peças">Manutenção & Peças (Máquinas, Pulverizador)</option>
+                        <option value="Serviços & Frete">Serviços Terceirizados & Frete</option>
+                        <option value="Taxas & Outros">Taxas, Impostos & Custos Gerais</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="sm:col-span-3">
+                <label for="category" class="block text-sm font-medium leading-6 text-slate-900">Classificação / Item</label>
+                <div class="mt-2">
+                    <input type="text" id="category" name="category" required class="block w-full rounded-md border-0 py-1.5 px-3 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-brand-600 sm:text-sm sm:leading-6" placeholder="Ex: NPK 20-05-20, Derriçador, Óleo Diesel">
+                </div>
+            </div>
+
+            <div class="sm:col-span-3">
+                <label for="amount" class="block text-sm font-medium leading-6 text-slate-900">Valor Total (R$)</label>
                 <div class="mt-2">
                     <input type="number" step="0.01" name="amount" id="amount" required class="block w-full rounded-md border-0 py-1.5 px-3 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-brand-600 sm:text-sm sm:leading-6" placeholder="250.00">
                 </div>
@@ -71,9 +105,9 @@
             </div>
 
             <div class="sm:col-span-6">
-                <label for="description" class="block text-sm font-medium leading-6 text-slate-900">Descrição</label>
+                <label for="description" class="block text-sm font-medium leading-6 text-slate-900">Observações / Detalhes</label>
                 <div class="mt-2">
-                    <input type="text" id="description" name="description" class="block w-full rounded-md border-0 py-1.5 px-3 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-brand-600 sm:text-sm sm:leading-6" placeholder="Ex: Compra de NPK 20-05-20 para o talhão 01">
+                    <input type="text" id="description" name="description" class="block w-full rounded-md border-0 py-1.5 px-3 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-brand-600 sm:text-sm sm:leading-6" placeholder="Ex: 5 sacos aplicados no talhão de Conilon">
                 </div>
             </div>
             
@@ -93,6 +127,9 @@ document.getElementById('form-custo').addEventListener('submit', async function(
     const payload = {
         farm_id: parseInt(fd.get('farm_id')),
         plot_id: plotRaw ? parseInt(plotRaw) : null,
+        crop_year: fd.get('crop_year'),
+        crop_stage: fd.get('crop_stage'),
+        cost_type: fd.get('cost_type'),
         category: fd.get('category'),
         amount: parseFloat(fd.get('amount')),
         date: fd.get('date'),

@@ -129,11 +129,15 @@ pub async fn create_trace(
         .ok_or(Error::NotFound)?;
 
     if farm.user_id != user_id {
-        return Err(Error::Unauthorized("Acesso negado à colheita informada".to_string()));
+        return Err(Error::Unauthorized(
+            "Acesso negado à colheita informada".to_string(),
+        ));
     }
 
     if params.batch_name.trim().is_empty() {
-        return Err(Error::BadRequest("O nome do lote é obrigatório".to_string()));
+        return Err(Error::BadRequest(
+            "O nome do lote é obrigatório".to_string(),
+        ));
     }
 
     let public_code = format!(
@@ -182,7 +186,9 @@ pub async fn remove_trace(
         .ok_or(Error::NotFound)?;
 
     if farm.user_id != user_id {
-        return Err(Error::Unauthorized("Acesso negado ao lote informado".to_string()));
+        return Err(Error::Unauthorized(
+            "Acesso negado ao lote informado".to_string(),
+        ));
     }
 
     trace.delete(&ctx.db).await?;

@@ -30,7 +30,8 @@ impl MigrationTrait for Migration {
 
     async fn down(&self, m: &SchemaManager) -> Result<(), DbErr> {
         let db = m.get_connection();
-        db.execute_unprepared("DROP TABLE IF EXISTS batch_traces").await?;
+        db.execute_unprepared("DROP TABLE IF EXISTS batch_traces")
+            .await?;
         Ok(())
     }
 }
