@@ -98,6 +98,67 @@ cargo loco doctor           # check the environment
 - **Configuração Explícita de `auth.jwt.location`**: Por padrão, o Loco busca tokens JWT no header `Authorization: Bearer <token>`. Para suportar autenticação baseada em sessão web com cookies (`auth_token`) de forma resiliente tanto para SPAs quanto para Server-Side Rendering / HTMX, configure explicitamente `location: [from: Bearer, from: Cookie, name: auth_token]` nos arquivos de ambiente YAML (`production.yaml`, `development.yaml`, `test.yaml`).
 - **Ocultação de Navbar em Páginas de Autenticação**: Nas rotas públicas de login e registro (`/login` e `/register`), os menus superior (`#main-nav-bar`) e inferior mobile (`#mobile-bottom-bar`) devem ser ocultados para evitar que requisições antecipadas a endpoints autenticados gerem erros de `401 Unauthorized` antes do login do usuário.
 - **Janela Agrometeorológica Contextual (Vento x Pulverização x Terreiro)**: No cafeeiro, a rajada máxima diária no ES costuma atingir 12-18 km/h nas horas mais quentes da tarde, enquanto a manhã permanece calma (3-10 km/h). Para evitar falsos alertas generalizados ("Atenção Pulverização"), o sistema distingue: (1) `🌧️ Não Aplicar (Chuva Prevista)` quando precipitação > 2mm ou prob > 50%; (2) `💨 Vento Forte (Risco Deriva)` se rajada > 18 km/h; (3) `🌅 Aplicar Cedo (Vento à Tarde)` se vento entre 11-18 km/h sem chuva; e (4) `🌱 Janela Ideal o Dia Todo` se vento <= 10 km/h e tempo seco.
+- **Layout de Cotações em Comercialização**: Cards de preços em `/sales` utilizam orientação vertical em coluna (`flex-col`) para evitar sobreposições tipográficas entre o valor grande da saca e os metadados de localização e data (`📍 Cidade/UF • DD/MM/AAAA`).
 
+## Infraestrutura em Produção (GCP, DNS, Caddy & Operações)
 
+### 1. Arquitetura de Nuvem (Google Cloud Platform)
+- **Instância de Computação (Compute Engine)**: `homeserver`
+- **Zona**: `southamerica-east1-a` (São Paulo, Brasil)
+- **IP Externo (NAT IP)**: `35.199.88.67`
+- **Diretório da Aplicação na VM**: `/home/ronal/SafraCafe`
+- **Ambiente de Execução**: Host Linux rodando Docker Engine & Docker Compose v2.
 
+### 2. Zona de DNS (Google Cloud DNS)
+- **Zona Gerenciada**: `ronaldohomeserver-zone`
+- **Domínio Base**: `ronaldohomeserver.com.` (Zona Pública)
+- **Name Servers (NS) Autorizativos**:
+  - `ns-cloud-a1.googledomains.com.`
+  - `ns-cloud-a2.googledomains.com.`
+  - `ns-cloud-a3.googledomains.com.`
+  - `ns-cloud-a4.googledomains.com.`
+- **Registros DNS Tipo A Configurados**:
+  - `safracafe.ronaldohomeserver.com.` -> `35.199.88.67` (TTL 300 - **Subdomínio Primário Oficial**)
+  - `cafe.ronaldohomeserver.com.` -> `35.199.88.67` (TTL 300 - **Subdomínio Legado / Alias Redirecionado**)
+
+### 3. Roteador de Borda & Proxy Reverso (Caddy)
+- **Container**: `caddy:2-alpine` declarado em `docker-compose.prod.yml`.
+- **Portas Expostas**: `80` (HTTP) e `443` (HTTPS/QUIC).
+- **Certificados SSL/TLS**: Gestão 100% automática via protocolo ACME (**Let's Encrypt / ZeroSSL**) para `safracafe.ronaldohomeserver.com` e `cafe.ronaldohomeserver.com`.
+- **Regras do Caddyfile**:
+  ```caddy
+  safracafe.ronaldohomeserver.com, cafe.ronaldohomeserver.com {
+      reverse_proxy safracafe:8080
+      encode gzip zstd
+  }
+  ```
+- **Comunicação de Rede**: O Caddy encaminha as requisições autenticadas/HTTPS para o container interno `safracafe` na porta `8080` com compressão dinâmica `zstd` e `gzip`.
+
+### 4. Container da Aplicação (`safracafe`)
+- **Build Multi-Stage**:
+  - `rust:1.85-slim-trixie` para compilação estática release do binário `safracafe-cli`.
+  - `debian:trixie-slim` para a imagem runtime de entrega, minimizando a superfície de ataque e garantindo compatibilidade com GLIBC 2.39+.
+- **Hardening de Segurança**: Execução com usuário sem privilégios `appuser:safracafe` (UID/GID 10001), eliminando risco de container escape para root.
+- **Persistência de Dados**: Volume nomeado `app_data` mapeado em `/usr/app/data`, persistindo o banco SQLite `safracafe_production.sqlite`.
+- **Variáveis de Ambiente Ativas (`docker-compose.prod.yml`)**:
+  - `LOCO_ENV=production`
+  - `PORT=8080`
+  - `BINDING=0.0.0.0`
+  - `HOST=https://safracafe.ronaldohomeserver.com`
+  - `CORS_ALLOWED_ORIGIN=https://safracafe.ronaldohomeserver.com`
+  - `DATABASE_URL=sqlite:///usr/app/data/safracafe_production.sqlite?mode=rwc`
+  - `JWT_SECRET=c2FmcmFDYWZlUHJvZHVjdGlvblNlY3IzdFRva2VuMjAyNk1hc3RlcktleQ==`
+  - `DB_AUTO_MIGRATE=true`
+
+### 5. Procedimentos Operacionais via Terminal (CLI)
+Para atualizar o ambiente produtivo a partir da máquina local:
+```powershell
+# 1. Conexão e deploy completo (Pull do Git + Rebuild do Docker)
+& "C:\Users\ronal\AppData\Local\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.cmd" compute ssh homeserver --zone=southamerica-east1-a --command="cd /home/ronal/SafraCafe && git pull origin main && sudo docker compose -f docker-compose.prod.yml up -d --build"
+
+# 2. Inspeção de containers em execução
+& "C:\Users\ronal\AppData\Local\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.cmd" compute ssh homeserver --zone=southamerica-east1-a --command="sudo docker ps"
+
+# 3. Consulta de logs em tempo real
+& "C:\Users\ronal\AppData\Local\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.cmd" compute ssh homeserver --zone=southamerica-east1-a --command="sudo docker logs --tail 50 -f safracafe-safracafe-1"
+```
