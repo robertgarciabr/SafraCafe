@@ -111,17 +111,19 @@ cargo loco doctor           # check the environment
 - **Diretório da Aplicação na VM**: `/home/ronal/SafraCafe`
 - **Ambiente de Execução**: Host Linux rodando Docker Engine & Docker Compose v2.
 
-### 2. Zona de DNS (Google Cloud DNS)
-- **Zona Gerenciada**: `ronaldohomeserver-zone`
-- **Domínio Base**: `ronaldohomeserver.com.` (Zona Pública)
-- **Name Servers (NS) Autorizativos**:
-  - `ns-cloud-a1.googledomains.com.`
-  - `ns-cloud-a2.googledomains.com.`
-  - `ns-cloud-a3.googledomains.com.`
-  - `ns-cloud-a4.googledomains.com.`
-- **Registros DNS Tipo A Configurados**:
-  - `safracafe.ronaldohomeserver.com.` -> `35.199.88.67` (TTL 300 - **Subdomínio Primário Oficial**)
-  - `cafe.ronaldohomeserver.com.` -> `35.199.88.67` (TTL 300 - **Subdomínio Legado / Alias Redirecionado**)
+### 2. Zona de DNS & Borda de Segurança (Cloudflare CDN + WAF)
+- **Registrador Oficial**: Google Cloud Domains (`ronaldohomeserver.com`)
+- **Provedor de DNS Autoritativo**: Cloudflare (Plano Gratuito)
+- **Name Servers (NS) Ativos**:
+  - `nicole.ns.cloudflare.com`
+  - `ricardo.ns.cloudflare.com`
+- **Registros DNS Tipo A Configurados (Proxy Ativo / Laranja)**:
+  - `safracafe.ronaldohomeserver.com.` -> `35.199.88.67` (Proxied 🟠 - **Subdomínio Primário Oficial**)
+  - `cafe.ronaldohomeserver.com.` -> `35.199.88.67` (Proxied 🟠 - **Subdomínio Legado / Alias**)
+- **Políticas de Criptografia Cloudflare**:
+  - **Modo SSL/TLS**: `Full` (criptografia ponta a ponta entre Cloudflare e Caddy).
+  - **Always Use HTTPS**: Ativado (redirecionamento automático 301 no edge).
+  - **Versão Mínima TLS**: `TLS 1.2`.
 
 ### 3. Roteador de Borda & Proxy Reverso (Caddy)
 - **Container**: `caddy:2-alpine` declarado em `docker-compose.prod.yml`.
