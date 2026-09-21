@@ -94,5 +94,9 @@ cargo loco doctor           # check the environment
   - O runtime do container deve casar com a versão do GLIBC (`trixie-slim` para `GLIBC_2.39+`).
   - Subdomínio primário oficial: `https://safracafe.ronaldohomeserver.com` (com `https://cafe.ronaldohomeserver.com` mantido como alias no Caddy).
   - O Caddyfile roteia ambas as entradas diretamente para a porta interna 8080 do container backend.
+- **JWT_SECRET e Codificação Base64 Padronizada**: A crate `jsonwebtoken` utilizada pelo Loco exige que o segredo JWT, quando decodificado como chave criptográfica, possua padding Base64 estritamente válido ou alinhamento com múltiplo de 4 caracteres (sem caracteres especiais ou offsets quebrados como `InvalidPadding`). Sempre utilize chaves geradas em Base64 válida (ex: `c2FmcmFDYWZlUHJvZHVjdGlvblNlY3IzdFRva2VuMjAyNk1hc3RlcktleQ==`).
+- **Configuração Explícita de `auth.jwt.location`**: Por padrão, o Loco busca tokens JWT no header `Authorization: Bearer <token>`. Para suportar autenticação baseada em sessão web com cookies (`auth_token`) de forma resiliente tanto para SPAs quanto para Server-Side Rendering / HTMX, configure explicitamente `location: [from: Bearer, from: Cookie, name: auth_token]` nos arquivos de ambiente YAML (`production.yaml`, `development.yaml`, `test.yaml`).
+- **Ocultação de Navbar em Páginas de Autenticação**: Nas rotas públicas de login e registro (`/login` e `/register`), os menus superior (`#main-nav-bar`) e inferior mobile (`#mobile-bottom-bar`) devem ser ocultados para evitar que requisições antecipadas a endpoints autenticados gerem erros de `401 Unauthorized` antes do login do usuário.
+
 
 
