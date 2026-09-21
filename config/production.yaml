@@ -79,20 +79,12 @@ workers:
 
 # Mailer Configuration.
 mailer:
-  # Permite stub se MAILER_HOST não estiver presente
-  stub: <%= get_env(name="MAILER_STUB", default="true") %>
+  stub: true
   smtp:
-    # Enable/Disable smtp mailer.
-    enable: <%= get_env(name="MAILER_SMTP_ENABLE", default="false") %>
-    # SMTP server host. e.x localhost, smtp.gmail.com
-    host: <%= get_env(name="MAILER_HOST", default="localhost") %>
-    # SMTP server port
-    port: <%= get_env(name="MAILER_PORT", default="587") %>
-    # Use secure connection (SSL/TLS).
+    enable: false
+    host: localhost
+    port: 587
     secure: true
-    auth:
-      user: <%= get_env(name="MAILER_USER", default="") %>
-      password: <%= get_env(name="MAILER_PASSWORD", default="") %>
     # Override the SMTP hello name (default is the machine's hostname)
     # hello_name:
 
