@@ -35,13 +35,13 @@ server:
   # loopback is unreachable from outside it.
   binding: <%= get_env(name="BINDING", default="0.0.0.0") %>
   # The UI hostname or IP address that mailers will point to.
-  host: <%= get_env(name="HOST", default="https://cafe.ronaldohomeserver.com") %>
+  host: <%= get_env(name="HOST", default="https://safracafe.ronaldohomeserver.com") %>
   # Out of the box middleware configuration. to disable middleware you can changed the `enable` field to `false` of comment the middleware block
   middlewares:
     cors:
       enable: true
       allow_origins:
-        - <%= get_env(name="CORS_ALLOWED_ORIGIN", default="https://cafe.ronaldohomeserver.com") %>
+        - <%= get_env(name="CORS_ALLOWED_ORIGIN", default="https://safracafe.ronaldohomeserver.com") %>
       allow_methods:
         - GET
         - POST

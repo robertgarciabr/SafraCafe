@@ -1,4 +1,4 @@
-﻿cafe.ronaldohomeserver.com {
+safracafe.ronaldohomeserver.com, cafe.ronaldohomeserver.com {
     reverse_proxy safracafe:8080
     encode gzip zstd
 }
