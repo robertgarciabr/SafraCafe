@@ -26,22 +26,27 @@ impl MigrationTrait for Migration {
         )
         .await?;
 
-        // 2. Copia dados existentes (plot_id = 0 vira NULL para custos globais migrados)
-        db.execute_unprepared(
-            "INSERT INTO costs_new (id, category, amount, date, description, farm_id, plot_id, created_at, updated_at)
-             SELECT id, category, amount, date, description, farm_id,
-                    CASE WHEN plot_id = 0 THEN NULL ELSE plot_id END,
-                    created_at, updated_at
-             FROM costs",
-        )
-        .await?;
+        // 2. Se a tabela costs já existir, copia dados existentes (plot_id = 0 vira NULL para custos globais migrados) e a remove
+        let table_exists = m.has_table("costs").await?;
 
-        // 3. Remove tabela antiga
-        db.execute_unprepared("DROP TABLE costs").await?;
-
-        // 4. Renomeia
-        db.execute_unprepared("ALTER TABLE costs_new RENAME TO costs")
+        if table_exists {
+            db.execute_unprepared(
+                "INSERT INTO costs_new (id, category, amount, date, description, farm_id, plot_id, created_at, updated_at)
+                 SELECT id, category, amount, date, description, farm_id,
+                        CASE WHEN plot_id = 0 THEN NULL ELSE plot_id END,
+                        created_at, updated_at
+                 FROM costs",
+            )
             .await?;
+
+            db.execute_unprepared("DROP TABLE costs").await?;
+            db.execute_unprepared("ALTER TABLE costs_new RENAME TO costs")
+                .await?;
+        } else {
+            // Se costs não existia ou já foi dropada, apenas renomeia costs_new para costs
+            db.execute_unprepared("ALTER TABLE costs_new RENAME TO costs")
+                .await?;
+        }
 
         Ok(())
     }
