@@ -101,10 +101,11 @@ cargo loco db migrate
 cargo loco start
 ```
 O servidor estará acessível em: `http://localhost:5150`
+O ambiente de produção oficial está ativo em: **`https://safracafe.ronaldohomeserver.com`**
 
 ##### Executando Testes Automatizados
 ```bash
-# Executa os 48 testes automatizados de regressão e segurança
+# Executa a suíte completa de 71 testes automatizados (unitários, integração e segurança)
 cargo test
 ```
 
@@ -201,10 +202,11 @@ cargo loco db migrate
 cargo loco start
 ```
 The application will be running at `http://localhost:5150`.
+The official production deployment is live at: **`https://safracafe.ronaldohomeserver.com`**
 
 #### Running Tests
 ```bash
-# Run the 46 automated regression and security tests
+# Run the full suite of 71 automated regression and security tests
 cargo test
 ```
 
