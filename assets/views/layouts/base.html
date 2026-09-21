@@ -48,7 +48,9 @@
             <div class="flex h-16 justify-between items-center">
                 <div class="flex items-center gap-3">
                     <div class="flex flex-shrink-0 items-center">
-                        <a href="/" class="text-2xl font-bold tracking-tighter text-brand-600">SafraCafé</a>
+                        <a href="/" class="text-2xl font-bold tracking-tighter text-brand-600 flex items-center gap-1.5">
+                            <span>☕</span> SafraCafé
+                        </a>
                     </div>
                     <!-- Badge de Status de Conectividade -->
                     <span id="connection-status-badge" class="inline-flex items-center gap-x-1.5 rounded-full px-2 py-0.5 text-xs font-medium text-emerald-700 bg-emerald-50 ring-1 ring-inset ring-emerald-600/20">
@@ -56,55 +58,205 @@
                         <span id="connection-status-text">Online</span>
                     </span>
                 </div>
-                <!-- Menu Desktop -->
-                <div id="nav-desktop" class="hidden sm:ml-6 sm:flex sm:space-x-8 items-center">
-                    <a href="/" class="nav-link inline-flex items-center border-b-2 border-transparent px-1 pt-1 text-sm font-medium text-slate-500 hover:border-slate-300 hover:text-slate-700">Dashboard</a>
-                    <a href="/farms" class="nav-link inline-flex items-center border-b-2 border-transparent px-1 pt-1 text-sm font-medium text-slate-500 hover:border-slate-300 hover:text-slate-700">Fazendas</a>
-                    <a href="/plots" class="nav-link inline-flex items-center border-b-2 border-transparent px-1 pt-1 text-sm font-medium text-slate-500 hover:border-slate-300 hover:text-slate-700">Talhões</a>
-                    <a href="/harvests" class="nav-link inline-flex items-center border-b-2 border-transparent px-1 pt-1 text-sm font-medium text-slate-500 hover:border-slate-300 hover:text-slate-700">Colheitas</a>
-                    <a href="/pickings" class="nav-link inline-flex items-center border-b-2 border-transparent px-1 pt-1 text-sm font-medium text-slate-500 hover:border-slate-300 hover:text-slate-700">Panha</a>
-                    <a href="/traces" class="nav-link inline-flex items-center border-b-2 border-transparent px-1 pt-1 text-sm font-medium text-slate-500 hover:border-slate-300 hover:text-slate-700">Rastreabilidade</a>
-                    <a href="/costs" class="nav-link inline-flex items-center border-b-2 border-transparent px-1 pt-1 text-sm font-medium text-slate-500 hover:border-slate-300 hover:text-slate-700">Custos</a>
-                    <a href="/sales" class="nav-link inline-flex items-center border-b-2 border-transparent px-1 pt-1 text-sm font-medium text-slate-500 hover:border-slate-300 hover:text-slate-700">Comercialização</a>
-                    <a href="/agronomy" class="nav-link inline-flex items-center border-b-2 border-transparent px-1 pt-1 text-sm font-medium text-emerald-600 hover:border-emerald-500 hover:text-emerald-700 font-semibold">Agronômico 🌱</a>
-                    <a href="/reports" class="nav-link inline-flex items-center border-b-2 border-transparent px-1 pt-1 text-sm font-medium text-slate-500 hover:border-slate-300 hover:text-slate-700">Relatórios</a>
-                    <button onclick="fazerLogout()" class="inline-flex items-center rounded-md border border-slate-200 px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 hover:border-rose-300 ml-4 transition">
+
+                <!-- Menu Desktop Agrupado (lg:flex) -->
+                <div id="nav-desktop" class="hidden lg:flex lg:space-x-6 items-center">
+                    <!-- Dashboard -->
+                    <a href="/" class="nav-link inline-flex items-center border-b-2 border-transparent px-1 pt-1 text-sm font-medium text-slate-600 hover:border-slate-300 hover:text-slate-900 transition">
+                        Dashboard
+                    </a>
+
+                    <!-- Dropdown: Propriedade -->
+                    <div class="relative" x-data="{ open: false }">
+                        <button @click="open = !open" @click.away="open = false" type="button" class="nav-dropdown-btn inline-flex items-center gap-1 border-b-2 border-transparent px-1 pt-1 text-sm font-medium text-slate-600 hover:text-slate-900 hover:border-slate-300 transition">
+                            <span>Propriedade</span>
+                            <svg class="h-4 w-4 text-slate-400 transition-transform duration-200" :class="{ 'rotate-180': open }" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+                            </svg>
+                        </button>
+                        <div x-show="open" x-transition.origin.top.left class="absolute left-0 mt-2 w-48 rounded-xl bg-white p-1.5 shadow-lg ring-1 ring-slate-900/5 focus:outline-none z-50" style="display: none;">
+                            <a href="/farms" class="nav-link flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-brand-700 font-medium">
+                                <span>🏡</span> Fazendas
+                            </a>
+                            <a href="/plots" class="nav-link flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-brand-700 font-medium">
+                                <span>🗺️</span> Talhões
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Dropdown: Safra & Campo -->
+                    <div class="relative" x-data="{ open: false }">
+                        <button @click="open = !open" @click.away="open = false" type="button" class="nav-dropdown-btn inline-flex items-center gap-1 border-b-2 border-transparent px-1 pt-1 text-sm font-medium text-slate-600 hover:text-slate-900 hover:border-slate-300 transition">
+                            <span>Safra & Campo</span>
+                            <svg class="h-4 w-4 text-slate-400 transition-transform duration-200" :class="{ 'rotate-180': open }" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+                            </svg>
+                        </button>
+                        <div x-show="open" x-transition.origin.top.left class="absolute left-0 mt-2 w-56 rounded-xl bg-white p-1.5 shadow-lg ring-1 ring-slate-900/5 focus:outline-none z-50" style="display: none;">
+                            <a href="/harvests" class="nav-link flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-brand-700 font-medium">
+                                <span>☕</span> Colheitas
+                            </a>
+                            <a href="/pickings" class="nav-link flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-brand-700 font-medium">
+                                <span>👥</span> Panha & Apanhadores
+                            </a>
+                            <a href="/traces" class="nav-link flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-brand-700 font-medium">
+                                <span>🏷️</span> Rastreabilidade (QR Code)
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Dropdown: Financeiro & Mercado -->
+                    <div class="relative" x-data="{ open: false }">
+                        <button @click="open = !open" @click.away="open = false" type="button" class="nav-dropdown-btn inline-flex items-center gap-1 border-b-2 border-transparent px-1 pt-1 text-sm font-medium text-slate-600 hover:text-slate-900 hover:border-slate-300 transition">
+                            <span>Financeiro & Vendas</span>
+                            <svg class="h-4 w-4 text-slate-400 transition-transform duration-200" :class="{ 'rotate-180': open }" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+                            </svg>
+                        </button>
+                        <div x-show="open" x-transition.origin.top.left class="absolute left-0 mt-2 w-60 rounded-xl bg-white p-1.5 shadow-lg ring-1 ring-slate-900/5 focus:outline-none z-50" style="display: none;">
+                            <a href="/costs" class="nav-link flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-brand-700 font-medium">
+                                <span>📊</span> Custos & Break-Even
+                            </a>
+                            <a href="/sales" class="nav-link flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-brand-700 font-medium">
+                                <span>📈</span> Comercialização & Cotações
+                            </a>
+                            <a href="/reports" class="nav-link flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-brand-700 font-medium">
+                                <span>📑</span> Relatórios & LCDPR Fiscal
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Agronômico Destaque -->
+                    <a href="/agronomy" class="nav-link inline-flex items-center gap-1 border-b-2 border-transparent px-1 pt-1 text-sm font-semibold text-emerald-700 hover:text-emerald-800 transition">
+                        <span>🌱</span> Agronômico
+                    </a>
+
+                    <!-- Botão Sair -->
+                    <button onclick="fazerLogout()" class="inline-flex items-center rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 hover:border-rose-300 ml-2 transition">
                         Sair 🚪
                     </button>
                 </div>
                 
-                <!-- Menu Mobile (Alpine.js) -->
-                <div class="flex items-center sm:hidden" x-data="{ open: false }">
-                    <button @click="open = !open" type="button" class="relative inline-flex items-center justify-center rounded-md p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-500 focus:outline-none">
+                <!-- Botão Menu Mobile Compacto (lg:hidden) -->
+                <div class="flex items-center lg:hidden" x-data="{ open: false }">
+                    <button @click="open = !open" type="button" class="relative inline-flex items-center justify-center rounded-lg p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus:outline-none">
                         <span class="sr-only">Abrir menu</span>
-                        <svg class="block h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+                        <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                            <path :class="{'hidden': open, 'block': !open }" stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+                            <path :class="{'block': open, 'hidden': !open }" class="hidden" stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                         </svg>
                     </button>
-                    <!-- Painel mobile -->
-                    <div x-show="open" @click.away="open = false" class="absolute top-16 left-0 w-full bg-white shadow-lg py-2 border-t" style="display: none;">
-                        <a href="/" class="nav-link-mobile block px-4 py-2 text-base font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-800">Dashboard</a>
-                        <a href="/farms" class="nav-link-mobile block px-4 py-2 text-base font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-800">Fazendas</a>
-                        <a href="/plots" class="nav-link-mobile block px-4 py-2 text-base font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-800">Talhões</a>
-                        <a href="/harvests" class="nav-link-mobile block px-4 py-2 text-base font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-800">Colheitas</a>
-                        <a href="/pickings" class="nav-link-mobile block px-4 py-2 text-base font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-800">Panha</a>
-                        <a href="/traces" class="nav-link-mobile block px-4 py-2 text-base font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-800">Rastreabilidade</a>
-                        <a href="/costs" class="nav-link-mobile block px-4 py-2 text-base font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-800">Custos</a>
-                        <a href="/sales" class="block px-4 py-2 text-base font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-800">Comercialização</a>
-                        <a href="/agronomy" class="block px-4 py-2 text-base font-medium text-emerald-600 font-semibold hover:bg-emerald-50">Assistente Agronômico 🌱</a>
-                        <a href="/reports" class="block px-4 py-2 text-base font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-800">Relatórios</a>
-                        <button onclick="fazerLogout()" class="w-full text-left block px-4 py-2 text-base font-medium text-rose-600 hover:bg-rose-50 border-t mt-1">Sair 🚪</button>
+
+                    <!-- Drawer / Modal Mobile em Overlay -->
+                    <div x-show="open" @click.away="open = false" x-transition:enter="transition ease-out duration-150" x-transition:enter-start="opacity-0 -translate-y-2" x-transition:enter-end="opacity-100 translate-y-0" class="absolute top-16 left-0 w-full bg-white shadow-xl py-3 border-t max-h-[85vh] overflow-y-auto z-50 px-4" style="display: none;">
+                        <div class="space-y-1">
+                            <a href="/" class="nav-link-mobile flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-base font-medium text-slate-700 hover:bg-slate-50">
+                                <span>📊</span> Dashboard
+                            </a>
+                        </div>
+
+                        <!-- Grupo Propriedade Mobile -->
+                        <div class="pt-3 pb-1">
+                            <p class="px-3 text-xs font-bold uppercase tracking-wider text-slate-400">Propriedade</p>
+                            <div class="mt-1 space-y-1">
+                                <a href="/farms" class="nav-link-mobile flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50">
+                                    <span>🏡</span> Fazendas
+                                </a>
+                                <a href="/plots" class="nav-link-mobile flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50">
+                                    <span>🗺️</span> Talhões
+                                </a>
+                            </div>
+                        </div>
+
+                        <!-- Grupo Safra Mobile -->
+                        <div class="pt-3 pb-1 border-t border-slate-100">
+                            <p class="px-3 text-xs font-bold uppercase tracking-wider text-slate-400">Safra & Campo</p>
+                            <div class="mt-1 space-y-1">
+                                <a href="/harvests" class="nav-link-mobile flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50">
+                                    <span>☕</span> Colheitas
+                                </a>
+                                <a href="/pickings" class="nav-link-mobile flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50">
+                                    <span>👥</span> Panha & Apanhadores
+                                </a>
+                                <a href="/traces" class="nav-link-mobile flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50">
+                                    <span>🏷️</span> Rastreabilidade (QR Code)
+                                </a>
+                            </div>
+                        </div>
+
+                        <!-- Grupo Financeiro Mobile -->
+                        <div class="pt-3 pb-1 border-t border-slate-100">
+                            <p class="px-3 text-xs font-bold uppercase tracking-wider text-slate-400">Financeiro & Vendas</p>
+                            <div class="mt-1 space-y-1">
+                                <a href="/costs" class="nav-link-mobile flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50">
+                                    <span>📊</span> Custos & Break-Even
+                                </a>
+                                <a href="/sales" class="nav-link-mobile flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50">
+                                    <span>📈</span> Comercialização & Cotações
+                                </a>
+                                <a href="/reports" class="nav-link-mobile flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50">
+                                    <span>📑</span> Relatórios & LCDPR Fiscal
+                                </a>
+                            </div>
+                        </div>
+
+                        <!-- Grupo Agronômico & Ações -->
+                        <div class="pt-3 pb-2 border-t border-slate-100 space-y-1">
+                            <a href="/agronomy" class="nav-link-mobile flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100">
+                                <span>🌱</span> Assistente Agronômico
+                            </a>
+                            <button onclick="fazerLogout()" class="w-full text-left flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold text-rose-600 hover:bg-rose-50">
+                                <span>🚪</span> Sair da Conta
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
     </nav>
 
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <!-- Conteúdo Principal (com padding-bottom extra no mobile por conta da barra inferior) -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 mb-16 lg:mb-0">
         {% block content %}{% endblock %}
     </main>
     
-    <footer class="bg-white border-t mt-auto">
+    <!-- Barra de Navegação Inferior Mobile (Bottom Navigation Bar) -->
+    <nav class="lg:hidden fixed bottom-0 left-0 z-40 w-full h-16 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
+        <div class="grid h-full max-w-lg grid-cols-5 mx-auto font-medium">
+            <a href="/" class="bottom-nav-item inline-flex flex-col items-center justify-center px-2 hover:bg-slate-50 text-slate-500 hover:text-brand-600">
+                <svg class="w-5 h-5 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+                </svg>
+                <span class="text-[10px] leading-tight font-medium">Início</span>
+            </a>
+            <a href="/harvests" class="bottom-nav-item inline-flex flex-col items-center justify-center px-2 hover:bg-slate-50 text-slate-500 hover:text-brand-600">
+                <svg class="w-5 h-5 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                </svg>
+                <span class="text-[10px] leading-tight font-medium">Colheita</span>
+            </a>
+            <a href="/costs" class="bottom-nav-item inline-flex flex-col items-center justify-center px-2 hover:bg-slate-50 text-slate-500 hover:text-brand-600">
+                <svg class="w-5 h-5 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                <span class="text-[10px] leading-tight font-medium">Custos</span>
+            </a>
+            <a href="/sales" class="bottom-nav-item inline-flex flex-col items-center justify-center px-2 hover:bg-slate-50 text-slate-500 hover:text-brand-600">
+                <svg class="w-5 h-5 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
+                </svg>
+                <span class="text-[10px] leading-tight font-medium">Vendas</span>
+            </a>
+            <a href="/agronomy" class="bottom-nav-item inline-flex flex-col items-center justify-center px-2 hover:bg-slate-50 text-slate-500 hover:text-emerald-700">
+                <svg class="w-5 h-5 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/>
+                </svg>
+                <span class="text-[10px] leading-tight font-medium">Manejo 🌱</span>
+            </a>
+        </div>
+    </nav>
+    
+    <footer class="bg-white border-t mt-auto hidden lg:block">
         <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
             <div class="flex flex-col sm:flex-row items-center justify-between gap-2 text-xs sm:text-sm text-slate-500">
                 <p>&copy; 2026 SafraCafé. Gestão de Safra e Comercialização Cafeeira.</p>
@@ -208,24 +360,33 @@
   (function() {
     const path = window.location.pathname;
 
-    // Desktop: .nav-link
-    document.querySelectorAll('.nav-link').forEach(function(link) {
+    // Desktop & Mobile Links
+    document.querySelectorAll('.nav-link, .nav-link-mobile').forEach(function(link) {
       const href = link.getAttribute('href');
-      // Match exato para "/" (dashboard), ou startsWith para as demais rotas
+      if (!href) return;
       const isActive = href === '/' ? path === '/' : path.startsWith(href);
       if (isActive) {
-        link.classList.remove('border-transparent', 'text-slate-500');
-        link.classList.add('border-brand-500', 'text-slate-900');
+        link.classList.add('text-brand-700', 'font-semibold');
+        // Se estiver dentro de um dropdown, destaca também o botão pai do dropdown
+        const dropdownParent = link.closest('.relative')?.querySelector('.nav-dropdown-btn');
+        if (dropdownParent) {
+          dropdownParent.classList.remove('border-transparent', 'text-slate-600');
+          dropdownParent.classList.add('border-brand-600', 'text-brand-700', 'font-semibold');
+        } else if (link.classList.contains('nav-link') && !link.closest('.relative')) {
+          link.classList.remove('border-transparent', 'text-slate-600');
+          link.classList.add('border-brand-600', 'text-brand-700', 'font-semibold');
+        }
       }
     });
 
-    // Mobile: .nav-link-mobile
-    document.querySelectorAll('.nav-link-mobile').forEach(function(link) {
-      const href = link.getAttribute('href');
+    // Mobile: Bottom Navigation Bar
+    document.querySelectorAll('.bottom-nav-item').forEach(function(item) {
+      const href = item.getAttribute('href');
+      if (!href) return;
       const isActive = href === '/' ? path === '/' : path.startsWith(href);
       if (isActive) {
-        link.classList.remove('text-slate-500');
-        link.classList.add('text-slate-900', 'font-semibold');
+        item.classList.remove('text-slate-500');
+        item.classList.add('text-brand-600', 'font-bold');
       }
     });
   })();

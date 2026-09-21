@@ -56,6 +56,7 @@ cargo loco doctor           # check the environment
 - **Zero Achismo & Test-Driven**: A cada modificação de backend ou frontend, por mínima que seja, execute testes de regressão automatizados imediatamente (`cargo test`).
 - **Sync Visual**: Nunca instrua o usuário a abrir o Localhost ou testar o app na interface visual ANTES que 100% da compilação e dos testes de retaguarda estejam finalizados com laudo de sucesso (PASS). Aguarde ativamente a confirmação no terminal.
 - **Zero Confiança no Frontend (Backend Authority)**: NUNCA confie em validação, temporizador, expiração, role, id ou sanitização executada exclusivamente no frontend/cliente. Toda regra de negócio, autorização, autenticação, controle de inatividade e ciclo de vida de sessão DEVE ser garantida e imposta pelo backend (Rust/Loco/DB). O frontend serve estritamente para UX.
+- **Commits Contínuos & Rastreabilidade Git**: A cada mudança, refatoração ou correção validada, realize commit atômico e push imediato para o repositório GitHub remoto, garantindo histórico linear e capacidade de rollback seguro e granular a qualquer momento.
 
 ## Meta-Regra de Memória
 - **Persistência Absoluta**: Toda vez que o usuário pedir para "gravar na memória" (ou variantes), registre a regra ou instrução DIRETAMENTE neste arquivo `AGENTS.md`. NUNCA guarde apenas no contexto da sessão atual. Este arquivo é a memória definitiva.
