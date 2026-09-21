@@ -14,7 +14,7 @@ COPY . .
 RUN cargo build --release
 
 # Etapa 2: Runtime
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 
 WORKDIR /usr/app
 
