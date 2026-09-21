@@ -22,7 +22,7 @@ services:
       - HOST=https://safracafe.ronaldohomeserver.com
       - CORS_ALLOWED_ORIGIN=https://safracafe.ronaldohomeserver.com
       - DATABASE_URL=sqlite:///usr/app/data/safracafe_production.sqlite?mode=rwc
-      - JWT_SECRET=safraCafeProductionSecr3tToken2026MasterKey
+      - JWT_SECRET=c2FmcmFDYWZlUHJvZHVjdGlvblNlY3IzdFRva2VuMjAyNk1hc3RlcktleQ==
       - LOG_LEVEL=info
       - MAILER_STUB=true
       - DB_AUTO_MIGRATE=true

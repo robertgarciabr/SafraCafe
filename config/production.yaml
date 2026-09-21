@@ -130,3 +130,7 @@ auth:
     secret: <%= get_env(name="JWT_SECRET") %>
     # Token expiration time in seconds (15 minutes)
     expiration: 900
+    location:
+      - from: Bearer
+      - from: Cookie
+        name: auth_token

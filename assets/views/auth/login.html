@@ -82,7 +82,13 @@ document.getElementById('login-form').addEventListener('submit', async function(
             window.location.href = '/';
         } else {
             const errorData = await response.json().catch(() => ({}));
-            errorMsg.innerText = errorData.error || "E-mail ou senha incorretos.";
+            let msg = errorData.description || errorData.message || errorData.error;
+            if (msg === "unauthorized" || msg === "unauthorized!") {
+                msg = "E-mail ou senha incorretos.";
+            } else if (!msg) {
+                msg = "E-mail ou senha incorretos.";
+            }
+            errorMsg.innerText = msg;
             errorMsg.classList.remove('hidden');
             errorMsg.classList.add('block');
         }

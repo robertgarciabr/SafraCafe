@@ -226,7 +226,10 @@ async fn login(
 
     let token = user
         .generate_jwt(&jwt_secret.secret, jwt_secret.expiration)
-        .or_else(|_| unauthorized("unauthorized!"))?;
+        .map_err(|err| {
+            tracing::error!(error = ?err, "Falha ao gerar JWT no login");
+            Error::Unauthorized("unauthorized!".to_string())
+        })?;
 
     // 4. Cria Refresh Token seguro com rotação
     let (_model, refresh_token) = refresh_tokens::Model::create_for_user(&ctx.db, user.id).await?;

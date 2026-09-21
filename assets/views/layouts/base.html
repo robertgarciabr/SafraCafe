@@ -43,7 +43,7 @@
 </head>
 <body class="h-full flex flex-col font-sans text-slate-800" hx-boost="true">
     
-    <nav class="bg-white shadow-sm sticky top-0 z-50">
+    <nav id="main-nav-bar" class="bg-white shadow-sm sticky top-0 z-50">
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div class="flex h-16 justify-between items-center">
                 <div class="flex items-center gap-3">
@@ -221,7 +221,7 @@
     </main>
     
     <!-- Barra de Navegação Inferior Mobile (Bottom Navigation Bar) -->
-    <nav class="lg:hidden fixed bottom-0 left-0 z-40 w-full h-16 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
+    <nav id="mobile-bottom-bar" class="lg:hidden fixed bottom-0 left-0 z-40 w-full h-16 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
         <div class="grid h-full max-w-lg grid-cols-5 mx-auto font-medium">
             <a href="/" class="bottom-nav-item inline-flex flex-col items-center justify-center px-2 hover:bg-slate-50 text-slate-500 hover:text-brand-600">
                 <svg class="w-5 h-5 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -359,6 +359,18 @@
   // Marca o item ativo no menu de navegação com base na URL atual (compatível com HTMX Boost)
   function atualizarMenuAtivo() {
     const path = window.location.pathname;
+
+    // Se estiver em páginas de autenticação, oculta navbar superior e inferior
+    const isAuthPage = path.startsWith('/login') || path.startsWith('/register');
+    const mainNav = document.getElementById('main-nav-bar');
+    const bottomNav = document.getElementById('mobile-bottom-bar');
+    if (mainNav) {
+      mainNav.style.display = isAuthPage ? 'none' : '';
+    }
+    if (bottomNav) {
+      bottomNav.style.display = isAuthPage ? 'none' : '';
+    }
+    if (isAuthPage) return;
 
     // Reseta destaques anteriores
     document.querySelectorAll('.nav-link, .nav-link-mobile').forEach(function(link) {

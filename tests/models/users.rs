@@ -367,3 +367,28 @@ async fn magic_link() {
         "Magic link expiration exceeds expected maximum expiration time"
     );
 }
+
+#[tokio::test]
+#[serial]
+async fn test_generate_jwt_with_production_secret() {
+    let boot = boot_test::<App>()
+        .await
+        .expect("Failed to boot test application");
+
+    let params = RegisterParams {
+        email: "jwt_prod_test@framework.com".to_string(),
+        password: "1234".to_string(),
+        name: "jwt_tester".to_string(),
+    };
+
+    let user = Model::create_with_password(&boot.app_context.db, &params)
+        .await
+        .expect("a user should be created");
+
+    let prod_secret = "c2FmcmFDYWZlUHJvZHVjdGlvblNlY3IzdFRva2VuMjAyNk1hc3RlcktleQ==";
+    let token_res = user.generate_jwt(prod_secret, 900);
+    assert!(token_res.is_ok(), "JWT generation with valid base64 secret failed: {:?}", token_res.err());
+
+    let token = token_res.unwrap();
+    assert!(!token.is_empty(), "JWT token should not be empty");
+}

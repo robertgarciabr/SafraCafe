@@ -96,3 +96,7 @@ auth:
     secret: <%= get_env(name="JWT_SECRET", default="dummysecretforlocaltestsonly") %>
     # Token expiration time in seconds (15 minutos)
     expiration: 900
+    location:
+      - from: Bearer
+      - from: Cookie
+        name: auth_token
