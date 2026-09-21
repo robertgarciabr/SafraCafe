@@ -122,21 +122,25 @@ pub async fn get_forecast(
 
                     // Lógica agronômica do cafeeiro:
                     // 1. Pulverização (Fungicidas contra ferrugem, inseticidas para bicho-mineiro/broca, foliares):
-                    //    - Vento ideal: 3 a 10 km/h (deriva se > 10 km/h, inversão se < 3 km/h).
-                    //    - Sem chuva iminente (precipitação < 1.0mm e prob < 30%).
-                    let spray_condition = if precip_mm > 2.0 || precip_prob > 60 {
-                        "Não Recomendado (Chuva Iminente)".to_string()
-                    } else if wind_max > 12.0 {
-                        "Atenção (Vento Forte / Risco Deriva)".to_string()
+                    //    - Vento ideal para aplicação: 3 a 10 km/h.
+                    //    - Vento entre 11 e 18 km/h: rajada vespertina comum no ES -> aplicar nas primeiras horas da manhã.
+                    //    - Vento > 18 km/h: risco severo de deriva.
+                    //    - Chuva (> 2mm ou prob > 50%): lavar calda -> não aplicar.
+                    let spray_condition = if precip_mm > 2.0 || precip_prob > 50 {
+                        "🌧️ Não Aplicar (Chuva Prevista)".to_string()
+                    } else if wind_max > 18.0 {
+                        "💨 Vento Forte (Risco Deriva)".to_string()
+                    } else if wind_max > 10.0 {
+                        "🌅 Aplicar Cedo (Vento à Tarde)".to_string()
                     } else {
-                        "Janela Ideal (Vento Calmo & Seco)".to_string()
+                        "🌱 Janela Ideal o Dia Todo".to_string()
                     };
 
                     // 2. Terreiro de Café (Secagem):
-                    let drying_risk_label = if precip_mm > 1.0 || precip_prob > 50 {
-                        "Alerta: Enleirar e Cobrir Café no Terreiro".to_string()
+                    let drying_risk_label = if precip_mm > 1.0 || precip_prob > 40 {
+                        "☕ Enleirar e Cobrir Terreiro".to_string()
                     } else {
-                        "Secagem Favorável em Terreiro".to_string()
+                        "☀️ Secagem Boa no Terreiro".to_string()
                     };
 
                     let condition_label = if precip_mm > 10.0 {

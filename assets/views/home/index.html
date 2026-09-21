@@ -273,6 +273,14 @@
                     
                     const card = document.createElement('div');
                     card.className = 'bg-emerald-950/40 rounded-xl p-3 border border-emerald-700/40 text-xs';
+                    // Estilo dinâmico baseado na condição agronômica
+                    let badgeClass = 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/30';
+                    if (d.spray_condition.includes('Não Aplicar')) {
+                        badgeClass = 'bg-rose-500/25 text-rose-200 border border-rose-400/30 font-semibold';
+                    } else if (d.spray_condition.includes('Vento Forte') || d.spray_condition.includes('Aplicar Cedo')) {
+                        badgeClass = 'bg-amber-500/25 text-amber-200 border border-amber-400/30 font-medium';
+                    }
+
                     card.innerHTML = `
                         <div class="flex items-center justify-between font-bold text-emerald-200 mb-1">
                             <span>${weekDay}</span>
@@ -282,8 +290,8 @@
                             <span>💧 ${d.precipitation_sum_mm} mm (${d.precipitation_probability_max}%)</span>
                             <span>💨 ${Math.round(d.wind_speed_max_kmh)} km/h</span>
                         </div>
-                        <div class="text-[10px] font-medium py-1 px-1.5 rounded ${d.spray_condition.includes('Ideal') ? 'bg-emerald-500/20 text-emerald-200' : 'bg-amber-500/20 text-amber-200'}">
-                            ${d.spray_condition.includes('Ideal') ? '🌱 Pulverização Favorável' : '⚠️ Atenção Pulverização'}
+                        <div class="text-[10px] py-1 px-1.5 rounded truncate ${badgeClass}" title="${d.spray_condition}">
+                            ${d.spray_condition}
                         </div>
                     `;
                     grid.appendChild(card);
