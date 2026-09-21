@@ -356,11 +356,24 @@
     }
   });
 </script><script>
-  // Marca o item ativo no menu de navegação com base na URL atual
-  (function() {
+  // Marca o item ativo no menu de navegação com base na URL atual (compatível com HTMX Boost)
+  function atualizarMenuAtivo() {
     const path = window.location.pathname;
 
-    // Desktop & Mobile Links
+    // Reseta destaques anteriores
+    document.querySelectorAll('.nav-link, .nav-link-mobile').forEach(function(link) {
+      link.classList.remove('text-brand-700', 'font-semibold');
+    });
+    document.querySelectorAll('.nav-dropdown-btn').forEach(function(btn) {
+      btn.classList.remove('border-brand-600', 'text-brand-700', 'font-semibold');
+      btn.classList.add('border-transparent', 'text-slate-600');
+    });
+    document.querySelectorAll('.bottom-nav-item').forEach(function(item) {
+      item.classList.remove('text-brand-600', 'font-bold');
+      item.classList.add('text-slate-500');
+    });
+
+    // Aplica novos destaques
     document.querySelectorAll('.nav-link, .nav-link-mobile').forEach(function(link) {
       const href = link.getAttribute('href');
       if (!href) return;
@@ -389,7 +402,11 @@
         item.classList.add('text-brand-600', 'font-bold');
       }
     });
-  })();
+  }
+
+  // Executa na carga inicial e a cada swap do HTMX Boost
+  atualizarMenuAtivo();
+  document.body.addEventListener('htmx:afterSettle', atualizarMenuAtivo);
 
   // ── Logout e Segurança de Sessão Multi-usuário ─────────────────────────────
   async function fazerLogout(motivo) {

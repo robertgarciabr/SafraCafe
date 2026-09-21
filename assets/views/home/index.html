@@ -277,9 +277,23 @@
         }
     }
 
-    // Inicializa carregando dados reais
-    renderHarvestChart(['2024', '2025', '2026'], [0, 0, 0]);
-    carregarDashboardMetricas();
-    carregarPrevisaoTempo();
+    // Inicializador resiliente compatível com navegação HTMX Boost e carga tradicional
+    function initDashboard() {
+        if (document.getElementById('harvestChart')) {
+            renderHarvestChart(['2024', '2025', '2026'], [0, 0, 0]);
+            carregarDashboardMetricas();
+            carregarPrevisaoTempo();
+        }
+    }
+
+    // Executa imediatamente caso o DOM já esteja pronto
+    initDashboard();
+
+    // Registra listener no HTMX para quando o usuário retornar à Dashboard via troca de aba/módulo
+    document.body.addEventListener('htmx:load', function(evt) {
+        if (evt.detail.elt && evt.detail.elt.querySelector('#weather-card')) {
+            initDashboard();
+        }
+    });
 </script>
 {% endblock %}
