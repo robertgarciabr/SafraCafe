@@ -316,9 +316,15 @@
   }
 
   function dataLocal(iso) {
+    if (typeof window.formatarDataBR === 'function') {
+      return window.formatarDataBR(iso);
+    }
     if (!iso) return '--';
-    const [y, m, d] = iso.split('-');
-    return d + '/' + m + '/' + y;
+    const parts = String(iso).trim().split('T')[0].split('-');
+    if (parts.length === 3 && parts[0].length === 4) {
+      return parts[2] + '/' + parts[1] + '/' + parts[0];
+    }
+    return iso;
   }
 
   // ── Carregamento ─────────────────────────────────────────────────────────────
@@ -622,6 +628,10 @@
             },
             tooltip: {
               callbacks: {
+                title: function(items) {
+                  if (!items || !items.length) return '';
+                  return 'Data: ' + dataLocal(items[0].label);
+                },
                 label: function(context) {
                   return context.dataset.label + ': ' + brl(context.parsed.y);
                 }

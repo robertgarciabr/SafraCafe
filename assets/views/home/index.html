@@ -226,8 +226,8 @@
                         ? 'R$ ' + data.current_price_arabica.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
                         : 'R$ --';
                 }
-                if (quoteDateEl && data.latest_quote_date) {
-                    quoteDateEl.innerText = 'Cachoeiro & Caparaó ES • ' + data.latest_quote_date;
+                if (quoteDateEl && data.latest_quote_date && data.latest_quote_date !== '-') {
+                    quoteDateEl.innerText = 'Cachoeiro & Caparaó ES • ' + window.formatarDataBR(data.latest_quote_date);
                 }
 
                 // Gráfico real

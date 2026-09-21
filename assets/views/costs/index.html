@@ -106,7 +106,7 @@
                         </span>
                     </div>
                     <p class="mt-1 flex text-xs leading-5 text-slate-500">
-                        Data: <span class="font-medium text-slate-700 ml-1 mr-2">{{ cost.date }}</span> &bull;
+                        Data: <span class="cost-date-item font-medium text-slate-700 ml-1 mr-2" data-iso="{{ cost.date }}">{{ cost.date }}</span> &bull;
                         Descrição: <span class="font-medium text-slate-700 ml-1">{{ cost.description | default(value="Sem descrição") }}</span>
                     </p>
                 </div>
@@ -148,5 +148,22 @@ async function excluirCusto(id) {
         alert('Erro: ' + (err.description || err.message || r.status));
     }
 }
+
+function formatarDatasCustos() {
+    document.querySelectorAll('.cost-date-item').forEach(function(el) {
+        const iso = el.getAttribute('data-iso') || el.textContent;
+        if (typeof window.formatarDataBR === 'function') {
+            el.textContent = window.formatarDataBR(iso);
+        } else {
+            const parts = String(iso).trim().split('T')[0].split('-');
+            if (parts.length === 3 && parts[0].length === 4) {
+                el.textContent = parts[2] + '/' + parts[1] + '/' + parts[0];
+            }
+        }
+    });
+}
+
+formatarDatasCustos();
+document.body.addEventListener('htmx:load', formatarDatasCustos);
 </script>
 {% endblock %}

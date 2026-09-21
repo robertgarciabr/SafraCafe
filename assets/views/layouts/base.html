@@ -39,6 +39,16 @@
                 }
             }
         }
+
+        // Helper Global para Formatação Padrão de Datas em PT-BR (DD/MM/AAAA)
+        window.formatarDataBR = function(isoStr) {
+            if (!isoStr || isoStr === '-' || isoStr === '--') return '--';
+            const partes = String(isoStr).trim().split('T')[0].split('-');
+            if (partes.length === 3 && partes[0].length === 4) {
+                return partes[2] + '/' + partes[1] + '/' + partes[0];
+            }
+            return isoStr;
+        };
     </script>
 </head>
 <body class="h-full flex flex-col font-sans text-slate-800" hx-boost="true">
