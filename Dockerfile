@@ -32,8 +32,8 @@ COPY --from=builder --chown=appuser:safracafe /usr/src/app/target/release/safrac
 COPY --from=builder --chown=appuser:safracafe /usr/src/app/config /usr/app/config
 COPY --from=builder --chown=appuser:safracafe /usr/src/app/assets /usr/app/assets
 
-# Configura diretório de trabalho com permissões adequadas
-RUN chown -R appuser:safracafe /usr/app
+# Configura diretório de trabalho e pasta de dados com permissões adequadas
+RUN mkdir -p /usr/app/data && chown -R appuser:safracafe /usr/app
 
 # Muda para usuário não-privilegiado
 USER appuser
