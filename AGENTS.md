@@ -94,7 +94,7 @@ cargo loco doctor           # check the environment
   - O runtime do container deve casar com a versão do GLIBC (`trixie-slim` para `GLIBC_2.39+`).
   - Subdomínio primário oficial: `https://safracafe.ronaldohomeserver.com` (com `https://cafe.ronaldohomeserver.com` mantido como alias no Caddy).
   - O Caddyfile roteia ambas as entradas diretamente para a porta interna 8080 do container backend.
-- **JWT_SECRET e Codificação Base64 Padronizada**: A crate `jsonwebtoken` utilizada pelo Loco exige que o segredo JWT, quando decodificado como chave criptográfica, possua padding Base64 estritamente válido ou alinhamento com múltiplo de 4 caracteres (sem caracteres especiais ou offsets quebrados como `InvalidPadding`). Sempre utilize chaves geradas em Base64 válida (ex: `c2FmcmFDYWZlUHJvZHVjdGlvblNlY3IzdFRva2VuMjAyNk1hc3RlcktleQ==`).
+- **JWT_SECRET e Codificação Base64 Padronizada**: A crate `jsonwebtoken` utilizada pelo Loco exige que o segredo JWT possua padding Base64 estritamente válido ou comprimento alinhado com chave criptográfica válida (sem offsets quebrados como `InvalidPadding`). NUNCA commite o segredo real de produção no repositório; injete-o estritamente via variável de ambiente `JWT_SECRET` (arquivo `.env` na VM não versionado ou secrets manager).
 - **Configuração Explícita de `auth.jwt.location`**: Por padrão, o Loco busca tokens JWT no header `Authorization: Bearer <token>`. Para suportar autenticação baseada em sessão web com cookies (`auth_token`) de forma resiliente tanto para SPAs quanto para Server-Side Rendering / HTMX, configure explicitamente `location: [from: Bearer, from: Cookie, name: auth_token]` nos arquivos de ambiente YAML (`production.yaml`, `development.yaml`, `test.yaml`).
 - **Ocultação de Navbar em Páginas de Autenticação**: Nas rotas públicas de login e registro (`/login` e `/register`), os menus superior (`#main-nav-bar`) e inferior mobile (`#mobile-bottom-bar`) devem ser ocultados para evitar que requisições antecipadas a endpoints autenticados gerem erros de `401 Unauthorized` antes do login do usuário.
 - **Janela Agrometeorológica Contextual (Vento x Pulverização x Terreiro)**: No cafeeiro, a rajada máxima diária no ES costuma atingir 12-18 km/h nas horas mais quentes da tarde, enquanto a manhã permanece calma (3-10 km/h). Para evitar falsos alertas generalizados ("Atenção Pulverização"), o sistema distingue: (1) `🌧️ Não Aplicar (Chuva Prevista)` quando precipitação > 2mm ou prob > 50%; (2) `💨 Vento Forte (Risco Deriva)` se rajada > 18 km/h; (3) `🌅 Aplicar Cedo (Vento à Tarde)` se vento entre 11-18 km/h sem chuva; e (4) `🌱 Janela Ideal o Dia Todo` se vento <= 10 km/h e tempo seco.
@@ -147,7 +147,7 @@ cargo loco doctor           # check the environment
   - `HOST=https://safracafe.ronaldohomeserver.com`
   - `CORS_ALLOWED_ORIGIN=https://safracafe.ronaldohomeserver.com`
   - `DATABASE_URL=sqlite:///usr/app/data/safracafe_production.sqlite?mode=rwc`
-  - `JWT_SECRET=c2FmcmFDYWZlUHJvZHVjdGlvblNlY3IzdFRva2VuMjAyNk1hc3RlcktleQ==`
+  - `JWT_SECRET=${JWT_SECRET}` (Injetado via `.env` seguro no servidor)
   - `DB_AUTO_MIGRATE=true`
 
 ### 5. Procedimentos Operacionais via Terminal (CLI)
