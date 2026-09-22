@@ -145,6 +145,15 @@ cargo loco doctor           # check the environment
 - **Registros DNS Tipo A Configurados (Proxy Ativo / Laranja)**:
   - `safracafe.ronaldohomeserver.com.` -> `35.199.88.67` (Proxied 🟠 - **Subdomínio Primário Oficial**)
   - `cafe.ronaldohomeserver.com.` -> `35.199.88.67` (Proxied 🟠 - **Subdomínio Legado / Alias**)
+  - `webmail.ronaldohomeserver.com.` -> `35.199.88.67` (Proxied 🟠 - **Webmail Roundcube**)
+  - `mail.ronaldohomeserver.com.` -> `35.199.88.67` (DNS Only ⚪ - **IMAP/SMTP Direto**)
+- **Registros de Correio DNS (Cloudflare)**:
+  - `MX`: `mail.ronaldohomeserver.com` (Prioridade 10)
+  - `TXT (SPF)`: `"v=spf1 ip4:35.199.88.67 ~all"`
+- **Stack Soberana de Correio Eletrônico (Docker Compose)**:
+  - **Roundcube Webmail (`roundcube/roundcubemail:latest`)**: Interface de webmail corporativa acessível em `https://webmail.ronaldohomeserver.com`, integrada internamente ao Stalwart via IMAP/SMTP local.
+  - **Stalwart Mail Server (`stalwartlabs/stalwart:latest`)**: Servidor de correio tudo-em-um ultraleve em Rust. Gerencia armazenamento local de caixas postais, autenticação e suporte a clientes desktop/mobile (Apple Mail, Thunderbird) via portas seguras TLS.
+  - **Regra de Firewall GCP (`allow-mail-ports`)**: Permite portas `25` (SMTP Inbound), `587` (Submission TLS), `465` (SMTPS), `993` (IMAPS) e `4110` (Console Stalwart).
 - **Políticas de Criptografia Cloudflare**:
   - **Modo SSL/TLS**: `Full` (criptografia ponta a ponta entre Cloudflare e Caddy).
   - **Always Use HTTPS**: Ativado (redirecionamento automático 301 no edge).

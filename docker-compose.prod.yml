@@ -31,7 +31,41 @@ services:
     expose:
       - "8080"
 
+  roundcube:
+    image: roundcube/roundcubemail:latest
+    restart: always
+    environment:
+      - ROUNDCUBEMAIL_DEFAULT_HOST=stalwart
+      - ROUNDCUBEMAIL_DEFAULT_PORT=143
+      - ROUNDCUBEMAIL_SMTP_SERVER=stalwart
+      - ROUNDCUBEMAIL_SMTP_PORT=587
+      - ROUNDCUBEMAIL_UPLOAD_MAX_FILESIZE=25M
+    volumes:
+      - roundcube_db:/var/roundcube/db
+      - roundcube_config:/var/roundcube/config
+    depends_on:
+      - stalwart
+    expose:
+      - "80"
+
+  stalwart:
+    image: stalwartlabs/stalwart:latest
+    restart: always
+    ports:
+      - "25:25"      # SMTP Inbound (Recebimento de e-mails de outros provedores)
+      - "587:587"    # Submission (Envio autenticado TLS via Thunderbird/Desktop/Roundcube)
+      - "465:465"    # SMTPS (Envio com SSL direto)
+      - "993:993"    # IMAPS (Acesso seguro às caixas postais para Apps Desktop/Mobile)
+      - "4110:4110"  # Stalwart Web Admin Console (Gestão de caixas e domínios)
+    volumes:
+      - mail_data:/opt/stalwart-mail
+    environment:
+      - STALWART_HOSTNAME=mail.ronaldohomeserver.com
+
 volumes:
   caddy_data:
   caddy_config:
   app_data:
+  mail_data:
+  roundcube_db:
+  roundcube_config:
