@@ -33,7 +33,7 @@ webmail.ronaldohomeserver.com {
 }
 
 mailadmin.ronaldohomeserver.com {
-    reverse_proxy stalwart:4110
+    reverse_proxy safracafe-stalwart-1:8080
 
     encode gzip zstd
 
