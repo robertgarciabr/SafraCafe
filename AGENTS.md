@@ -152,7 +152,7 @@ cargo loco doctor           # check the environment
   - `mail.ronaldohomeserver.com.` -> `35.199.88.67` (IMAP/SMTP Direto)
 - **Registros de Correio DNS**:
   - `MX`: `mail.ronaldohomeserver.com` (Prioridade 10)
-  - `TXT (SPF)`: `"v=spf1 ip4:35.199.88.67 ~all"`
+  - `TXT (SPF)`: `"v=spf1 ip4:35.199.88.67 include:_spf.google.com ~all"`
 - **Stack Soberana de Correio Eletrônico (Docker Compose)**:
   - **Roundcube Webmail (`roundcube/roundcubemail:latest`)**: Interface de webmail corporativa acessível em `https://webmail.ronaldohomeserver.com`, integrada internamente ao Stalwart via IMAP/SMTP local.
   - **Stalwart Mail Server (`stalwartlabs/stalwart:latest`)**: Servidor de correio tudo-em-um ultraleve em Rust. Gerencia armazenamento local de caixas postais, autenticação e suporte a clientes desktop/mobile (Apple Mail, Thunderbird) via portas seguras TLS.
