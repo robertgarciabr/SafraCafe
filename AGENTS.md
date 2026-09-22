@@ -136,19 +136,21 @@ cargo loco doctor           # check the environment
   - Script autônomo `/home/ronal/SafraCafe/scripts/backup_db.sh` executando `.backup` online via sqlite3 com compressão `gzip -9` e retenção de 14 dias em `/home/ronal/backups/safracafe`.
   - Agendado via cron/systemd-timer diário às 03:00 da manhã.
 
-### 2. Zona de DNS & Borda de Segurança (Cloudflare CDN + WAF)
+### 2. Zona de DNS & Borda de Segurança (Google Cloud DNS + Cloudflare CDN)
 - **Registrador Oficial**: Google Cloud Domains (`ronaldohomeserver.com`)
-- **Provedor de DNS Autoritativo**: Cloudflare (Plano Gratuito)
-- **Name Servers (NS) Ativos**:
-  - `nicole.ns.cloudflare.com`
-  - `ricardo.ns.cloudflare.com`
-- **Registros DNS Tipo A Configurados (Proxy Ativo / Laranja)**:
-  - `safracafe.ronaldohomeserver.com.` -> `35.199.88.67` (Proxied 🟠 - **Subdomínio Primário Oficial**)
-  - `cafe.ronaldohomeserver.com.` -> `35.199.88.67` (Proxied 🟠 - **Subdomínio Legado / Alias**)
-  - `webmail.ronaldohomeserver.com.` -> `35.199.88.67` (Proxied 🟠 - **Webmail Roundcube**)
-  - `mailadmin.ronaldohomeserver.com.` -> `35.199.88.67` (Proxied 🟠 - **Painel de Gestão Stalwart Mail**)
-  - `mail.ronaldohomeserver.com.` -> `35.199.88.67` (DNS Only ⚪ - **IMAP/SMTP Direto**)
-- **Registros de Correio DNS (Cloudflare)**:
+- **Provedor de DNS Autoritativo**: Google Cloud DNS (`ronaldohomeserver-zone`) + Cloudflare espelhado
+- **Name Servers (NS) do Google Cloud**:
+  - `ns-cloud-a1.googledomains.com.`
+  - `ns-cloud-a2.googledomains.com.`
+  - `ns-cloud-a3.googledomains.com.`
+  - `ns-cloud-a4.googledomains.com.`
+- **Registros DNS Tipo A Configurados no Google Cloud DNS e Cloudflare**:
+  - `safracafe.ronaldohomeserver.com.` -> `35.199.88.67` (Subdomínio Primário Oficial)
+  - `cafe.ronaldohomeserver.com.` -> `35.199.88.67` (Subdomínio Legado / Alias)
+  - `webmail.ronaldohomeserver.com.` -> `35.199.88.67` (Webmail Roundcube)
+  - `mailadmin.ronaldohomeserver.com.` -> `35.199.88.67` (Painel de Gestão Stalwart Mail)
+  - `mail.ronaldohomeserver.com.` -> `35.199.88.67` (IMAP/SMTP Direto)
+- **Registros de Correio DNS**:
   - `MX`: `mail.ronaldohomeserver.com` (Prioridade 10)
   - `TXT (SPF)`: `"v=spf1 ip4:35.199.88.67 ~all"`
 - **Stack Soberana de Correio Eletrônico (Docker Compose)**:
