@@ -209,6 +209,20 @@ async fn login(
         return bad_request("Conta bloqueada temporariamente devido a múltiplas tentativas. Tente novamente em 15 minutos.");
     }
 
+    // 2.1 Backend Authority: Bloqueia usuários pendentes de aprovação no Beta Fechado
+    if !user.is_master() && !user.is_approved() {
+        tracing::warn!(
+            email = user.email,
+            status = user.approval_status,
+            "Tentativa de login em conta com aprovação pendente no Beta Fechado"
+        );
+        if user.is_pending() {
+            return bad_request("Sua solicitação de acesso está em análise para o Beta Fechado do SafraCafé. Você será notificado assim que o administrador liberar seu acesso.");
+        } else {
+            return unauthorized("Acesso não autorizado para esta conta.");
+        }
+    }
+
     let valid = user.verify_password(&params.password);
 
     if !valid {

@@ -17,7 +17,7 @@ use std::path::Path;
 use crate::{
     controllers, initializers,
     models::_entities::{
-        batch_traces, buyers, costs, farms, harvest_pickings, harvesters, harvests, plots,
+        admin_totp_secrets, batch_traces, buyers, costs, farms, harvest_pickings, harvesters, harvests, plots,
         price_quotes, refresh_tokens, sales, users,
     },
     tasks,
@@ -72,6 +72,7 @@ impl Hooks for App {
             .add_route(controllers::agronomy::routes())
             .add_route(controllers::weather::routes())
             .add_route(controllers::auth::routes())
+            .add_route(controllers::admin::routes())
     }
     async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
         queue
@@ -97,6 +98,7 @@ impl Hooks for App {
         truncate_table(&ctx.db, costs::Entity).await?;
         truncate_table(&ctx.db, plots::Entity).await?;
         truncate_table(&ctx.db, farms::Entity).await?;
+        truncate_table(&ctx.db, admin_totp_secrets::Entity).await?;
         truncate_table(&ctx.db, refresh_tokens::Entity).await?;
         truncate_table(&ctx.db, users::Entity).await?;
         Ok(())

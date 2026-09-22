@@ -2,6 +2,7 @@ use insta::{assert_debug_snapshot, with_settings};
 use loco_rs::testing::prelude::*;
 use rstest::rstest;
 use safracafe::{app::App, models::users};
+use sea_orm::IntoActiveModel;
 use serial_test::serial;
 
 use super::prepare_data;
@@ -96,7 +97,10 @@ async fn can_login_with_verify(#[case] test_name: &str, #[case] password: &str) 
         let user = users::Model::find_by_email(&ctx.db, email).await.unwrap();
         let email_verification_token = user
             .email_verification_token
+            .clone()
             .expect("Email verification token should be generated");
+        let active = user.into_active_model();
+        active.approve(&ctx.db, 1).await.unwrap();
         request
             .get(&format!("/api/auth/verify/{email_verification_token}"))
             .await;
@@ -156,7 +160,7 @@ async fn login_with_un_existing_email() {
 async fn can_login_without_verify() {
     configure_insta!();
 
-    request::<App, _, _>(|request, _ctx| async move {
+    request::<App, _, _>(|request, ctx| async move {
         let email = "test@loco.com";
         let password = "12341234";
         let register_payload = serde_json::json!({
@@ -176,6 +180,10 @@ async fn can_login_without_verify() {
             200,
             "Register request should succeed"
         );
+
+        let user = users::Model::find_by_email(&ctx.db, email).await.unwrap();
+        let active = user.into_active_model();
+        active.approve(&ctx.db, 1).await.unwrap();
 
         //verify user request
         let login_response = request

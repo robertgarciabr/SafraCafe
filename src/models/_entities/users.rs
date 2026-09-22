@@ -30,6 +30,20 @@ pub struct Model {
     #[serde(default = "default_token_version")]
     pub token_version: i64,
     pub last_activity_at: Option<DateTimeWithTimeZone>,
+    #[serde(default = "default_role")]
+    pub role: String,
+    #[serde(default = "default_approval_status")]
+    pub approval_status: String,
+    pub approved_at: Option<DateTimeWithTimeZone>,
+    pub approved_by_user_id: Option<i64>,
+}
+
+fn default_role() -> String {
+    "r_4c7e2d9".to_string()
+}
+
+fn default_approval_status() -> String {
+    "s_7a3d1e5".to_string()
 }
 
 fn default_token_version() -> i64 {

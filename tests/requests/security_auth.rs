@@ -30,6 +30,7 @@ async fn create_test_user(
     let user = users::Model::find_by_email(&ctx.db, email).await.unwrap();
     let mut active = user.into_active_model();
     active.email_verified_at = Set(Some(chrono::Utc::now().into()));
+    active.approval_status = Set(safracafe::models::users::STATUS_APPROVED.to_string());
     active.update(&ctx.db).await.unwrap()
 }
 
@@ -183,6 +184,69 @@ async fn test_server_side_logout_invalidation() {
             401,
             "Token antigo DEVE ser rejeitado com 401 após logout no servidor!"
         );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn test_registration_creates_pending_user_and_blocks_unapproved_login() {
+    request::<App, _, _>(|req, ctx| async move {
+        let email = "pendente@test.com";
+        let password = "Password123!";
+
+        // 1. Cadastra usuário via API normal
+        let reg_res = req
+            .post("/api/auth/register")
+            .json(&json!({
+                "name": "Produtor Pendente",
+                "email": email,
+                "password": password
+            }))
+            .await;
+        assert_eq!(reg_res.status_code(), 200);
+
+        // 2. Confirma que no banco ele foi criado com status PENDING e role PRODUCER
+        let user = users::Model::find_by_email(&ctx.db, email).await.unwrap();
+        assert_eq!(user.approval_status, safracafe::models::users::STATUS_PENDING);
+        assert_eq!(user.role, safracafe::models::users::ROLE_PRODUCER);
+
+        // 3. Tenta fazer login com a senha correta -> DEVE ser barrado com 400 avisando que está em análise
+        let login_res = req
+            .post("/api/auth/login")
+            .json(&json!({
+                "email": email,
+                "password": password
+            }))
+            .await;
+        assert_eq!(login_res.status_code(), 400);
+        assert!(login_res.text().contains("análise"));
+
+        // 4. Admin aprova o usuário
+        let active = user.into_active_model();
+        active.approve(&ctx.db, 1).await.unwrap();
+
+        // 5. Agora o login DEVE ter sucesso (200 OK)
+        let login_after_approve = req
+            .post("/api/auth/login")
+            .json(&json!({
+                "email": email,
+                "password": password
+            }))
+            .await;
+        assert_eq!(login_after_approve.status_code(), 200);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn test_admin_honeypot_redirects_to_rick_astley() {
+    request::<App, _, _>(|req, _ctx| async move {
+        let res = req.get("/admin").await;
+        assert_eq!(res.status_code(), 307);
+        let location = res.headers().get("location").unwrap().to_str().unwrap();
+        assert!(location.contains("youtube.com/watch?v=dQw4w9WgXcQ"));
     })
     .await;
 }

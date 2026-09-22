@@ -11,6 +11,13 @@ pub const MAGIC_LINK_LENGTH: i8 = 32;
 pub const MAGIC_LINK_EXPIRATION_MIN: i8 = 5;
 pub const RESET_TOKEN_EXPIRATION_MIN: i64 = 30;
 
+// Roles e Status ofuscados para proteção contra data-leak e invasão
+pub const ROLE_MASTER: &str = "r_9f83a1b";
+pub const ROLE_PRODUCER: &str = "r_4c7e2d9";
+pub const STATUS_PENDING: &str = "s_7a3d1e5";
+pub const STATUS_APPROVED: &str = "s_2b91c7a";
+pub const STATUS_REJECTED: &str = "s_8d4f0c3";
+
 #[derive(Debug, Deserialize, Serialize)]
 pub struct LoginParams {
     pub email: String,
@@ -358,6 +365,24 @@ impl Model {
 
         Ok((breakeven_per_bag, total_cost, total_bags))
     }
+
+    /// Verifica se o usuário possui papel de administrador mestre
+    #[must_use]
+    pub fn is_master(&self) -> bool {
+        self.role == ROLE_MASTER
+    }
+
+    /// Verifica se o usuário está formalmente aprovado para acessar o sistema
+    #[must_use]
+    pub fn is_approved(&self) -> bool {
+        self.approval_status == STATUS_APPROVED
+    }
+
+    /// Verifica se a solicitação do usuário ainda está pendente de análise
+    #[must_use]
+    pub fn is_pending(&self) -> bool {
+        self.approval_status == STATUS_PENDING
+    }
 }
 
 impl ActiveModel {
@@ -503,6 +528,22 @@ impl ActiveModel {
     pub async fn clear_magic_link(mut self, db: &DatabaseConnection) -> ModelResult<Model> {
         self.magic_link_token = ActiveValue::set(None);
         self.magic_link_expiration = ActiveValue::set(None);
+        self.update(db).await.map_err(ModelError::from)
+    }
+
+    /// Aprova formalmente a solicitação de acesso do produtor
+    pub async fn approve(mut self, db: &DatabaseConnection, approver_id: i64) -> ModelResult<Model> {
+        let now: chrono::DateTime<chrono::FixedOffset> = chrono::Local::now().into();
+        self.approval_status = ActiveValue::Set(STATUS_APPROVED.to_string());
+        self.approved_at = ActiveValue::Set(Some(now));
+        self.approved_by_user_id = ActiveValue::Set(Some(approver_id));
+        self.update(db).await.map_err(ModelError::from)
+    }
+
+    /// Rejeita a solicitação de acesso do produtor
+    pub async fn reject(mut self, db: &DatabaseConnection, approver_id: i64) -> ModelResult<Model> {
+        self.approval_status = ActiveValue::Set(STATUS_REJECTED.to_string());
+        self.approved_by_user_id = ActiveValue::Set(Some(approver_id));
         self.update(db).await.map_err(ModelError::from)
     }
 }

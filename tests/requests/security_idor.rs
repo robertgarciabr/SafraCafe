@@ -2,7 +2,7 @@ use super::prepare_data;
 use loco_rs::testing::prelude::*;
 use loco_rs::{app::AppContext, TestServer};
 use safracafe::{app::App, models::users, views::auth::LoginResponse};
-use sea_orm::{ActiveModelTrait, IntoActiveModel, Set};
+use sea_orm::{IntoActiveModel, Set};
 use serde_json::json;
 
 async fn create_and_login_user(
@@ -25,7 +25,7 @@ async fn create_and_login_user(
 
     let mut active_user = user.into_active_model();
     active_user.email_verified_at = Set(Some(chrono::Utc::now().into()));
-    let user = active_user.update(&ctx.db).await.unwrap();
+    let user = active_user.approve(&ctx.db, 1).await.unwrap();
 
     let response = request
         .post("/api/auth/login")

@@ -1,0 +1,121 @@
+{% extends "layouts/base.html" %}
+
+{% block title %}Painel Operacional - SafraCafé{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+  <div class="md:flex md:items-center md:justify-between border-b border-slate-200 pb-5">
+    <div class="min-w-0 flex-1">
+      <div class="flex items-center gap-2">
+        <span class="inline-flex items-center rounded-md bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+          ● 2FA Ativo (Microsoft Authenticator)
+        </span>
+      </div>
+      <h1 class="mt-2 text-2xl font-bold leading-7 text-slate-900 sm:truncate sm:text-3xl sm:tracking-tight">
+        Painel de Homologação & Acessos
+      </h1>
+      <p class="mt-1 text-sm text-slate-500">Operador: {{ admin_name }} ({{ admin_email }})</p>
+    </div>
+    <div class="mt-4 flex md:ml-4 md:mt-0">
+      <a href="/coffee/logout" class="inline-flex items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-rose-700 shadow-sm ring-1 ring-inset ring-rose-300 hover:bg-rose-50">
+        Encerrar Sessão Segura
+      </a>
+    </div>
+  </div>
+
+  <!-- Métricas Rápidas -->
+  <div class="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+    <div class="bg-white overflow-hidden shadow-sm rounded-lg border border-slate-200 p-5">
+      <dt class="text-sm font-medium text-slate-500 truncate">Produtores Aguardando Liberação</dt>
+      <dd class="mt-1 text-3xl font-semibold text-amber-600">{{ pending_count }}</dd>
+    </div>
+    <div class="bg-white overflow-hidden shadow-sm rounded-lg border border-slate-200 p-5">
+      <dt class="text-sm font-medium text-slate-500 truncate">Produtores Homologados (Ativos)</dt>
+      <dd class="mt-1 text-3xl font-semibold text-emerald-600">{{ approved_count }}</dd>
+    </div>
+  </div>
+
+  <!-- Fila de Solicitações Pendentes -->
+  <div class="mt-8">
+    <h2 class="text-lg font-semibold text-slate-900 mb-4 flex items-center gap-2">
+      <span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+      Solicitações Pendentes de Homologação (Beta Fechado)
+    </h2>
+
+    <div class="bg-white shadow-sm rounded-lg border border-slate-200 overflow-hidden">
+      {% if pending_users | length == 0 %}
+        <div class="p-8 text-center text-sm text-slate-500">
+          Nenhum cafeicultor na fila de aprovação no momento.
+        </div>
+      {% else %}
+        <table class="min-w-full divide-y divide-slate-200">
+          <thead class="bg-slate-50 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">
+            <tr>
+              <th scope="col" class="py-3.5 pl-4 pr-3 sm:pl-6">Nome</th>
+              <th scope="col" class="px-3 py-3.5">E-mail</th>
+              <th scope="col" class="px-3 py-3.5">Data Solicitação</th>
+              <th scope="col" class="relative py-3.5 pl-3 pr-4 sm:pr-6 text-right">Ação</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200 bg-white text-sm">
+            {% for u in pending_users %}
+              <tr class="hover:bg-slate-50">
+                <td class="whitespace-nowrap py-4 pl-4 pr-3 font-medium text-slate-900 sm:pl-6">{{ u.name }}</td>
+                <td class="whitespace-nowrap px-3 py-4 text-slate-600">{{ u.email }}</td>
+                <td class="whitespace-nowrap px-3 py-4 text-slate-500">{{ u.created_at }}</td>
+                <td class="whitespace-nowrap py-4 pl-3 pr-4 text-right sm:pr-6 space-x-2">
+                  <form method="POST" action="/coffee/users/{{ u.id }}/approve" class="inline" hx-disable>
+                    <button type="submit" class="rounded bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500">
+                      🟢 Liberar Acesso
+                    </button>
+                  </form>
+                  <form method="POST" action="/coffee/users/{{ u.id }}/reject" class="inline" hx-disable>
+                    <button type="submit" class="rounded bg-rose-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-rose-500">
+                      🔴 Rejeitar
+                    </button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Usuários Aprovados / Histórico -->
+  <div class="mt-10">
+    <h2 class="text-lg font-semibold text-slate-900 mb-4 flex items-center gap-2">
+      <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+      Usuários Homologados & Permissões
+    </h2>
+
+    <div class="bg-white shadow-sm rounded-lg border border-slate-200 overflow-hidden">
+      <table class="min-w-full divide-y divide-slate-200">
+        <thead class="bg-slate-50 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">
+          <tr>
+            <th scope="col" class="py-3.5 pl-4 pr-3 sm:pl-6">Nome</th>
+            <th scope="col" class="px-3 py-3.5">E-mail</th>
+            <th scope="col" class="px-3 py-3.5">Perfil</th>
+            <th scope="col" class="px-3 py-3.5">Status</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200 bg-white text-sm">
+          {% for u in approved_users %}
+            <tr class="hover:bg-slate-50">
+              <td class="whitespace-nowrap py-4 pl-4 pr-3 font-medium text-slate-900 sm:pl-6">{{ u.name }}</td>
+              <td class="whitespace-nowrap px-3 py-4 text-slate-600">{{ u.email }}</td>
+              <td class="whitespace-nowrap px-3 py-4 text-xs font-semibold text-slate-700">{{ u.role }}</td>
+              <td class="whitespace-nowrap px-3 py-4">
+                <span class="inline-flex items-center rounded-md bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+                  {{ u.approval_status }}
+                </span>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -2,6 +2,7 @@
 
 pub mod prelude;
 
+pub mod admin_totp_secrets;
 pub mod batch_traces;
 pub mod buyers;
 pub mod costs;

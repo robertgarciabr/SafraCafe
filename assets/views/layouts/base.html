@@ -370,8 +370,8 @@
   function atualizarMenuAtivo() {
     const path = window.location.pathname;
 
-    // Se estiver em páginas de autenticação, oculta navbar superior e inferior
-    const isAuthPage = path.startsWith('/login') || path.startsWith('/register');
+    // Se estiver em páginas de autenticação ou painel administrativo, oculta navbar superior e inferior
+    const isAuthPage = path.startsWith('/login') || path.startsWith('/register') || path.startsWith('/coffee');
     const mainNav = document.getElementById('main-nav-bar');
     const bottomNav = document.getElementById('mobile-bottom-bar');
     if (mainNav) {

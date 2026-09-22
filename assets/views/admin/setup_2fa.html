@@ -1,0 +1,43 @@
+{% extends "layouts/base.html" %}
+
+{% block title %}Configuração de Segurança 2FA - SafraCafé{% endblock %}
+
+{% block content %}
+<div class="flex min-h-full flex-col justify-center py-10 sm:px-6 lg:px-8">
+  <div class="sm:mx-auto sm:w-full sm:max-w-md text-center">
+    <span class="text-4xl">🔐</span>
+    <h2 class="mt-3 text-2xl font-bold text-slate-900">Vincular Microsoft Authenticator</h2>
+    <p class="mt-1 text-sm text-slate-600">Configure o Segundo Fator (TOTP) no seu smartphone para proteger o painel.</p>
+  </div>
+
+  <div class="mt-6 sm:mx-auto sm:w-full sm:max-w-[480px]">
+    <div class="bg-white px-6 py-8 shadow-sm rounded-xl ring-1 ring-slate-200">
+      <div class="text-center space-y-4">
+        <p class="text-xs text-slate-500">Abra o app <strong>Microsoft Authenticator</strong> no seu celular, toque em <strong>+</strong> e selecione <strong>Outra conta (Google, etc.)</strong>:</p>
+        
+        <div class="flex justify-center p-3 bg-slate-50 rounded-lg border border-slate-200">
+          <img src="data:image/png;base64,{{ qr_code_base64 }}" alt="QR Code 2FA" class="w-48 h-48 rounded shadow-sm">
+        </div>
+
+        <div class="text-left bg-amber-50 p-3 rounded-md border border-amber-200">
+          <p class="text-xs font-semibold text-amber-900">Chave secreta manual (caso não queira usar a câmera):</p>
+          <code class="block mt-1 p-1 bg-white border border-amber-300 rounded text-xs font-mono text-slate-800 break-all select-all">{{ secret_base32 }}</code>
+        </div>
+
+        <form class="space-y-4 pt-4 border-t border-slate-100" method="POST" action="/coffee/setup-2fa" hx-disable>
+          <div>
+            <label for="code" class="block text-sm font-semibold text-slate-800">Código de 6 dígitos gerado no Authenticator</label>
+            <div class="mt-1">
+              <input id="code" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required autofocus class="block w-full text-center tracking-widest text-2xl font-mono rounded-md border-0 py-2.5 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-slate-900 px-3">
+            </div>
+          </div>
+
+          <button type="submit" class="flex w-full justify-center rounded-md bg-emerald-600 px-3 py-2.5 text-sm font-semibold text-white shadow hover:bg-emerald-500">
+            Confirmar e Ativar 2FA Permanente →
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
