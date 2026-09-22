@@ -107,6 +107,12 @@ cargo loco doctor           # check the environment
 - **Fila de Aprovação de Produtores (Beta Fechado) & Roles Ofuscadas**: O cadastro de produtores não concede acesso imediato ao sistema. Novos usuários são criados com status pendente (`s_7a3d1e5`). Qualquer tentativa de login antes da liberação manual é rejeitada no backend com `400 Bad Request` informando análise cadastral, sem emissão de JWT. Para mitigar o impacto de vazamentos de banco, roles e status são estritamente ofuscados com identificadores opacos (`r_9f83a1b` para Master/Admin, `r_4c7e2d9` para Produtor; `s_7a3d1e5` para Pendente, `s_2b91c7a` para Aprovado, `s_8d4f0c3` para Rejeitado).
 - **Honeypot em `/admin` e Painel Administrativo em `/coffee`**: A rota convencional `/admin` (e sub-rotas `/admin/*`) opera como um Honeypot ativo que redireciona scanners e atacantes para o clássico Rick Roll (*"Never Gonna Give You Up"* no YouTube) com status HTTP 307. O painel de gestão soberana reside exclusivamente em `/coffee`.
 - **2FA Obrigatório com Microsoft Authenticator (TOTP RFC 6238)**: O acesso administrativo `/coffee` exige dupla autenticação em dois passos: validação de credenciais mestre seguida de código dinâmico de 6 dígitos gerado via aplicativo Microsoft Authenticator (ou compatível com padrão TOTP RFC 6238). O segredo é emitido via QR Code na primeira ativação e o TOTP é desafiado a cada nova sessão administrativa.
+- **Central de Comando Soberana em `/coffee` & Pavimentação SaaS**:
+  - O painel administrativo agrega indicadores macroeconômicos do censo cafeeiro regional em tempo real (área total mapeada em ha, volume colhido em sacas de 60kg, sacas comercializadas no ecossistema e receita bruta transacionada em R$).
+  - Provê barômetro das cotações ativas no ES (Conilon Tipo 7/8 Cachoeiro x Arábica Tipo 6 Caparaó) com botão para forçar sincronização imediata.
+  - Provê auditoria de segurança anti-brute force em tempo real (exibição de falhas de senha consecutivas e botão de desbloqueio manual de contas).
+  - Pavimenta o modelo comercial SaaS com colunas na tabela `users` (`subscription_plan`, `subscription_status`, `subscription_period`, `subscription_expires_at`, `customer_external_id`) permitindo upgrade/downgrade instantâneo de planos (Trial Gratuito, Safra Pro e Cooperativa/Enterprise).
+  - O painel reside no mesmo binário monolítico com overhead e consumo de recursos ociosos estritamente zero, eliminando containers e bancos duplicados.
 
 
 
