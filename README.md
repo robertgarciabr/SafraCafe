@@ -80,6 +80,12 @@ A arquitetura segue o princípio estrito de **Backend Authority** e **Zero Confi
    * **CORS Restrito**: Allowlist configurável via variável de ambiente `CORS_ALLOWED_ORIGIN`.
    * **Prevenção de Container Escape**: Dockerfile com usuário não-privilegiado `appuser:safracafe` (UID/GID 10001).
 
+11. **Fila de Aprovação (Beta Fechado), 2FA & Painel Soberano**
+   * **Aprovação Manual de Contas**: Novos cadastros nascem com status pendente e aguardam liberação no painel administrativo antes de autenticar.
+   * **Roles e Status Ofuscados**: Proteção contra vazamento de banco via códigos opacos (`r_9f83a1b` para Master/Admin, `s_7a3d1e5` para Pendente, etc.).
+   * **Honeypot Ativo**: A rota pública `/admin` redireciona atacantes e scanners diretamente para o YouTube ("Never Gonna Give You Up" - Rick Roll) com status HTTP 307.
+   * **Painel Administrativo `/coffee` com 2FA**: Autenticação em dois fatores obrigatória via TOTP RFC 6238 compatível com **Microsoft Authenticator**, gerada com QR Code e desafiada a cada sessão.
+
 ---
 
 ### 🚀 Começando
@@ -181,6 +187,12 @@ The architecture strictly adheres to **Backend Authority** and **Zero Trust in t
    * **Strict CORS**: Production allowlist controlled via `CORS_ALLOWED_ORIGIN`.
    * **Container Escape Prevention**: Non-root Docker execution via unprivileged `appuser:safracafe` (UID/GID 10001).
 
+11. **Closed Beta Approval Queue, 2FA & Sovereign Admin Panel**
+   * **Manual Account Approval**: New registrations start with pending status and must be unlocked through the admin dashboard before logging in.
+   * **Obfuscated Roles & Statuses**: Protection against database leaks using opaque values (`r_9f83a1b` for Master/Admin, `s_7a3d1e5` for Pending, etc.).
+   * **Active Honeypot**: The `/admin` path intercepts unauthorized scanners and bots, redirecting with HTTP 307 to Rick Astley ("Never Gonna Give You Up") on YouTube.
+   * **`/coffee` Admin Dashboard with 2FA**: Mandatory Two-Factor Authentication via RFC 6238 TOTP compatible with **Microsoft Authenticator**, provisioned via QR code.
+
 ---
 
 ### 🚀 Getting Started
@@ -206,7 +218,7 @@ The official production deployment is live at: **`https://safracafe.ronaldohomes
 
 #### Running Tests
 ```bash
-# Run the full suite of 71 automated regression and security tests
+# Run the full suite of 74 automated regression and security tests
 cargo test
 ```
 
