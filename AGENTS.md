@@ -144,6 +144,18 @@ cargo loco doctor           # check the environment
   safracafe.ronaldohomeserver.com, cafe.ronaldohomeserver.com {
       reverse_proxy safracafe:8080
       encode gzip zstd
+
+      header {
+          Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+          X-Frame-Options "DENY"
+          X-Content-Type-Options "nosniff"
+          Referrer-Policy "strict-origin-when-cross-origin"
+          Permissions-Policy "geolocation=(self), microphone=(), camera=(), payment=()"
+          Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://api.open-meteo.com;"
+          -x-powered-by
+          -via
+          -server
+      }
   }
   ```
 - **Comunicação de Rede**: O Caddy encaminha as requisições autenticadas/HTTPS para o container interno `safracafe` na porta `8080` com compressão dinâmica `zstd` e `gzip`.
