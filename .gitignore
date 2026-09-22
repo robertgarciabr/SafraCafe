@@ -21,3 +21,7 @@ target/
 .env.test
 .DS_Store
 **/.DS_Store
+
+# Manuais e scripts locais com credenciais de infraestrutura/bootstrap
+Guia_Administracao_Webmail_Stalwart_Roundcube.pdf
+generate_mail_guide_pdf.py

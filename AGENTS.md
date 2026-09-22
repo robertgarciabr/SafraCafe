@@ -117,7 +117,7 @@ cargo loco doctor           # check the environment
   - **Idle Timeout (Inatividade)**: 30 minutos (1800s) baseado na coluna `last_activity_at`. Requisições inativas além desse limite são deslogadas no backend com redirecionamento para o login.
   - **Absolute Lifetime**: 2 horas (7200s). Nenhuma sessão administrativa pode exceder 2 horas, mesmo ativa, exigindo novo código 2FA do Microsoft Authenticator.
   - **Janela de Desafio TOTP**: 2 minutos (120s) com token efêmero no cookie `coffee_2fa_pending`.
-  - **Cookie Hardening**: `HttpOnly; SameSite=Strict; Secure; Path=/coffee`. Cookies de sessão administrativa nunca trafegam em conexões não criptografadas e não podem ser lidos por JavaScript.
+  - **Proibição Estrita de Versionamento de Manuais com Secrets no Git**: É terminantemente PROIBIDO commitar e dar push em arquivos (mesmo scripts de geração de PDF ou relatórios compilados em `.pdf`) que contenham senhas mestres, tokens de bootstrap, credenciais temporárias ou dados sensíveis de infraestrutura. Tais manuais operacionais devem ser gerados e mantidos estritamente em ambiente LOCAL do operador, incluídos obrigatoriamente no `.gitignore` (`*.pdf`, `generate_*_pdf.py`). Caso um secret seja acidentalmente commitado, a credencial deve ser imediatamente invalidada/rotacionada no servidor e o arquivo desvinculado do índice do Git com `git rm --cached`.
 
 
 
