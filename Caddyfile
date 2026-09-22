@@ -3,31 +3,13 @@ safracafe.ronaldohomeserver.com, cafe.ronaldohomeserver.com {
 
     encode gzip zstd
 
-    # Headers de Segurança Máxima (OWASP / Mozilla Observatory Grau A+ / 100%)
     header {
-        # HSTS (Força HTTPS estrito por 1 ano com subdomínios e preload)
         Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
-
-        # Prevenção contra Clickjacking
         X-Frame-Options "DENY"
-
-        # Prevenção contra MIME-Sniffing
         X-Content-Type-Options "nosniff"
-
-        # Proteção de Referrer
         Referrer-Policy "strict-origin-when-cross-origin"
-
-        # Bloqueio de APIs invasivas de hardware
         Permissions-Policy "geolocation=(self), microphone=(), camera=(), payment=()"
-
-        # Isolamento de Origem e Recursos (Cross-Origin Isolation)
-        Cross-Origin-Opener-Policy "same-origin"
-        Cross-Origin-Resource-Policy "same-origin"
-
-        # Content Security Policy estrita: sem 'unsafe-inline' ou 'unsafe-eval' em script-src
-        Content-Security-Policy "default-src 'self'; script-src 'self' https://cdn.tailwindcss.com https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://api.open-meteo.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none';"
-
-        # Oculta tecnologia de backend para evitar fingerprinting de atacantes
+        Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://api.open-meteo.com;"
         -x-powered-by
         -via
         -server
