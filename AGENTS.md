@@ -105,11 +105,15 @@ cargo loco doctor           # check the environment
 ## Infraestrutura em Produção (GCP, DNS, Caddy & Operações)
 
 ### 1. Arquitetura de Nuvem (Google Cloud Platform)
-- **Instância de Computação (Compute Engine)**: `homeserver`
+- **Instância de Computação (Compute Engine)**: `homeserver` (Clean Debian 12 Minimal Headless - sem GUI)
+- **Tipo de Máquina**: `e2-small` (2 vCPUs compartilhadas, 2 GB RAM, 30 GB SSD - Downsized de e2-standard-4 de 16GB eliminando desperdício e evitando esgotamento prematuro de créditos GCP)
 - **Zona**: `southamerica-east1-a` (São Paulo, Brasil)
-- **IP Externo (NAT IP)**: `35.199.88.67`
+- **IP Externo Estático Reservado**: `35.199.88.67` (`homeserver-static-ip`)
 - **Diretório da Aplicação na VM**: `/home/ronal/SafraCafe`
 - **Ambiente de Execução**: Host Linux rodando Docker Engine & Docker Compose v2.
+- **Rotina de Backup Atômico do Banco (SQLite WAL)**:
+  - Script autônomo `/home/ronal/SafraCafe/scripts/backup_db.sh` executando `.backup` online via sqlite3 com compressão `gzip -9` e retenção de 14 dias em `/home/ronal/backups/safracafe`.
+  - Agendado via cron/systemd-timer diário às 03:00 da manhã.
 
 ### 2. Zona de DNS & Borda de Segurança (Cloudflare CDN + WAF)
 - **Registrador Oficial**: Google Cloud Domains (`ronaldohomeserver.com`)

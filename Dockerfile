@@ -20,7 +20,7 @@ WORKDIR /usr/app
 
 # Instala dependências de runtime e cria usuário não-root (Prevenção de Container Escape)
 RUN apt-get update && \
-    apt-get install -y ca-certificates libsqlite3-0 && \
+    apt-get install -y ca-certificates libsqlite3-0 sqlite3 && \
     rm -rf /var/lib/apt/lists/* && \
     groupadd -g 10001 safracafe && \
     useradd -u 10001 -g safracafe -m -s /bin/bash appuser
