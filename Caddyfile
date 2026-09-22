@@ -32,3 +32,19 @@ webmail.ronaldohomeserver.com {
     }
 }
 
+mailadmin.ronaldohomeserver.com {
+    reverse_proxy stalwart:8080
+
+    encode gzip zstd
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -x-powered-by
+        -via
+        -server
+    }
+}
+
+

@@ -146,6 +146,7 @@ cargo loco doctor           # check the environment
   - `safracafe.ronaldohomeserver.com.` -> `35.199.88.67` (Proxied 🟠 - **Subdomínio Primário Oficial**)
   - `cafe.ronaldohomeserver.com.` -> `35.199.88.67` (Proxied 🟠 - **Subdomínio Legado / Alias**)
   - `webmail.ronaldohomeserver.com.` -> `35.199.88.67` (Proxied 🟠 - **Webmail Roundcube**)
+  - `mailadmin.ronaldohomeserver.com.` -> `35.199.88.67` (Proxied 🟠 - **Painel de Gestão Stalwart Mail**)
   - `mail.ronaldohomeserver.com.` -> `35.199.88.67` (DNS Only ⚪ - **IMAP/SMTP Direto**)
 - **Registros de Correio DNS (Cloudflare)**:
   - `MX`: `mail.ronaldohomeserver.com` (Prioridade 10)
