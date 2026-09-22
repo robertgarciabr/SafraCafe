@@ -17,6 +17,14 @@ use crate::models::{
 const COFFEE_COOKIE: &str = "coffee_auth_session";
 const COFFEE_PENDING_COOKIE: &str = "coffee_2fa_pending";
 
+/// Padrões Estritos OWASP / NIST para Interfaces Administrativas:
+/// - Absolute Lifetime: 2 horas (7200s)
+/// - Idle Inactivity Timeout: 30 minutos (1800s)
+/// - 2FA Challenge Window: 2 minutos (120s)
+const ADMIN_SESSION_ABSOLUTE_LIFETIME: u64 = 7200; // 2 horas
+const ADMIN_IDLE_TIMEOUT_SECONDS: i64 = 1800; // 30 minutos de inatividade
+const ADMIN_2FA_CHALLENGE_TIMEOUT: u64 = 120; // 2 minutos para desafio TOTP
+
 #[derive(Debug, Deserialize)]
 pub struct AdminLoginParams {
     pub email: String,
@@ -28,7 +36,7 @@ pub struct TotpVerifyParams {
     pub code: String,
 }
 
-/// Helper para obter o usuário admin autenticado a partir do cookie assinado ou PID
+/// Helper para obter o usuário admin autenticado e validar Idle Timeout
 async fn get_authenticated_admin(ctx: &AppContext, headers: &axum::http::HeaderMap) -> Option<users::Model> {
     let cookie_header = headers.get(header::COOKIE)?.to_str().ok()?;
     let token = cookie_header
@@ -48,11 +56,26 @@ async fn get_authenticated_admin(ctx: &AppContext, headers: &axum::http::HeaderM
         .ok()?;
 
     let user = users::Model::find_by_pid(&ctx.db, &claims.claims.pid).await.ok()?;
-    if user.is_master() {
-        Some(user)
-    } else {
-        None
+    if !user.is_master() {
+        return None;
     }
+
+    // OWASP Idle Timeout: Checa se excedeu 30 minutos desde a última requisição
+    let now = chrono::Utc::now();
+    if let Some(last_act) = user.last_activity_at {
+        let diff = now.signed_duration_since(last_act).num_seconds();
+        if diff > ADMIN_IDLE_TIMEOUT_SECONDS {
+            tracing::warn!(admin = user.email, idle_seconds = diff, "Sessão administrativa expirada por inatividade (Idle Timeout)");
+            return None;
+        }
+    }
+
+    // Atualiza last_activity_at para estender a janela de inatividade (Sliding Idle)
+    let mut active = user.clone().into_active_model();
+    active.last_activity_at = ActiveValue::set(Some(now.into()));
+    let _ = active.update(&ctx.db).await;
+
+    Some(user)
 }
 
 /// Helper para pegar ID do admin durante o desafio de 2FA
@@ -122,16 +145,16 @@ pub async fn login_action(
 
     // Se ainda não tem 2FA configurado, cria token temporário para setup
     if totp_record.as_ref().map(|t| t.is_verified).unwrap_or(false) {
-        // Gera token temporário de 5 minutos para o desafio 2FA
+        // OWASP: Desafio TOTP restrito a 2 minutos (120s)
         let mut claims = serde_json::Map::new();
         claims.insert("step".into(), "totp_challenge".into());
         let pending_token = loco_rs::auth::jwt::JWT::new(&jwt_config.secret)
-            .generate_token(300, user.pid.to_string(), claims)
+            .generate_token(ADMIN_2FA_CHALLENGE_TIMEOUT, user.pid.to_string(), claims)
             .map_err(|e| ModelError::Any(e.into()))?;
 
         let cookie = format!(
-            "{}={}; Path=/coffee; HttpOnly; SameSite=Lax; Max-Age=300",
-            COFFEE_PENDING_COOKIE, pending_token
+            "{}={}; Path=/coffee; HttpOnly; SameSite=Strict; Secure; Max-Age={}",
+            COFFEE_PENDING_COOKIE, pending_token, ADMIN_2FA_CHALLENGE_TIMEOUT
         );
 
         let mut res = Redirect::to("/coffee/verify-2fa").into_response();
@@ -141,15 +164,15 @@ pub async fn login_action(
         );
         Ok(res)
     } else {
-        // Redireciona para setup do primeiro 2FA
+        // Redireciona para setup do primeiro 2FA (5 minutos)
         let mut claims = serde_json::Map::new();
         claims.insert("step".into(), "totp_setup".into());
         let setup_token = loco_rs::auth::jwt::JWT::new(&jwt_config.secret)
-            .generate_token(600, user.pid.to_string(), claims)
+            .generate_token(300, user.pid.to_string(), claims)
             .map_err(|e| ModelError::Any(e.into()))?;
 
         let cookie = format!(
-            "{}={}; Path=/coffee; HttpOnly; SameSite=Lax; Max-Age=600",
+            "{}={}; Path=/coffee; HttpOnly; SameSite=Strict; Secure; Max-Age=300",
             COFFEE_PENDING_COOKIE, setup_token
         );
 
@@ -338,20 +361,25 @@ pub async fn verify_2fa_action(
         return Ok(Redirect::to("/coffee/verify-2fa?error=Codigo+incorreto+ou+expirado").into_response());
     }
 
-    // Código validado com sucesso! Emite cookie de sessão final
+    // Código validado com sucesso! Emite cookie de sessão final (OWASP: 2 horas de Absolute Lifetime)
     let jwt_config = ctx.config.get_jwt_config()?;
     let mut claims = serde_json::Map::new();
     claims.insert("role".into(), ROLE_MASTER.into());
     let session_jwt = loco_rs::auth::jwt::JWT::new(&jwt_config.secret)
-        .generate_token(86400, user.pid.to_string(), claims)
+        .generate_token(ADMIN_SESSION_ABSOLUTE_LIFETIME, user.pid.to_string(), claims)
         .map_err(|e| ModelError::Any(e.into()))?;
 
+    // Registra início da atividade (marco zero do Idle Timeout)
+    let mut active = user.into_active_model();
+    active.last_activity_at = ActiveValue::set(Some(chrono::Utc::now().into()));
+    let _ = active.update(&ctx.db).await;
+
     let session_cookie = format!(
-        "{}={}; Path=/coffee; HttpOnly; SameSite=Lax; Max-Age=86400",
-        COFFEE_COOKIE, session_jwt
+        "{}={}; Path=/coffee; HttpOnly; SameSite=Strict; Secure; Max-Age={}",
+        COFFEE_COOKIE, session_jwt, ADMIN_SESSION_ABSOLUTE_LIFETIME
     );
     let clear_pending = format!(
-        "{}=; Path=/coffee; HttpOnly; SameSite=Lax; Max-Age=0",
+        "{}=; Path=/coffee; HttpOnly; SameSite=Strict; Secure; Max-Age=0",
         COFFEE_PENDING_COOKIE
     );
 
@@ -657,7 +685,7 @@ pub async fn update_user_plan(
 /// GET /coffee/logout
 pub async fn logout(_headers: axum::http::HeaderMap) -> Result<Response> {
     let clear_session = format!(
-        "{}=; Path=/coffee; HttpOnly; SameSite=Lax; Max-Age=0",
+        "{}=; Path=/coffee; HttpOnly; SameSite=Strict; Secure; Max-Age=0",
         COFFEE_COOKIE
     );
     let mut res = Redirect::to("/coffee/login").into_response();
