@@ -1,0 +1,6 @@
+target/
+.git/
+*.sqlite*
+*.tar.gz
+node_modules/
+.user_uploaded/
