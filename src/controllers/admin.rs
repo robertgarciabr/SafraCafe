@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use totp_rs::{Algorithm, Secret, Totp};
 
 use crate::models::{
-    _entities::{admin_totp_secrets, users},
+    _entities::{admin_totp_secrets, farms, harvests, price_quotes, sales, users},
     users::{ROLE_MASTER, STATUS_APPROVED, STATUS_PENDING, STATUS_REJECTED},
 };
 
@@ -361,6 +361,8 @@ pub async fn verify_2fa_action(
     Ok(res)
 }
 
+
+
 #[derive(Serialize)]
 pub struct AdminUserView {
     pub id: i64,
@@ -368,7 +370,34 @@ pub struct AdminUserView {
     pub email: String,
     pub role: String,
     pub approval_status: String,
+    pub subscription_plan: String,
+    pub subscription_status: String,
+    pub failed_login_attempts: i64,
+    pub is_locked: bool,
     pub created_at: String,
+    pub farms_summary: String,
+    pub total_area_ha: f32,
+}
+
+#[derive(Serialize)]
+pub struct SecurityIncidentView {
+    pub id: i64,
+    pub name: String,
+    pub email: String,
+    pub failed_attempts: i64,
+    pub is_locked: bool,
+    pub locked_until: String,
+}
+
+#[derive(Serialize)]
+pub struct MacroMetrics {
+    pub total_farms_area: f32,
+    pub total_bags_harvested: i64,
+    pub total_bags_sold: i64,
+    pub total_revenue_brl: f32,
+    pub average_sale_price: f32,
+    pub conilon_quote: f32,
+    pub arabica_quote: f32,
 }
 
 /// GET /coffee/dashboard
@@ -386,15 +415,75 @@ pub async fn dashboard_view(
         .all(&ctx.db)
         .await?;
 
+    let all_farms = farms::Entity::find().all(&ctx.db).await?;
+    let all_harvests = harvests::Entity::find().all(&ctx.db).await?;
+    let all_sales = sales::Entity::find().all(&ctx.db).await?;
+
+    // Agregações Macroeconômicas do SaaS
+    let total_farms_area: f32 = all_farms.iter().map(|f| f.total_area).sum();
+    let total_bags_harvested: i64 = all_harvests.iter().filter_map(|h| h.bags_harvested).sum();
+    let total_bags_sold: i64 = all_sales.iter().map(|s| s.bags_sold).sum();
+    let total_revenue_brl: f32 = all_sales.iter().map(|s| s.bags_sold as f32 * s.price).sum();
+    let average_sale_price: f32 = if total_bags_sold > 0 {
+        total_revenue_brl / (total_bags_sold as f32)
+    } else {
+        0.0
+    };
+
+    // Cotações Mais Recentes
+    let conilon_quote = price_quotes::Entity::find()
+        .filter(price_quotes::Column::CoffeeType.eq("Conilon"))
+        .order_by_desc(price_quotes::Column::Date)
+        .one(&ctx.db)
+        .await?
+        .map(|q| q.price_per_bag)
+        .unwrap_or(0.0);
+
+    let arabica_quote = price_quotes::Entity::find()
+        .filter(price_quotes::Column::CoffeeType.eq("Arabica"))
+        .order_by_desc(price_quotes::Column::Date)
+        .one(&ctx.db)
+        .await?
+        .map(|q| q.price_per_bag)
+        .unwrap_or(0.0);
+
+    let metrics = MacroMetrics {
+        total_farms_area,
+        total_bags_harvested,
+        total_bags_sold,
+        total_revenue_brl,
+        average_sale_price,
+        conilon_quote,
+        arabica_quote,
+    };
+
     let mut pending_users = Vec::new();
     let mut approved_users = Vec::new();
+    let mut security_incidents = Vec::new();
+
+    let now = chrono::Utc::now();
 
     for u in all_users {
         let is_admin_user = u.role == ROLE_MASTER;
+        let is_locked = u.locked_until.map(|lu| lu > now).unwrap_or(false);
+
+        // Fazendas vinculadas a este produtor
+        let user_farms: Vec<_> = all_farms.iter().filter(|f| f.user_id == u.id).collect();
+        let user_area: f32 = user_farms.iter().map(|f| f.total_area).sum();
+        let farms_summary = if user_farms.is_empty() {
+            "Sem fazenda vinculada".to_string()
+        } else {
+            user_farms
+                .iter()
+                .map(|f| format!("{} ({})", f.name, f.municipality))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+
         let uv = AdminUserView {
             id: u.id,
-            name: u.name,
-            email: u.email,
+            name: u.name.clone(),
+            email: u.email.clone(),
             role: if is_admin_user { "Administrador Mestre".into() } else { "Produtor Rural".into() },
             approval_status: if u.approval_status == STATUS_APPROVED {
                 "Aprovado".into()
@@ -403,8 +492,34 @@ pub async fn dashboard_view(
             } else {
                 "Pendente".into()
             },
-            created_at: u.created_at.to_string(),
+            subscription_plan: match u.subscription_plan.as_str() {
+                "safra_pro" => "Safra Pro".into(),
+                "safra_enterprise" => "Cooperativa / Enterprise".into(),
+                _ => "Plano Gratuito (Trial)".into(),
+            },
+            subscription_status: match u.subscription_status.as_str() {
+                "active" => "Ativa".into(),
+                "past_due" => "Atrasada".into(),
+                "canceled" => "Cancelada".into(),
+                _ => "Ativa".into(),
+            },
+            failed_login_attempts: u.failed_login_attempts,
+            is_locked,
+            created_at: u.created_at.format("%d/%m/%Y %H:%M").to_string(),
+            farms_summary,
+            total_area_ha: user_area,
         };
+
+        if u.failed_login_attempts > 0 || is_locked {
+            security_incidents.push(SecurityIncidentView {
+                id: u.id,
+                name: u.name,
+                email: u.email,
+                failed_attempts: u.failed_login_attempts,
+                is_locked,
+                locked_until: u.locked_until.map(|lu| lu.format("%d/%m/%Y %H:%M").to_string()).unwrap_or_else(|| "-".into()),
+            });
+        }
 
         if u.approval_status == STATUS_PENDING {
             pending_users.push(uv);
@@ -421,8 +536,10 @@ pub async fn dashboard_view(
             "admin_email": admin.email,
             "pending_users": pending_users,
             "approved_users": approved_users,
+            "security_incidents": security_incidents,
             "pending_count": pending_users.len(),
             "approved_count": approved_users.len(),
+            "metrics": metrics,
         }),
     )
 }
@@ -467,6 +584,76 @@ pub async fn reject_user(
     Ok(Redirect::to("/coffee/dashboard").into_response())
 }
 
+/// POST /coffee/users/{id}/suspend
+pub async fn suspend_user(
+    State(ctx): State<AppContext>,
+    Path(id): Path<i64>,
+    headers: axum::http::HeaderMap,
+) -> Result<Response> {
+    let Some(admin) = get_authenticated_admin(&ctx, &headers).await else {
+        return Ok(Redirect::to("/coffee/login").into_response());
+    };
+
+    let user = users::Entity::find_by_id(id).one(&ctx.db).await?;
+    if let Some(user) = user {
+        let mut active = user.into_active_model();
+        active.approval_status = ActiveValue::set(STATUS_REJECTED.to_string());
+        active.update(&ctx.db).await?;
+        tracing::warn!(user_id = id, operator = admin.id, "Acesso do produtor suspenso");
+    }
+
+    Ok(Redirect::to("/coffee/dashboard").into_response())
+}
+
+/// POST /coffee/users/{id}/unlock
+pub async fn unlock_user(
+    State(ctx): State<AppContext>,
+    Path(id): Path<i64>,
+    headers: axum::http::HeaderMap,
+) -> Result<Response> {
+    let Some(admin) = get_authenticated_admin(&ctx, &headers).await else {
+        return Ok(Redirect::to("/coffee/login").into_response());
+    };
+
+    let user = users::Entity::find_by_id(id).one(&ctx.db).await?;
+    if let Some(user) = user {
+        let mut active = user.into_active_model();
+        active.failed_login_attempts = ActiveValue::set(0);
+        active.locked_until = ActiveValue::set(None);
+        active.update(&ctx.db).await?;
+        tracing::info!(user_id = id, operator = admin.id, "Conta do produtor desbloqueada manualmente");
+    }
+
+    Ok(Redirect::to("/coffee/dashboard").into_response())
+}
+
+/// POST /coffee/users/{id}/plan
+#[derive(Deserialize)]
+pub struct PlanUpdateParams {
+    pub plan: String,
+}
+
+pub async fn update_user_plan(
+    State(ctx): State<AppContext>,
+    Path(id): Path<i64>,
+    headers: axum::http::HeaderMap,
+    Form(params): Form<PlanUpdateParams>,
+) -> Result<Response> {
+    let Some(admin) = get_authenticated_admin(&ctx, &headers).await else {
+        return Ok(Redirect::to("/coffee/login").into_response());
+    };
+
+    let user = users::Entity::find_by_id(id).one(&ctx.db).await?;
+    if let Some(user) = user {
+        let mut active = user.into_active_model();
+        active.subscription_plan = ActiveValue::set(params.plan.clone());
+        active.update(&ctx.db).await?;
+        tracing::info!(user_id = id, operator = admin.id, plan = params.plan, "Plano de assinatura do produtor atualizado");
+    }
+
+    Ok(Redirect::to("/coffee/dashboard").into_response())
+}
+
 /// GET /coffee/logout
 pub async fn logout(_headers: axum::http::HeaderMap) -> Result<Response> {
     let clear_session = format!(
@@ -490,5 +677,8 @@ pub fn routes() -> Routes {
         .add("/dashboard", get(dashboard_view))
         .add("/users/{id}/approve", post(approve_user))
         .add("/users/{id}/reject", post(reject_user))
+        .add("/users/{id}/suspend", post(suspend_user))
+        .add("/users/{id}/unlock", post(unlock_user))
+        .add("/users/{id}/plan", post(update_user_plan))
         .add("/logout", get(logout))
 }

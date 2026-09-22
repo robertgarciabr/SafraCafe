@@ -36,6 +36,26 @@ pub struct Model {
     pub approval_status: String,
     pub approved_at: Option<DateTimeWithTimeZone>,
     pub approved_by_user_id: Option<i64>,
+    #[serde(default = "default_subscription_plan")]
+    pub subscription_plan: String,
+    #[serde(default = "default_subscription_status")]
+    pub subscription_status: String,
+    #[serde(default = "default_subscription_period")]
+    pub subscription_period: String,
+    pub subscription_expires_at: Option<DateTimeWithTimeZone>,
+    pub customer_external_id: Option<String>,
+}
+
+fn default_subscription_plan() -> String {
+    "free_tier".to_string()
+}
+
+fn default_subscription_status() -> String {
+    "active".to_string()
+}
+
+fn default_subscription_period() -> String {
+    "yearly".to_string()
 }
 
 fn default_role() -> String {
