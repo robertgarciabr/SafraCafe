@@ -156,7 +156,7 @@ def generate_pdf():
         [
             Paragraph("<b>Painel Stalwart</b><br/>(Admin Console)", body_style),
             Paragraph("https://mailadmin.ronaldohomeserver.com", code_style),
-            Paragraph("Gestão de contas, domínios e cotas.<br/><b>Usuário:</b> admin<br/><b>Senha Inicial:</b> m0jUgGEfmrNLz98Z", body_style)
+            Paragraph("Gestão de contas, domínios e cotas.<br/><b>Usuário:</b> admin<br/><b>Senha Ativa:</b> PkDAICmArd63nqBi", body_style)
         ],
         [
             Paragraph("<b>Webmail Roundcube</b><br/>(Interface Web)", body_style),
@@ -170,8 +170,8 @@ def generate_pdf():
         ],
         [
             Paragraph("<b>SMTP (Saída)</b>", body_style),
-            Paragraph("mail.ronaldohomeserver.com:587", code_style),
-            Paragraph("Envio autenticado via STARTTLS para aplicativos de correio externos.", body_style)
+            Paragraph("mail.ronaldohomeserver.com:587 / 465", code_style),
+            Paragraph("Envio autenticado via STARTTLS (587) ou SSL direto (465) para aplicativos externos.", body_style)
         ]
     ]
 
@@ -191,7 +191,7 @@ def generate_pdf():
     story.append(Paragraph("3. Passo a Passo: Criação de Novas Caixas Postais", h1_style))
     
     steps = [
-        ("Passo 1: Acesso ao Console Administrativo", "Abra <b>https://mailadmin.ronaldohomeserver.com</b> no navegador. Efetue o login com o usuário <code>admin</code> e a senha inicial <code>m0jUgGEfmrNLz98Z</code>."),
+        ("Passo 1: Acesso ao Console Administrativo", "Abra <b>https://mailadmin.ronaldohomeserver.com</b> no navegador. Efetue o login com o usuário <code>admin</code> e a senha ativa <code>PkDAICmArd63nqBi</code>."),
         ("Passo 2: Assistente de Primeiro Acesso", "No primeiro login, o Stalwart solicitará a confirmação do domínio primário (<b>ronaldohomeserver.com</b>) e a definição de uma senha mestre definitiva para o administrador."),
         ("Passo 3: Adicionar Nova Conta de E-mail", "No menu superior/lateral, navegue até <b>Directory</b> &gt; <b>Accounts</b> e clique no botão <b>Add Account</b>."),
         ("Passo 4: Configuração dos Dados da Conta", "Defina o endereço desejado (ex: <code>ronaldo@ronaldohomeserver.com</code> ou <code>contato@ronaldohomeserver.com</code>), o nome de exibição e uma senha forte."),
@@ -254,14 +254,13 @@ def generate_pdf():
 
     story.append(Spacer(1, 12))
 
-    # Caixa de Destaque de Segurança
     sec_notice = [
-        Paragraph("<b>Aviso de Segurança & Operações:</b>", ParagraphStyle('W', parent=body_bold, textColor=colors.HexColor('#991B1B'))),
+        Paragraph("<b>Aviso de Segurança, DNS & Operações:</b>", ParagraphStyle('W', parent=body_bold, textColor=colors.HexColor('#991B1B'))),
         Paragraph(
-            "• A porta 25 externa da Google Cloud Platform possui bloqueio de saída para proteção anti-spam. "
-            "Para envios a destinatários externos (Gmail/Outlook), configure o SMTP Relay (Smart Host) dentro do painel do Stalwart.<br/>"
-            "• Os dados das caixas postais estão mapeados no volume Docker <code>safracafe_mail_data</code> e são incluídos nas rotinas de backup periódico da VM.<br/>"
-            "• Mantenha as senhas das caixas postais com no mínimo 14 caracteres alfanuméricos.",
+            "• <b>Arquitetura de DNS Híbrida:</b> As zonas de DNS estão ativas e sincronizadas no Google Cloud DNS e no Cloudflare com registros A, MX e SPF (<code>v=spf1 ip4:35.199.88.67 ~all</code>).<br/>"
+            "• <b>Nuvem Cinza (DNS Only) em Correio:</b> Conforme o padrão RFC de e-mail, as portas IMAP/SMTP (<code>mail.ronaldohomeserver.com</code>) comunicam-se diretamente com o IP da VM GCP sem proxy reverso HTTP.<br/>"
+            "• <b>Relay SMTP Externo (GCP Porta 25):</b> Para envios a domínios rígidos externos (Gmail/Outlook), utilize a opção de Smart Host / Relay configurada dentro da interface do Stalwart.<br/>"
+            "• <b>Persistência & Backup:</b> Todas as mensagens e contas residem no volume Docker <code>safracafe_mail_data</code> e são preservadas nas rotinas de backup periódico da máquina virtual.",
             callout_text
         )
     ]
