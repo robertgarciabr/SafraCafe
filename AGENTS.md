@@ -113,6 +113,11 @@ cargo loco doctor           # check the environment
   - Provê auditoria de segurança anti-brute force em tempo real (exibição de falhas de senha consecutivas e botão de desbloqueio manual de contas).
   - Pavimenta o modelo comercial SaaS com colunas na tabela `users` (`subscription_plan`, `subscription_status`, `subscription_period`, `subscription_expires_at`, `customer_external_id`) permitindo upgrade/downgrade instantâneo de planos (Trial Gratuito, Safra Pro e Cooperativa/Enterprise).
   - O painel reside no mesmo binário monolítico com overhead e consumo de recursos ociosos estritamente zero, eliminando containers e bancos duplicados.
+- **Ciclo de Vida de Sessão Administrativa Padrão OWASP / NIST (`/coffee`)**:
+  - **Idle Timeout (Inatividade)**: 30 minutos (1800s) baseado na coluna `last_activity_at`. Requisições inativas além desse limite são deslogadas no backend com redirecionamento para o login.
+  - **Absolute Lifetime**: 2 horas (7200s). Nenhuma sessão administrativa pode exceder 2 horas, mesmo ativa, exigindo novo código 2FA do Microsoft Authenticator.
+  - **Janela de Desafio TOTP**: 2 minutos (120s) com token efêmero no cookie `coffee_2fa_pending`.
+  - **Cookie Hardening**: `HttpOnly; SameSite=Strict; Secure; Path=/coffee`. Cookies de sessão administrativa nunca trafegam em conexões não criptografadas e não podem ser lidos por JavaScript.
 
 
 
