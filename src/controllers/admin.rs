@@ -7,7 +7,7 @@ use loco_rs::controller::views::engine::TeraView;
 use loco_rs::prelude::*;
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
 use serde::{Deserialize, Serialize};
-use totp_rs::{Algorithm, Secret, Totp};
+use totp_rs::{Algorithm, Builder, Secret};
 
 use crate::models::{
     _entities::{admin_totp_secrets, farms, harvests, price_quotes, sales, users},
@@ -219,15 +219,16 @@ pub async fn setup_2fa_view(
     let secret = Secret::try_from_base32(&secret_base32)
         .map_err(|e| ModelError::Any(Box::new(std::io::Error::new(std::io::ErrorKind::Other, format!("{:?}", e)))))?;
 
-    let totp = Totp::new(
-        Algorithm::SHA1,
-        6,
-        1,
-        30,
-        secret.to_bytes().map_err(|e| ModelError::Any(Box::new(std::io::Error::new(std::io::ErrorKind::Other, format!("{:?}", e)))))?,
-        Some("SafraCafe".to_string()),
-        user.email.clone(),
-    ).map_err(|e| ModelError::Any(Box::new(std::io::Error::new(std::io::ErrorKind::Other, format!("{:?}", e)))))?;
+    let totp = Builder::new()
+        .with_algorithm(Algorithm::SHA1)
+        .with_digits(6)
+        .with_skew(1)
+        .with_step_duration(30)
+        .with_secret(secret)
+        .with_issuer(Some("SafraCafe"))
+        .with_account_name(user.email.clone())
+        .build()
+        .map_err(|e| ModelError::Any(Box::new(std::io::Error::new(std::io::ErrorKind::Other, format!("{:?}", e)))))?;
 
     let qr_png_base64 = totp.to_qr_base64().unwrap_or_default();
 
@@ -264,15 +265,16 @@ pub async fn setup_2fa_confirm(
     let secret = Secret::try_from_base32(&totp_record.secret_base32)
         .map_err(|e| ModelError::Any(Box::new(std::io::Error::new(std::io::ErrorKind::Other, format!("{:?}", e)))))?;
 
-    let totp = Totp::new(
-        Algorithm::SHA1,
-        6,
-        1,
-        30,
-        secret.to_bytes().map_err(|e| ModelError::Any(Box::new(std::io::Error::new(std::io::ErrorKind::Other, format!("{:?}", e)))))?,
-        Some("SafraCafe".to_string()),
-        user.email.clone(),
-    ).map_err(|e| ModelError::Any(Box::new(std::io::Error::new(std::io::ErrorKind::Other, format!("{:?}", e)))))?;
+    let totp = Builder::new()
+        .with_algorithm(Algorithm::SHA1)
+        .with_digits(6)
+        .with_skew(1)
+        .with_step_duration(30)
+        .with_secret(secret)
+        .with_issuer(Some("SafraCafe"))
+        .with_account_name(user.email.clone())
+        .build()
+        .map_err(|e| ModelError::Any(Box::new(std::io::Error::new(std::io::ErrorKind::Other, format!("{:?}", e)))))?;
 
     let code_clean = params.code.trim();
     if totp.check_current(code_clean).is_none() {
@@ -346,15 +348,16 @@ pub async fn verify_2fa_action(
     let secret = Secret::try_from_base32(&totp_record.secret_base32)
         .map_err(|e| ModelError::Any(Box::new(std::io::Error::new(std::io::ErrorKind::Other, format!("{:?}", e)))))?;
 
-    let totp = Totp::new(
-        Algorithm::SHA1,
-        6,
-        1,
-        30,
-        secret.to_bytes().map_err(|e| ModelError::Any(Box::new(std::io::Error::new(std::io::ErrorKind::Other, format!("{:?}", e)))))?,
-        Some("SafraCafe".to_string()),
-        user.email.clone(),
-    ).map_err(|e| ModelError::Any(Box::new(std::io::Error::new(std::io::ErrorKind::Other, format!("{:?}", e)))))?;
+    let totp = Builder::new()
+        .with_algorithm(Algorithm::SHA1)
+        .with_digits(6)
+        .with_skew(1)
+        .with_step_duration(30)
+        .with_secret(secret)
+        .with_issuer(Some("SafraCafe"))
+        .with_account_name(user.email.clone())
+        .build()
+        .map_err(|e| ModelError::Any(Box::new(std::io::Error::new(std::io::ErrorKind::Other, format!("{:?}", e)))))?;
 
     let code_clean = params.code.trim();
     if totp.check_current(code_clean).is_none() {
