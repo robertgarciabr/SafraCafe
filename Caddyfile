@@ -33,7 +33,11 @@ webmail.ronaldohomeserver.com {
 }
 
 mailadmin.ronaldohomeserver.com, mail.ronaldohomeserver.com {
-    reverse_proxy stalwart:8080
+    reverse_proxy https://stalwart:443 {
+        transport http {
+            tls_insecure_skip_verify
+        }
+    }
 
     encode gzip zstd
 
