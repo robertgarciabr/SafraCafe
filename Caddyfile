@@ -33,7 +33,7 @@ webmail.ronaldohomeserver.com {
 }
 
 mailadmin.ronaldohomeserver.com, mail.ronaldohomeserver.com {
-    reverse_proxy https://stalwart:443 {
+    reverse_proxy https://172.18.0.1:8443 {
         transport http {
             tls_insecure_skip_verify
         }

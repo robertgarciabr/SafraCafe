@@ -58,6 +58,7 @@ services:
       - "465:465"    # SMTPS (Envio com SSL direto)
       - "993:993"    # IMAPS (Acesso seguro às caixas postais para Apps Desktop/Mobile)
       - "4110:4110"  # Stalwart Web Admin Console (Gestão de caixas e domínios)
+      - "8443:443"   # Painel Admin HTTPS interno, exposto no host para o Caddy acessar via gateway (Stalwart so confia em conexoes vindas do gateway do Docker, nao de IPs de containers vizinhos na bridge)
     volumes:
       - mail_data:/opt/stalwart-mail
       - mail_config:/etc/stalwart
