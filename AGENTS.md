@@ -135,6 +135,8 @@ cargo loco doctor           # check the environment
 - **Rotina de Backup Atômico do Banco (SQLite WAL)**:
   - Script autônomo `/home/ronal/SafraCafe/scripts/backup_db.sh` executando `.backup` online via sqlite3 com compressão `gzip -9` e retenção de 14 dias em `/home/ronal/backups/safracafe`.
   - Agendado via cron/systemd-timer diário às 03:00 da manhã.
+- **Política de Rotação de Logs do Docker (Prevenção de Esgotamento de Disco)**:
+  - Configurado `/etc/docker/daemon.json` com `log-driver: json-file` limitado estritamente a `max-size: 50m` e `max-file: 3`. Previne que containers em loop de log ou falhas esgotem os 30GB de SSD da VM (`No space left on device`).
 
 ### 2. Zona de DNS & Borda de Segurança (Google Cloud DNS + Cloudflare CDN)
 - **Registrador Oficial**: Google Cloud Domains (`ronaldohomeserver.com`)
