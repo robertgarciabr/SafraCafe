@@ -1,3 +1,5 @@
+name: safracafe-saas
+
 services:
   caddy:
     image: caddy:2-alpine
@@ -15,7 +17,7 @@ services:
       - saasnet
 
   safracafe:
-    build: .
+    image: safracafe-safracafe:latest
     restart: always
     environment:
       - LOCO_ENV=production

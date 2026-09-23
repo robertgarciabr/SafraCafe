@@ -1,7 +1,3 @@
-{
-    auto_https off
-}
-
 webmail.ronaldohomeserver.com {
     tls internal
 

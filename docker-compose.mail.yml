@@ -1,3 +1,5 @@
+name: safracafe-mail
+
 services:
   caddy-mail:
     image: caddy:2-alpine
