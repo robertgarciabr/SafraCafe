@@ -57,12 +57,14 @@ services:
       - "465:465"    # SMTPS (Envio com SSL direto)
       - "993:993"    # IMAPS (Acesso seguro às caixas postais para Apps Desktop/Mobile)
       - "4110:4110"  # Stalwart Web Admin Console (Gestão de caixas e domínios)
+      - "8443:443"   # Stalwart WebUI HTTPS via Host Gateway
     volumes:
       - mail_data:/opt/stalwart-mail
       - mail_config:/etc/stalwart
       - mail_db:/var/lib/stalwart
     environment:
       - STALWART_HOSTNAME=mail.ronaldohomeserver.com
+      - STALWART_LOG_LEVEL=trace
 
 volumes:
   caddy_data:

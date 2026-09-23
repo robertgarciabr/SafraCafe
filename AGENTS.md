@@ -118,7 +118,10 @@ cargo loco doctor           # check the environment
   - **Idle Timeout (Inatividade)**: 30 minutos (1800s) baseado na coluna `last_activity_at`. Requisições inativas além desse limite são deslogadas no backend com redirecionamento para o login.
   - **Absolute Lifetime**: 2 horas (7200s). Nenhuma sessão administrativa pode exceder 2 horas, mesmo ativa, exigindo novo código 2FA do Microsoft Authenticator.
   - **Janela de Desafio TOTP**: 2 minutos (120s) com token efêmero no cookie `coffee_2fa_pending`.
-  - **Proibição Estrita de Versionamento de Manuais com Secrets no Git**: É terminantemente PROIBIDO commitar e dar push em arquivos (mesmo scripts de geração de PDF ou relatórios compilados em `.pdf`) que contenham senhas mestres, tokens de bootstrap, credenciais temporárias ou dados sensíveis de infraestrutura. Tais manuais operacionais devem ser gerados e mantidos estritamente em ambiente LOCAL do operador, incluídos obrigatoriamente no `.gitignore` (`*.pdf`, `generate_*_pdf.py`). Caso um secret seja acidentalmente commitado, a credencial deve ser imediatamente invalidada/rotacionada no servidor e o arquivo desvinculado do índice do Git com `git rm --cached`.
+- **Arquitetura de Rede do Stalwart Mail Server & Proxy Reverso (Caddy)**:
+  - O Stalwart em modo de produção escuta sua interface web (WebUI / Admin) na porta **`443`** com TLS (certificado interno).
+  - Devido à política de segurança de rede do Stalwart configurada durante o setup inicial (que rejeita conexões de IPs de containers vizinhos na bridge Docker por falta de Proxy Protocol), a integração limpa e soberana com o Caddy é feita mapeando a porta HTTPS do Stalwart no host (`"8443:443"`) e configurando o Caddy com `reverse_proxy https://172.18.0.1:8443 { transport http { tls_insecure_skip_verify } }`. A requisição chega ao Stalwart através do Gateway da rede (`172.18.0.1`), que é a origem confiável reconhecida pelo servidor, retornando **HTTP 200 OK** sem necessidade de intermediários ou túneis locais.
+
 
 
 
