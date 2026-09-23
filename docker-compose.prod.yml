@@ -35,8 +35,8 @@ services:
     image: roundcube/roundcubemail:latest
     restart: always
     environment:
-      - ROUNDCUBEMAIL_DEFAULT_HOST=stalwart
-      - ROUNDCUBEMAIL_DEFAULT_PORT=143
+      - ROUNDCUBEMAIL_DEFAULT_HOST=ssl://stalwart
+      - ROUNDCUBEMAIL_DEFAULT_PORT=993
       - ROUNDCUBEMAIL_SMTP_SERVER=stalwart
       - ROUNDCUBEMAIL_SMTP_PORT=587
       - ROUNDCUBEMAIL_UPLOAD_MAX_FILESIZE=25M
