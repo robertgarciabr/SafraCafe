@@ -9,11 +9,12 @@ use crate::{
 };
 use axum::http::HeaderMap;
 use loco_rs::{environment::Environment, prelude::*};
+use parking_lot::Mutex;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
-    sync::{Mutex, OnceLock},
+    sync::OnceLock,
     time::Instant,
 };
 
@@ -30,7 +31,7 @@ static LOGIN_RATE_LIMITER: OnceLock<Mutex<HashMap<String, (u32, Instant)>>> = On
 
 fn check_rate_limit(ip: &str, max_attempts: u32, window_secs: u64) -> bool {
     let limiter = LOGIN_RATE_LIMITER.get_or_init(|| Mutex::new(HashMap::new()));
-    let mut map = limiter.lock().unwrap();
+    let mut map = limiter.lock();
     let now = Instant::now();
 
     let entry = map.entry(ip.to_string()).or_insert((0, now));

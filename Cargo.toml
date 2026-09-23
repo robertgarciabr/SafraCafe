@@ -51,6 +51,7 @@ unic-langid = { version = "0.9" }
 axum-extra = { version = "0.10", features = ["form"] }
 tera = "2.4.0"
 totp-rs = { version = "6.0.0", features = ["qr", "gen_secret"] }
+parking_lot = "0.12.5"
 
 [[bin]]
 name = "safracafe-cli"

@@ -4394,6 +4394,7 @@ dependencies = [
  "insta",
  "loco-rs",
  "migration",
+ "parking_lot",
  "regex",
  "reqwest",
  "rstest",
