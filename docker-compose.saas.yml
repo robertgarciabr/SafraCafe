@@ -28,7 +28,7 @@ services:
       - DATABASE_URL=sqlite:///usr/app/data/safracafe_production.sqlite?mode=rwc
       - JWT_SECRET=${JWT_SECRET}
       - LOG_LEVEL=info
-      - MAILER_STUB=true
+      - SMTP_PASSWORD=${SMTP_PASSWORD}
       - DB_AUTO_MIGRATE=true
     volumes:
       - app_data:/usr/app/data

@@ -78,13 +78,18 @@ workers:
   
 
 # Mailer Configuration.
+# SMTP relay via o Stalwart local (mesma VM), que por sua vez roteia a entrega
+# final via Gmail (GCP bloqueia SMTP direto de saida na porta 25).
 mailer:
-  stub: true
+  stub: <%= get_env(name="MAILER_STUB", default="false") %>
   smtp:
-    enable: false
-    host: localhost
-    port: 587
-    secure: true
+    enable: true
+    host: <%= get_env(name="SMTP_HOST", default="172.18.0.1") %>
+    port: 465
+    tls: implicit
+    auth:
+      user: <%= get_env(name="SMTP_USER", default="admin@ronaldohomeserver.com") %>
+      password: <%= get_env(name="SMTP_PASSWORD") %>
     # Override the SMTP hello name (default is the machine's hostname)
     # hello_name:
 
