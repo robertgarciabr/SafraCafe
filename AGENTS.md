@@ -70,7 +70,7 @@ cargo loco doctor           # check the environment
   - Roteamento por dominio (`webmail`/`mailadmin`/`mail` -> porta 9443) e feito por uma **Origin Rule no Cloudflare** (Rules > Origin Rules, `action: route`, `origin.port`), nao por Caddy/SNI-router local. Testado e funcional no plano Free do Cloudflare.
   - Porta 9443 exige regra de firewall GCP dedicada (`allow-mail-caddy-9443`), restrita aos ranges oficiais de IP do Cloudflare (https://www.cloudflare.com/ips-v4), nunca `0.0.0.0/0` — só o Cloudflare deve alcançar essa porta.
   - `Caddyfile.mail` usa `tls internal` (certificado autoassinado do proprio Caddy) em vez de Let's Encrypt, pois o Cloudflare em modo "Full" SSL nao valida o certificado de origem — evita conflito de porta 80 para ACME com o Caddy do SaaS.
-  - Arquivos antigos (`docker-compose.prod.yml`, `Caddyfile`) preservados como `.deprecated`, nunca apagados.
+  - Arquivos antigos (`docker-compose.prod.yml`, `Caddyfile`) e backups pontuais (`.bak`, `.bak2`, `.bak3`) foram removidos do servidor e do repositório apos a migracao ser validada em producao; `git log` preserva o historico caso seja necessario consultar o estado anterior.
 - **CRITICO: `name:` de Projeto Obrigatorio em Compose Files Multiplos no Mesmo Diretorio**: Quando dois `docker-compose.*.yml` coexistem no mesmo diretorio SEM um campo `name:` explicito no topo do arquivo, o Docker Compose usa o nome do diretorio como project name para AMBOS (ex: "safracafe"), gerando containers com o MESMO nome (`safracafe-roundcube-1`) em ambos. Isso e catastrofico: rodar `docker compose -f arquivo-A.yml down` remove containers que na verdade pertencem ao stack B, por colisao de nome — foi o que aconteceu ao migrar o SaaS pro compose novo, derrubando acidentalmente o Roundcube/Stalwart do stack de mail que estava rodando havia minutos. SEMPRE declare `name: <nome-unico>` no topo de cada compose file quando mais de um stack roda no mesmo diretorio/servidor.
 - **CRITICO: NUNCA use `build: .` num `docker-compose.yml` novo/renomeado na VM de producao**: Um `docker-compose.saas.yml` novo com `build: .` (mesmo com o mesmo Dockerfile de sempre) faz o Docker rebuildar a imagem do ZERO com um nome de imagem diferente (baseado no novo project name), ignorando a imagem ja compilada existente — disparando o build Rust release completo (45-55min na VM `e2-small`, ja documentado). Sempre reaproveite a imagem ja existente via `image: <nome-da-imagem-ja-compilada>:latest` (verificar com `docker images`) em vez de `build: .`, exceto quando o codigo realmente mudou e um novo build e intencional (nesse caso, buildar local e transferir via `docker save | ssh`, conforme o padrao ja documentado de Deploy Soberano).
 - **Backup Preventivo Antes de Qualquer Operacao Destrutiva em Volumes de Producao**: Antes de parar/remover containers que montam volumes com dados reais (contas de e-mail, mensagens, configs), sempre rodar um backup pontual via `docker run --rm -v <volume>:/data -v <dir-host>:/backup alpine tar czf /backup/<nome>.tar.gz -C /data .` para CADA volume envolvido, mesmo que a operacao pareça segura (parar container nao apaga volume, mas erros de execucao podem). Isso deve ser feito ANTES de iniciar a operacao, nao depois de o usuario perguntar "vc fez backup?".
@@ -110,7 +110,7 @@ cargo loco doctor           # check the environment
 - **Menu Superior Responsivo & Agrupamento Tático**: Para prevenir quebras de layout em telas de smartphones ou tablets no modo retrato, os links de navegação são agrupados em dropdowns semânticos (`Manejo & Safras`, `Finanças & Vendas`, `Inteligência & Fiscal`) com menu lateral off-canvas (hamburger) para resoluções mobile (`max-w-7xl` com drawer responsivo).
 - **Recriação Resiliente de Tabelas em Migrations SQLite**: Migrations que recriam tabelas (`CREATE TABLE ..._new` seguido de `INSERT INTO ... SELECT`, `DROP TABLE` e `RENAME TO`) DEVEM verificar previamente a existência da tabela original com `m.has_table("...")`. Isso evita falhas de boot como `no such table` em novos deployments limpos ou reinicializações após interrupção parcial de transação.
 - **Deploy em Produção GCP com Caddy & Let's Encrypt**:
-  - A stack de produção utiliza `docker-compose.prod.yml` com dois serviços: `caddy` (reverse proxy com SSL/TLS automático ACME) e `safracafe` (binário compilado em release sob `debian:trixie-slim`).
+  - A stack de produção do SaaS utiliza `docker-compose.saas.yml` (projeto `safracafe-saas`) com dois serviços: `caddy` (reverse proxy com SSL/TLS automático ACME) e `safracafe` (binário compilado em release sob `debian:trixie-slim`). Ver **"Arquitetura Sovereign com Dois Stacks Docker Isolados"** acima para a separação completa SaaS x Mail+Web.
   - O runtime do container deve casar com a versão do GLIBC (`trixie-slim` para `GLIBC_2.39+`).
   - Subdomínio primário oficial: `https://safracafe.ronaldohomeserver.com` (com `https://cafe.ronaldohomeserver.com` mantido como alias no Caddy).
   - O Caddyfile roteia ambas as entradas diretamente para a porta interna 8080 do container backend.
@@ -188,8 +188,8 @@ cargo loco doctor           # check the environment
   - **Versão Mínima TLS**: `TLS 1.2`.
 
 ### 3. Roteador de Borda & Proxy Reverso (Caddy)
-- **Container**: `caddy:2-alpine` declarado em `docker-compose.prod.yml`.
-- **Portas Expostas**: `80` (HTTP) e `443` (HTTPS/QUIC).
+- **Container**: `caddy:2-alpine` declarado em `docker-compose.saas.yml` (projeto `safracafe-saas`, container `safracafe-saas-caddy-1`). Existe um SEGUNDO Caddy independente (`caddy-mail`, projeto `safracafe-mail`) para os domínios de e-mail — ver **"Arquitetura Sovereign com Dois Stacks Docker Isolados"**.
+- **Portas Expostas**: `80` (HTTP) e `443` (HTTPS/QUIC) — exclusivas do SaaS.
 - **Certificados SSL/TLS**: Gestão 100% automática via protocolo ACME (**Let's Encrypt / ZeroSSL**) para `safracafe.ronaldohomeserver.com` e `cafe.ronaldohomeserver.com`.
 - **Regras do Caddyfile**:
   ```caddy
@@ -218,7 +218,7 @@ cargo loco doctor           # check the environment
   - `debian:trixie-slim` para a imagem runtime de entrega, minimizando a superfície de ataque e garantindo compatibilidade com GLIBC 2.39+.
 - **Hardening de Segurança**: Execução com usuário sem privilégios `appuser:safracafe` (UID/GID 10001), eliminando risco de container escape para root.
 - **Persistência de Dados**: Volume nomeado `app_data` mapeado em `/usr/app/data`, persistindo o banco SQLite `safracafe_production.sqlite`.
-- **Variáveis de Ambiente Ativas (`docker-compose.prod.yml`)**:
+- **Variáveis de Ambiente Ativas (`docker-compose.saas.yml`)**:
   - `LOCO_ENV=production`
   - `PORT=8080`
   - `BINDING=0.0.0.0`
@@ -229,14 +229,21 @@ cargo loco doctor           # check the environment
   - `DB_AUTO_MIGRATE=true`
 
 ### 5. Procedimentos Operacionais via Terminal (CLI)
+**Importante**: `/home/ronal/SafraCafe` no servidor NÃO é um repositório git (foi deployado por cópia direta de arquivos, não clone) — `git pull` lá dentro falha com `fatal: not a git repository`. Arquivos alterados localmente precisam ser copiados via `scp` e depois movidos com `sudo cp`/`sudo chown ronaldo:ronaldo` para dentro de `/home/ronal/SafraCafe`. SSH usa OS Login permanente (usuário `segadreammilestone_gmail_com`, chave `C:\Users\ronal\.ssh\google_compute_engine`), não a chave antiga `ronal`/`ronaldo`.
+
 Para atualizar o ambiente produtivo a partir da máquina local:
 ```powershell
-# 1. Conexão e deploy completo (Pull do Git + Rebuild do Docker)
-& "C:\Users\ronal\AppData\Local\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.cmd" compute ssh homeserver --zone=southamerica-east1-a --command="cd /home/ronal/SafraCafe && git pull origin main && sudo docker compose -f docker-compose.prod.yml up -d --build"
+# 1. Inspeção de containers em execução (ambos os stacks)
+& "C:\Users\ronal\AppData\Local\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.cmd" compute ssh homeserver --zone=southamerica-east1-a --command="sudo docker ps --format 'table {{.Names}}\t{{.Status}}'"
 
-# 2. Inspeção de containers em execução
-& "C:\Users\ronal\AppData\Local\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.cmd" compute ssh homeserver --zone=southamerica-east1-a --command="sudo docker ps"
+# 2. Consulta de logs em tempo real do SaaS
+& "C:\Users\ronal\AppData\Local\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.cmd" compute ssh homeserver --zone=southamerica-east1-a --command="sudo docker logs --tail 50 -f safracafe-saas-safracafe-1"
 
-# 3. Consulta de logs em tempo real
-& "C:\Users\ronal\AppData\Local\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.cmd" compute ssh homeserver --zone=southamerica-east1-a --command="sudo docker logs --tail 50 -f safracafe-safracafe-1"
+# 3. Reiniciar apenas o stack do SaaS (sem afetar e-mail), reaproveitando a imagem ja compilada — NUNCA use --build aqui (dispara rebuild Rust completo de 45-55min)
+& "C:\Users\ronal\AppData\Local\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.cmd" compute ssh homeserver --zone=southamerica-east1-a --command="cd /home/ronal/SafraCafe && sudo docker compose -f docker-compose.saas.yml up -d"
+
+# 4. Reiniciar apenas o stack de e-mail/web (sem afetar o SaaS)
+& "C:\Users\ronal\AppData\Local\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.cmd" compute ssh homeserver --zone=southamerica-east1-a --command="cd /home/ronal/SafraCafe && sudo docker compose -f docker-compose.mail.yml up -d"
 ```
+
+Para deploy de uma nova versão do binário (mudança de código Rust), seguir o **Padrão Mandatório de Deploy Soberano** documentado abaixo (build local + `docker save | ssh`), nunca `build: .` direto na VM.
