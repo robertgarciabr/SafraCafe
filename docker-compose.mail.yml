@@ -1,0 +1,78 @@
+services:
+  caddy-mail:
+    image: caddy:2-alpine
+    restart: always
+    ports:
+      - "9443:443"
+    volumes:
+      - ./Caddyfile.mail:/etc/caddy/Caddyfile:ro
+      - caddy_mail_data:/data
+      - caddy_mail_config:/config
+    depends_on:
+      - roundcube
+      - stalwart
+    networks:
+      - mailnet
+
+  roundcube:
+    image: roundcube/roundcubemail:latest
+    restart: always
+    environment:
+      - ROUNDCUBEMAIL_DEFAULT_HOST=ssl://stalwart
+      - ROUNDCUBEMAIL_DEFAULT_PORT=993
+      - ROUNDCUBEMAIL_SMTP_SERVER=stalwart
+      - ROUNDCUBEMAIL_SMTP_PORT=587
+      - ROUNDCUBEMAIL_UPLOAD_MAX_FILESIZE=25M
+    volumes:
+      - roundcube_db:/var/roundcube/db
+      - roundcube_config:/var/roundcube/config
+      - ./roundcube/zz-internal-tls.php:/var/roundcube/config/zz-internal-tls.php:ro
+    depends_on:
+      - stalwart
+    expose:
+      - "80"
+    networks:
+      - mailnet
+
+  stalwart:
+    image: stalwartlabs/stalwart:latest
+    restart: always
+    ports:
+      - "25:25"      # SMTP Inbound (Recebimento de e-mails de outros provedores)
+      - "587:587"    # Submission (Envio autenticado TLS via Thunderbird/Desktop/Roundcube)
+      - "465:465"    # SMTPS (Envio com SSL direto)
+      - "993:993"    # IMAPS (Acesso seguro às caixas postais para Apps Desktop/Mobile)
+      - "4110:4110"  # Stalwart Web Admin Console (Gestão de caixas e domínios)
+      - "8443:443"   # Painel Admin HTTPS interno, exposto no host para o Caddy acessar via gateway (Stalwart so confia em conexoes vindas do gateway do Docker, nao de IPs de containers vizinhos na bridge)
+    volumes:
+      - mail_data:/opt/stalwart-mail
+      - mail_config:/etc/stalwart
+      - mail_db:/var/lib/stalwart
+    environment:
+      - STALWART_HOSTNAME=mail.ronaldohomeserver.com
+      - STALWART_LOG_LEVEL=trace
+    networks:
+      - mailnet
+
+networks:
+  mailnet:
+    name: mailnet
+
+volumes:
+  caddy_mail_data:
+  caddy_mail_config:
+  mail_data:
+    external: true
+    name: safracafe_mail_data
+  mail_config:
+    external: true
+    name: safracafe_mail_config
+  mail_db:
+    external: true
+    name: safracafe_mail_db
+  roundcube_db:
+    external: true
+    name: safracafe_roundcube_db
+  roundcube_config:
+    external: true
+    name: safracafe_roundcube_config

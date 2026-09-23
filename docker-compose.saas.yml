@@ -1,0 +1,51 @@
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile.saas:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - safracafe
+    networks:
+      - saasnet
+
+  safracafe:
+    build: .
+    restart: always
+    environment:
+      - LOCO_ENV=production
+      - PORT=8080
+      - BINDING=0.0.0.0
+      - HOST=https://safracafe.ronaldohomeserver.com
+      - CORS_ALLOWED_ORIGIN=https://safracafe.ronaldohomeserver.com
+      - DATABASE_URL=sqlite:///usr/app/data/safracafe_production.sqlite?mode=rwc
+      - JWT_SECRET=${JWT_SECRET}
+      - LOG_LEVEL=info
+      - MAILER_STUB=true
+      - DB_AUTO_MIGRATE=true
+    volumes:
+      - app_data:/usr/app/data
+    expose:
+      - "8080"
+    networks:
+      - saasnet
+
+networks:
+  saasnet:
+    name: saasnet
+
+volumes:
+  caddy_data:
+    external: true
+    name: safracafe_caddy_data
+  caddy_config:
+    external: true
+    name: safracafe_caddy_config
+  app_data:
+    external: true
+    name: safracafe_app_data

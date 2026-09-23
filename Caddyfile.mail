@@ -1,0 +1,42 @@
+{
+    auto_https off
+}
+
+webmail.ronaldohomeserver.com {
+    tls internal
+
+    reverse_proxy roundcube:80
+
+    encode gzip zstd
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Frame-Options "SAMEORIGIN"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -x-powered-by
+        -via
+        -server
+    }
+}
+
+mailadmin.ronaldohomeserver.com, mail.ronaldohomeserver.com {
+    tls internal
+
+    reverse_proxy https://172.19.0.1:8443 {
+        transport http {
+            tls_insecure_skip_verify
+        }
+    }
+
+    encode gzip zstd
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -x-powered-by
+        -via
+        -server
+    }
+}
