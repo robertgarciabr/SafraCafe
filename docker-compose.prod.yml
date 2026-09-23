@@ -43,6 +43,7 @@ services:
     volumes:
       - roundcube_db:/var/roundcube/db
       - roundcube_config:/var/roundcube/config
+      - ./roundcube/zz-internal-tls.php:/var/roundcube/config/zz-internal-tls.php:ro
     depends_on:
       - stalwart
     expose:
