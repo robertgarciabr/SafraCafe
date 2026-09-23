@@ -7,11 +7,24 @@ WORKDIR /usr/src/app
 RUN apt-get update && \
     apt-get install -y pkg-config libssl-dev libsqlite3-dev build-essential
 
-# Copia os arquivos
-COPY . .
+# Cache de dependências: copia só os manifestos primeiro e builda com
+# código-fonte fake, pra que o Docker reaproveite essa camada (todas as
+# dependências já compiladas) em builds futuros onde só o código muda,
+# sem precisar recompilar tudo do zero (45-55min numa VM e2-small).
+COPY Cargo.toml Cargo.lock ./
+COPY migration/Cargo.toml ./migration/Cargo.toml
+RUN mkdir -p src/bin migration/src && \
+    echo "fn main() {}" > src/bin/main.rs && \
+    echo "" > src/lib.rs && \
+    echo "" > migration/src/lib.rs && \
+    cargo build --release && \
+    rm -rf src migration/src
 
-# Compila para release
-RUN cargo build --release
+# Agora copia o código real e compila de verdade. Só essa camada invalida
+# quando o código muda; as dependências acima ficam cacheadas.
+COPY . .
+RUN touch src/lib.rs src/bin/main.rs migration/src/lib.rs && \
+    cargo build --release
 
 # Etapa 2: Runtime
 FROM debian:trixie-slim
