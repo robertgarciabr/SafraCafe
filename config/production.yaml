@@ -84,7 +84,7 @@ mailer:
   stub: <%= get_env(name="MAILER_STUB", default="false") %>
   smtp:
     enable: true
-    host: <%= get_env(name="SMTP_HOST", default="172.18.0.1") %>
+    host: <%= get_env(name="SMTP_HOST", default="mail.ronaldohomeserver.com") %>
     port: 465
     tls: implicit
     auth:

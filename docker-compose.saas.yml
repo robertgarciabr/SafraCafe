@@ -36,6 +36,11 @@ services:
       - "8080"
     networks:
       - saasnet
+    extra_hosts:
+      # Resolve o hostname real do Stalwart pro gateway da rede, mantendo o
+      # hostname (nao o IP) na conexao SMTP - necessario pro verify_hostname
+      # do rustls bater com o SAN do certificado (*.ronaldohomeserver.com).
+      - "mail.ronaldohomeserver.com:172.18.0.1"
 
 networks:
   saasnet:
