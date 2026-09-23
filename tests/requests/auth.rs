@@ -55,7 +55,11 @@ async fn can_register() {
         assert_debug_snapshot!((saved_user.email, saved_user.name));
 
         let deliveries = ctx.mailer.unwrap().deliveries();
-        assert_eq!(deliveries.count, 1, "Exactly one email should be sent");
+        assert_eq!(
+            deliveries.count,
+            2,
+            "Welcome email + admin registration notice should be sent"
+        );
 
         // with_settings!({
         //     filters => cleanup_email()
@@ -290,7 +294,11 @@ async fn can_reset_password() {
         );
 
         let deliveries = ctx.mailer.unwrap().deliveries();
-        assert_eq!(deliveries.count, 2, "Exactly one email should be sent");
+        assert_eq!(
+            deliveries.count,
+            3,
+            "Welcome + admin registration notice + password reset email should be sent"
+        );
         // with_settings!({
         //     filters => cleanup_email()
         // }, {
@@ -365,8 +373,8 @@ async fn can_resend_verification_email() {
         let deliveries = ctx.mailer.unwrap().deliveries();
 
         assert_eq!(
-            deliveries.count, 2,
-            "Two emails should have been sent: welcome and re-verification"
+            deliveries.count, 3,
+            "Three emails should have been sent: welcome, admin registration notice, and re-verification"
         );
 
         let user = users::Model::find_by_email(&ctx.db, email)
@@ -420,8 +428,8 @@ async fn cannot_resend_email_if_already_verified() {
 
         let deliveries = ctx.mailer.unwrap().deliveries();
         assert_eq!(
-            deliveries.count, 1,
-            "Only the original welcome email should be sent"
+            deliveries.count, 2,
+            "Only the original welcome and admin registration notice emails should be sent"
         );
     })
     .await;

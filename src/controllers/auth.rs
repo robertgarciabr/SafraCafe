@@ -72,8 +72,9 @@ pub struct ResendVerificationParams {
     pub email: String,
 }
 
-/// Register function creates a new user with the given parameters and sends a
-/// welcome email to the user
+/// Register function creates a new user with the given parameters, sends a
+/// welcome email to the user, and notifies the admin that a new registration
+/// is awaiting approval
 #[debug_handler]
 async fn register(
     State(ctx): State<AppContext>,
@@ -99,6 +100,7 @@ async fn register(
         .await?;
 
     AuthMailer::send_welcome(&ctx, &user).await?;
+    AuthMailer::send_new_registration_notice(&ctx, &user).await?;
 
     format::json(())
 }

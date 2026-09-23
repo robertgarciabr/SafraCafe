@@ -8,6 +8,10 @@ use crate::models::users;
 
 static welcome: Dir<'_> = include_dir!("src/mailers/auth/welcome");
 static forgot: Dir<'_> = include_dir!("src/mailers/auth/forgot");
+static new_registration: Dir<'_> = include_dir!("src/mailers/auth/new_registration");
+
+/// E-mail que recebe o aviso de novos cadastros aguardando aprovação
+pub const REGISTRATION_NOTICE_EMAIL: &str = "ronaldo@ronaldohomeserver.com";
 
 #[allow(clippy::module_name_repetitions)]
 pub struct AuthMailer {}
@@ -51,6 +55,30 @@ impl AuthMailer {
                 locals: json!({
                   "name": user.name,
                   "resetToken": user.reset_token,
+                  "host": ctx.config.server.full_url()
+                }),
+                ..Default::default()
+            },
+        )
+        .await?;
+
+        Ok(())
+    }
+
+    /// Avisa o administrador que um novo produtor se cadastrou e aguarda aprovação
+    ///
+    /// # Errors
+    ///
+    /// When email sending is failed
+    pub async fn send_new_registration_notice(ctx: &AppContext, user: &users::Model) -> Result<()> {
+        Self::mail_template(
+            ctx,
+            &new_registration,
+            mailer::Args {
+                to: REGISTRATION_NOTICE_EMAIL.to_string(),
+                locals: json!({
+                  "name": user.name,
+                  "email": user.email,
                   "host": ctx.config.server.full_url()
                 }),
                 ..Default::default()
