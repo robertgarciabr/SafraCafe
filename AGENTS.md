@@ -53,6 +53,7 @@ cargo loco doctor           # check the environment
 - Docs: https://loco.rs/docs
 
 ## Regras de Workflow (Rigidez Tática)
+- **Comunicação Prévia Mandatória (O Quê, Quando e Por Quê)**: É terminantemente PROIBIDO sair executando comandos, diagnósticos ou alterações sem antes explicar de forma explícita e clara para o usuário exatamente: (1) **O que** vai ser feito, (2) **Quando / Em que ordem**, e (3) **Por que** essa ação é necessária. A explicação DEVE anteceder qualquer execução, NUNCA ser deixada para o final.
 - **Zero Achismo & Test-Driven**: A cada modificação de backend ou frontend, por mínima que seja, execute testes de regressão automatizados imediatamente (`cargo test`).
 - **Sync Visual**: Nunca instrua o usuário a abrir o Localhost ou testar o app na interface visual ANTES que 100% da compilação e dos testes de retaguarda estejam finalizados com laudo de sucesso (PASS). Aguarde ativamente a confirmação no terminal.
 - **Zero Confiança no Frontend (Backend Authority)**: NUNCA confie em validação, temporizador, expiração, role, id ou sanitização executada exclusivamente no frontend/cliente. Toda regra de negócio, autorização, autenticação, controle de inatividade e ciclo de vida de sessão DEVE ser garantida e imposta pelo backend (Rust/Loco/DB). O frontend serve estritamente para UX.
