@@ -13,6 +13,10 @@ static new_registration: Dir<'_> = include_dir!("src/mailers/auth/new_registrati
 /// E-mail que recebe o aviso de novos cadastros aguardando aprovação
 pub const REGISTRATION_NOTICE_EMAIL: &str = "ronaldo@ronaldohomeserver.com";
 
+/// Remetente autorizado no Stalwart (a conta autenticada via SMTP). O padrão
+/// do Loco (`system@example.com`) e rejeitado pelo servidor com 501 5.5.4.
+const FROM_SENDER: &str = "SafraCafé <admin@ronaldohomeserver.com>";
+
 #[allow(clippy::module_name_repetitions)]
 pub struct AuthMailer {}
 impl Mailer for AuthMailer {}
@@ -27,6 +31,7 @@ impl AuthMailer {
             ctx,
             &welcome,
             mailer::Args {
+                from: Some(FROM_SENDER.to_string()),
                 to: user.email.clone(),
                 locals: json!({
                   "name": user.name,
@@ -51,6 +56,7 @@ impl AuthMailer {
             ctx,
             &forgot,
             mailer::Args {
+                from: Some(FROM_SENDER.to_string()),
                 to: user.email.clone(),
                 locals: json!({
                   "name": user.name,
@@ -75,6 +81,7 @@ impl AuthMailer {
             ctx,
             &new_registration,
             mailer::Args {
+                from: Some(FROM_SENDER.to_string()),
                 to: REGISTRATION_NOTICE_EMAIL.to_string(),
                 locals: json!({
                   "name": user.name,

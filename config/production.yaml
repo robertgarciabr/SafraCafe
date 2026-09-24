@@ -78,15 +78,18 @@ workers:
   
 
 # Mailer Configuration.
-# SMTP relay via o Stalwart local (mesma VM), que por sua vez roteia a entrega
-# final via Gmail (GCP bloqueia SMTP direto de saida na porta 25).
+# SMTP via sidecar smtp-proxy (socat): o app fala texto puro localmente
+# (mesma rede Docker, nao exposto), o sidecar faz a conexao TLS real ate o
+# Stalwart via OpenSSL. O Stalwart roteia a entrega final via Gmail (GCP
+# bloqueia SMTP direto de saida na porta 25).
 mailer:
   stub: <%= get_env(name="MAILER_STUB", default="false") %>
   smtp:
     enable: true
-    host: <%= get_env(name="SMTP_HOST", default="mail.ronaldohomeserver.com") %>
-    port: 465
-    tls: implicit
+    host: <%= get_env(name="SMTP_HOST", default="smtp-proxy") %>
+    port: <%= get_env(name="SMTP_PORT", default="1465") %>
+    secure: false
+    tls: none
     auth:
       user: <%= get_env(name="SMTP_USER", default="admin@ronaldohomeserver.com") %>
       password: <%= get_env(name="SMTP_PASSWORD") %>
