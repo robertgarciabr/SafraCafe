@@ -25,6 +25,11 @@ fn check_rate_limit(ip: &str, max_attempts: u32, window_secs: u64) -> bool {
     let mut map = limiter.lock();
     let now = Instant::now();
 
+    // Evita crescimento ilimitado do HashMap: remove entradas ja fora da
+    // janela a cada chamada (o mapa fica de novo com dezenas de IPs, nao
+    // milhares acumulados desde o boot do processo).
+    map.retain(|_, (_, last_seen)| now.duration_since(*last_seen).as_secs() <= window_secs);
+
     let entry = map.entry(ip.to_string()).or_insert((0, now));
     if now.duration_since(entry.1).as_secs() > window_secs {
         *entry = (1, now);
@@ -35,11 +40,16 @@ fn check_rate_limit(ip: &str, max_attempts: u32, window_secs: u64) -> bool {
     }
 }
 
+// O Caddy (unico ponto de entrada, app nao e exposto diretamente) sempre
+// ANEXA o IP real do cliente ao final de X-Forwarded-For, sem descartar
+// valores que o proprio cliente ja tenha enviado. Por isso o ultimo valor
+// e o confiavel; usar o primeiro permite spoofing (um atacante manda um
+// X-Forwarded-For diferente a cada request e burla o rate limit por IP).
 fn extract_client_ip(headers: &HeaderMap) -> String {
     if let Some(forwarded) = headers.get("x-forwarded-for") {
         if let Ok(val) = forwarded.to_str() {
-            if let Some(first_ip) = val.split(',').next() {
-                return first_ip.trim().to_string();
+            if let Some(last_ip) = val.split(',').next_back() {
+                return last_ip.trim().to_string();
             }
         }
     }
