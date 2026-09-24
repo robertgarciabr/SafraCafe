@@ -198,6 +198,18 @@ Ao explicar o `.claude/output-styles/SafraCafe.md`, o agente disse que ele era "
 - **Linha 95 do AGENTS.md (caixa `test@`, trecho):** lembrar que a caixa antiga `teste@`, em português, foi apagada.
 - **Linha 95 do AGENTS.md (caixa `test@`, frase final):** O `scripts/final_validation.sh` JÁ usa somente `test@` (migrado em 2026-09-24, validado com saída 🟢 TUDO OK); o cadastro de teste do script usa `test+zz-teste-<ts>@ronaldohomeserver.com`, e o aviso desse cadastro cai em `aproval@` (o script não mexe nessa caixa e avisa disso).
 - **Linha 139 do AGENTS.md (notificação de novo cadastro, trecho):** alterado de `ronaldo@` em 2026-09-24 por ordem do usuário.
+- **Linha 56 do AGENTS.md ('Testar tudo'):** cobrado em 2026-09-24.
+- **Linha 57 do AGENTS.md ('Portão de conclusão'):** cobrado em 2026-09-24, várias vezes.
+- **Linha 58 do AGENTS.md ('Ação destrutiva ou em lote sem escopo provado'):** incidente grave em 2026-09-24: `STORE 1:* +FLAGS \Deleted` + `EXPUNGE` apagou a caixa de entrada INTEIRA do ronaldo@ durante um teste.
+- **Linha 59 do AGENTS.md ('Tráfego de saída da VM'):** cobrado em 2026-09-24.
+- **Linha 60 do AGENTS.md ('Rotular cada comando'):** cobrado em 2026-09-24. Exemplo: chamar `du --exclude` de "exclusão do Docker" fez o usuário achar que o Docker foi apagado. Ambiguidade de texto foi tratada pelo usuário como equivalente ao incidente da caixa de e-mail: quebra de confiança.
+- **Linha 61 do AGENTS.md ('Pedido de leitura/inventário'):** cobrado em 2026-09-24.
+- **Linha 62 do AGENTS.md ('Script destrutivo aborta…'):** erro em 2026-09-24.
+- **Linha 64 do AGENTS.md ('Proibido sair do escopo do prompt'):** ordem expressa do usuário em 2026-09-24.
+- **Linha 65 do AGENTS.md ('Após toda gravação, enviar o texto exato'):** ordem expressa do usuário em 2026-09-24.
+- **Linha 66 do AGENTS.md ('Ao gravar uma regra ordenada pelo usuário'):** erro em 2026-09-24. O usuário mandou gravar "proibido de sair do escopo do prompt" e o agente acrescentou por conta própria "tabelas, ressalvas, riscos, alternativas, perguntas", palavras que o usuário não disse; a regra ficou errada e teve de ser corrigida.
+- **Linha 63 do AGENTS.md ('Caixa exclusiva do script de validação'):** criada por ordem do usuário em 2026-09-24, substitui enviar e-mail ao Gmail pessoal.
+- **Regra 'Não prometer tempo curto' do AGENTS.md:** o build no PC foi medido separadamente (1 min 02 s no WSL em 2026-09-24).
 
 ## Segurança: notas e histórico movidos do AGENTS.md
 - **Magic-Link Removido (Era Mock, Nunca Lançado)**: A feature de login por magic-link era boilerplate do gerador do Loco, nunca de fato lançada — o fluxo real de cadastro já usa fila de aprovação manual. Removida por completo (rota, controller, mailer, model, testes) em `b971c6b`. Se alguém pedir essa feature de volta, é uma decisão de produto nova, não um bug a corrigir.
@@ -213,6 +225,10 @@ Ao explicar o `.claude/output-styles/SafraCafe.md`, o agente disse que ele era "
 - **Ciclo Agronômico de Custos & Break-Even**: 6 etapas agronômicas (Preparo do Solo, Plantio, Tratos Culturais, Colheita, Pós-Colheita, Estocagem/Comercialização), safras plurianuais (`crop_year`), tipos de custo padronizados. Break-Even rateia custos reais com a colheita acumulada (`total_cost / total_bags`).
 - **Assistente Agronômico & Calagem Padrão ES (Incaper)**: `POST /api/agronomy/calagem` implementa $NC = \frac{(V_2 - V_1) \times T}{PRNT}$ (meta $V_2=60\%$). `POST /api/agronomy/adubacao` calcula demanda de N/P₂O₅/K₂O com cronograma de 4 parcelas (outubro-março).
 - **Previsão Hiperlocal & Janelas Operacionais (Open-Meteo)**: `GET /api/weather/forecast` usa coordenadas da fazenda (fallback Cachoeiro de Itapemirim). Janela de pulverização: `🌧️ Não Aplicar` (chuva >2mm ou prob >50%), `💨 Vento Forte` (rajada >18km/h), `🌅 Aplicar Cedo` (vento 11-18km/h sem chuva), `🌱 Janela Ideal` (vento ≤10km/h, seco). Rajada máxima no ES costuma bater 12-18km/h à tarde; manhã calma (3-10km/h) — não gerar alerta genérico o dia todo.
+- **Invalidação Server-Side e Refresh Token Rotation (RTR)**: No logout, o backend incrementa `token_version` do usuário para anular JWTs legados. Cada renovação (`POST /api/auth/refresh`) consome e invalida o token anterior; reutilizações suspeitas invalidam toda a família de tokens do usuário.
+- **Fila de Aprovação de Produtores (Beta Fechado) & Roles Ofuscadas**: Novos usuários são criados com status pendente (`s_7a3d1e5`). Login antes da liberação manual é rejeitado com `400 Bad Request`, sem emissão de JWT. Roles/status usam identificadores opacos (`r_9f83a1b` Master/Admin, `r_4c7e2d9` Produtor; `s_7a3d1e5` Pendente, `s_2b91c7a` Aprovado, `s_8d4f0c3` Rejeitado).
+- **Notificação de Novo Cadastro por E-mail**: Além do e-mail de boas-vindas ao produtor, `register()` envia um segundo e-mail para `AuthMailer::REGISTRATION_NOTICE_EMAIL` (`aproval@ronaldohomeserver.com`) avisando do pedido pendente de aprovação. Testes de contagem de e-mail em `tests/requests/auth.rs` levam isso em conta (2 e-mails por registro, não 1).
+- **Honeypot em `/admin` e Painel Administrativo em `/coffee`**: A rota `/admin` (e `/admin/*`) redireciona scanners/invasores pro Rick Roll com HTTP 307. O painel de gestão soberana reside exclusivamente em `/coffee`, com 2FA TOTP obrigatório e ciclo de sessão OWASP/NIST (idle 30min, absolute 2h).
 
 ## Resumo de infra (movido do AGENTS.md)
 Toda a operação de servidor (GCP, DNS, Cloudflare, Docker, Caddy, Stalwart,
@@ -259,3 +275,6 @@ cargo loco doctor           # check the environment
 
 ## Incidente 2026-09-24: frase sem referente após remover trecho
 Ao mover a regra do CSP do RUNBOOK para o AGENTS.md, o agente removeu a primeira frase da linha do RUNBOOK e não releu o resultado: sobrou "Bloquear essas diretivas…", com "essas" sem referente. Foi corrigido na alteração seguinte. Regra derivada no AGENTS.md: reler a linha resultante depois de remover um trecho.
+
+## Incidente 2026-09-24: duplicidades apontadas sem comparar o escopo
+Na análise do AGENTS.md, o agente listou como duplicadas as regras de ação destrutiva (confirmar antes de apagar, escopo provado, script que prova o backup) por compartilharem a frase "peça confirmação"; ao reler, cobriam casos diferentes e nada foi removido. Regra derivada no AGENTS.md: comparar o escopo antes de apontar duplicidade.
