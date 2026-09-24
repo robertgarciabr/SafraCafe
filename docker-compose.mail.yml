@@ -44,15 +44,19 @@ services:
       - "587:587"    # Submission (Envio autenticado TLS via Thunderbird/Desktop/Roundcube)
       - "465:465"    # SMTPS (Envio com SSL direto)
       - "993:993"    # IMAPS (Acesso seguro às caixas postais para Apps Desktop/Mobile)
-      - "4110:4110"  # Stalwart Web Admin Console (Gestão de caixas e domínios)
-      - "8443:443"   # Painel Admin HTTPS interno, exposto no host para o Caddy acessar via gateway (Stalwart so confia em conexoes vindas do gateway do Docker, nao de IPs de containers vizinhos na bridge)
+      # 4110 (console admin legado) e 8443 (rota antiga via gateway) removidas:
+      # o Stalwart nao atende mais nesses listeners (config JMAP atual usa so
+      # os NetworkListener padrao), e o Caddyfile.mail ja usa rota direta de
+      # container (https://stalwart:443). Manter a porta publicada seria
+      # superficie de ataque morta hoje que pode "reviver" sozinha numa
+      # atualizacao futura do Stalwart sem ninguem perceber.
     volumes:
       - mail_data:/opt/stalwart-mail
       - mail_config:/etc/stalwart
       - mail_db:/var/lib/stalwart
     environment:
       - STALWART_HOSTNAME=mail.ronaldohomeserver.com
-      - STALWART_LOG_LEVEL=trace
+      - STALWART_LOG_LEVEL=info
     networks:
       - mailnet
 
