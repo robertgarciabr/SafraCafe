@@ -185,3 +185,6 @@ Achado a tratar (nao e do script): o relay do Gmail reescreve o remetente; no Ma
 
 ## Incidente 2026-09-24: arquivos de memória listados pelo tipo, não pelo uso
 Ao receber a ordem de analisar "todos os arquivos de documentação... que você trabalhe como memória persistente", o agente listou `README.md` e `RELATORIO_ENTREGA.md` por serem `.md` de documentação, sem verificar se eram usados como memória (não são: são informativos do repositório no GitHub). O usuário corrigiu duas vezes. Regra derivada no AGENTS.md: listar pelo uso, não pelo tipo.
+
+## Incidente 2026-09-24: `SafraCafe.md` fora da lista de memória e proposta fora do escopo
+Ao listar os arquivos de memória, o agente deixou de fora `.claude/output-styles/SafraCafe.md` (o estilo com as regras absolutas, carregado em toda resposta), embora ele conte como memória pelo critério do uso. Ao ser perguntado só "por que esqueceu dele?", o agente respondeu e ainda propôs corrigir a regra sem que isso fosse pedido, violando a regra de escopo do prompt. Correção: a lista do AGENTS.md passou a incluir o `SafraCafe.md`.
