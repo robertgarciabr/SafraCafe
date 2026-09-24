@@ -25,3 +25,6 @@ target/
 # Manuais e scripts locais com credenciais de infraestrutura/bootstrap
 Guia_Administracao_Webmail_Stalwart_Roundcube.pdf
 generate_mail_guide_pdf.py
+
+# Credenciais operacionais salvas localmente pelo agente (nunca commitar)
+.agent-secrets.local
