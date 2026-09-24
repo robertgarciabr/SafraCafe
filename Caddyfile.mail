@@ -1,3 +1,21 @@
+ronaldohomeserver.com {
+    tls internal
+
+    reverse_proxy web:80
+
+    encode gzip zstd
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Frame-Options "SAMEORIGIN"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -x-powered-by
+        -via
+        -server
+    }
+}
+
 webmail.ronaldohomeserver.com {
     tls internal
 

@@ -1,11 +1,25 @@
 name: safracafe-mail
 
 services:
+  # Webserver estatico para o dominio raiz (ronaldohomeserver.com) - vitrine
+  # de produtos/homelab, separado do SaaS e do e-mail. Serve arquivos puros,
+  # sem app/backend algum.
+  web:
+    image: caddy:2-alpine
+    restart: always
+    volumes:
+      - ./web-static:/usr/share/caddy:ro
+    expose:
+      - "80"
+    networks:
+      - mailnet
+
   caddy-mail:
     image: caddy:2-alpine
     restart: always
     ports:
       - "9443:443"
+      - "8443:443"  # teste: 8443 esta na lista oficial de portas HTTPS suportadas pela Cloudflare para Origin Rules (9443 nao esta)
     volumes:
       - ./Caddyfile.mail:/etc/caddy/Caddyfile:ro
       - caddy_mail_data:/data
@@ -13,6 +27,7 @@ services:
     depends_on:
       - roundcube
       - stalwart
+      - web
     networks:
       - mailnet
 

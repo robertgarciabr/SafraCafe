@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SafraCafé™ | Gestão do Cafezal, do Talhão à Venda</title>
+  <meta name="description" content="SafraCafé é o sistema de gestão para produtores de café de Cachoeiro de Itapemirim e região do Caparaó (ES): custos por safra, ponto de equilíbrio, cotação em tempo real do Conilon e Arábica regionais, previsão do tempo hiperlocal e assistente agronômico." />
+  <meta name="keywords" content="SafraCafé, gestão cafeicultura, café conilon, café arábica, Espírito Santo, Cachoeiro de Itapemirim, Caparaó, cotação café, break-even cafeicultor" />
+  <meta name="author" content="SafraCafé" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://ronaldohomeserver.com/produtos/safracafe/" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://ronaldohomeserver.com/produtos/safracafe/" />
+  <meta property="og:title" content="SafraCafé™ | Gestão do Cafezal, do Talhão à Venda" />
+  <meta property="og:description" content="Custos, ponto de equilíbrio, cotação regional em tempo real e assistente agronômico para produtores de café do Espírito Santo." />
+  <meta property="og:locale" content="pt_BR" />
+  <meta property="og:site_name" content="SafraCafé" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="SafraCafé™ | Gestão do Cafezal, do Talhão à Venda" />
+  <meta name="twitter:description" content="Custos, ponto de equilíbrio, cotação regional em tempo real e assistente agronômico para produtores de café do Espírito Santo." />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "SafraCafé",
+    "applicationCategory": "BusinessApplication",
+    "operatingSystem": "Web",
+    "description": "Sistema de gestão agrícola para produtores de café de Cachoeiro de Itapemirim e região do Caparaó, ES.",
+    "offers": {
+      "@type": "Offer",
+      "priceCurrency": "BRL",
+      "price": "0",
+      "description": "Trial gratuito"
+    }
+  }
+  </script>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // Mesma paleta "brand" do app (assets/views/layouts/base.html) - identidade
+    // visual unificada entre a vitrine e o SaaS. 200/700 interpolados apenas
+    // para gradientes de borda/hover; os tons 50/100/500/600/900 sao identicos.
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f4fbf5',
+              100: '#e5f6e8',
+              200: '#c3e6c9',
+              500: '#15803d',
+              600: '#166534',
+              700: '#15532b',
+              900: '#14532d',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+
+<body class="bg-slate-50 text-slate-900 antialiased font-sans selection:bg-brand-600 selection:text-white">
+
+  <!-- ================= HEADER ================= -->
+  <header class="sticky top-0 z-50 bg-white/80 backdrop-blur-md border-b border-brand-100 px-6 py-4">
+    <div class="max-w-6xl mx-auto flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-full bg-brand-900 flex items-center justify-center text-white">
+          <i data-lucide="coffee" class="w-4 h-4 text-brand-200"></i>
+        </div>
+        <span class="font-bold tracking-tight text-xl text-slate-900">Safra</span>
+        <span class="text-xs text-slate-500 font-medium px-2 py-0.5 rounded-full bg-brand-100 border border-brand-200">Café</span>
+      </div>
+
+      <nav class="hidden md:flex items-center gap-8 text-sm font-medium text-slate-600">
+        <a href="#funcionalidades" class="hover:text-slate-950 transition-colors">Funcionalidades</a>
+        <a href="#cotacao" class="hover:text-slate-950 transition-colors flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          Cotação Regional
+        </a>
+        <a href="#regiao" class="hover:text-slate-950 transition-colors">Região Atendida</a>
+        <a href="#planos" class="hover:text-slate-950 transition-colors">Planos</a>
+      </nav>
+
+      <div class="flex items-center gap-3">
+        <a href="https://safracafe.ronaldohomeserver.com/register" class="px-5 py-2 text-sm font-semibold text-white bg-brand-900 hover:bg-brand-700 rounded-full transition-all shadow-sm">
+          Começar Grátis
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= HERO ================= -->
+  <section class="py-16 md:py-24 px-6 max-w-6xl mx-auto">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+
+      <div class="lg:col-span-6 space-y-6 text-left">
+        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-gradient-to-r from-emerald-50 via-amber-50 to-brand-50 border border-brand-200/80 text-xs">
+          <span class="w-2 h-2 rounded-full bg-emerald-600 animate-ping"></span>
+          <span class="font-semibold text-brand-900">CACHOEIRO DE ITAPEMIRIM & CAPARAÓ</span>
+        </div>
+
+        <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-slate-950 leading-[1.1]">
+          Do talhão à venda,<br />
+          sua safra sob controle.
+        </h1>
+
+        <p class="text-lg text-slate-600 font-normal leading-relaxed">
+          O <strong>SafraCafé</strong> é o sistema de gestão feito para o produtor da nossa região: custos por etapa
+          da lavoura, ponto de equilíbrio calculado automático, cotação em tempo real do Conilon (Cachoeiro) e
+          Arábica (Caparaó), previsão do tempo pra decidir a hora certa de pulverizar e colher.
+        </p>
+
+        <div class="grid grid-cols-3 gap-6 pt-2 border-t border-brand-200 py-4">
+          <div>
+            <div class="text-2xl font-bold text-slate-900">2</div>
+            <div class="text-xs text-slate-500">Cotações regionais (Conilon + Arábica)</div>
+          </div>
+          <div>
+            <div class="text-2xl font-bold text-slate-900">6</div>
+            <div class="text-xs text-slate-500">Etapas agronômicas de custo</div>
+          </div>
+          <div>
+            <div class="text-2xl font-bold text-slate-900">R$/saca</div>
+            <div class="text-xs text-slate-500">Break-even automático</div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-4 pt-2">
+          <a href="https://safracafe.ronaldohomeserver.com/register" class="px-6 py-3 text-sm font-semibold text-white bg-brand-900 hover:bg-brand-700 rounded-full transition-all shadow-md inline-flex items-center gap-2">
+            Cadastrar minha fazenda
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </a>
+          <a href="https://safracafe.ronaldohomeserver.com/login" class="px-6 py-3 text-sm font-semibold text-brand-900 hover:text-brand-700 transition-colors">
+            Já sou produtor →
+          </a>
+        </div>
+      </div>
+
+      <div class="lg:col-span-6">
+        <div class="card-clean rounded-3xl p-8 space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Painel do Produtor</span>
+            <i data-lucide="trending-up" class="w-4 h-4 text-emerald-600"></i>
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div class="rounded-2xl bg-brand-50 border border-brand-100 p-4">
+              <div class="text-xs text-slate-500 mb-1">Conilon T7/8 — Cooabriel</div>
+              <div class="text-xl font-bold text-brand-900">R$ 1.180<span class="text-sm font-medium text-slate-500">/sc</span></div>
+            </div>
+            <div class="rounded-2xl bg-emerald-50 border border-emerald-100 p-4">
+              <div class="text-xs text-slate-500 mb-1">Arábica T6 — Caparaó</div>
+              <div class="text-xl font-bold text-emerald-800">R$ 1.640<span class="text-sm font-medium text-slate-500">/sc</span></div>
+            </div>
+          </div>
+          <div class="rounded-2xl bg-slate-900 text-white p-4 flex items-center justify-between">
+            <div>
+              <div class="text-xs text-slate-400 mb-1">Seu Ponto de Equilíbrio</div>
+              <div class="text-lg font-bold">R$ 890<span class="text-sm font-medium text-slate-400">/sc</span></div>
+            </div>
+            <div class="text-xs px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-400 font-semibold">Margem positiva</div>
+          </div>
+          <p class="text-[11px] text-slate-400 text-center pt-1">Valores ilustrativos — sua cotação e break-even reais aparecem após o cadastro.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= FUNCIONALIDADES ================= -->
+  <section id="funcionalidades" class="py-16 px-6 max-w-6xl mx-auto">
+    <div class="text-center mb-12 space-y-3">
+      <h2 class="text-3xl font-bold text-slate-950">Tudo que o produtor precisa, num só lugar</h2>
+      <p class="text-slate-600 max-w-2xl mx-auto">Nada de planilha solta ou caderninho de anotação — o SafraCafé organiza a lavoura inteira.</p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div class="card-clean rounded-2xl p-6 space-y-3">
+        <div class="w-10 h-10 rounded-xl bg-brand-100 flex items-center justify-center">
+          <i data-lucide="wallet" class="w-5 h-5 text-brand-700"></i>
+        </div>
+        <h3 class="font-semibold text-lg text-slate-900">Custos por Etapa</h3>
+        <p class="text-sm text-slate-600">Preparo do solo, plantio, tratos culturais, colheita, pós-colheita e estocagem — lançados por safra, com custos globais da propriedade e por talhão.</p>
+      </div>
+
+      <div class="card-clean rounded-2xl p-6 space-y-3">
+        <div class="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center">
+          <i data-lucide="scale" class="w-5 h-5 text-emerald-700"></i>
+        </div>
+        <h3 class="font-semibold text-lg text-slate-900">Ponto de Equilíbrio</h3>
+        <p class="text-sm text-slate-600">Rateio automático do custo total pela colheita acumulada, comparado em tempo real com a cotação regional — saiba na hora se vender agora dá lucro.</p>
+      </div>
+
+      <div class="card-clean rounded-2xl p-6 space-y-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center">
+          <i data-lucide="line-chart" class="w-5 h-5 text-amber-700"></i>
+        </div>
+        <h3 class="font-semibold text-lg text-slate-900">Cotação Dupla Regional</h3>
+        <p class="text-sm text-slate-600">Conilon Tipo 7/8 (CCCV/Cooabriel) e Arábica Tipo 6 (Caparaó), lado a lado, com histórico de 7 a 365 dias e estatísticas de mercado.</p>
+      </div>
+
+      <div class="card-clean rounded-2xl p-6 space-y-3">
+        <div class="w-10 h-10 rounded-xl bg-sky-100 flex items-center justify-center">
+          <i data-lucide="cloud-sun" class="w-5 h-5 text-sky-700"></i>
+        </div>
+        <h3 class="font-semibold text-lg text-slate-900">Janela Climática</h3>
+        <p class="text-sm text-slate-600">Previsão hiperlocal na coordenada da sua fazenda: melhor horário pra pulverizar sem deriva e alerta de recolhimento do café no terreiro antes da chuva.</p>
+      </div>
+
+      <div class="card-clean rounded-2xl p-6 space-y-3">
+        <div class="w-10 h-10 rounded-xl bg-lime-100 flex items-center justify-center">
+          <i data-lucide="flask-conical" class="w-5 h-5 text-lime-700"></i>
+        </div>
+        <h3 class="font-semibold text-lg text-slate-900">Assistente Agronômico</h3>
+        <p class="text-sm text-slate-600">Calculadora de calagem (padrão Incaper-ES) e simulador de adubação com cronograma de parcelamento pras chuvas de outubro a março.</p>
+      </div>
+
+      <div class="card-clean rounded-2xl p-6 space-y-3">
+        <div class="w-10 h-10 rounded-xl bg-rose-100 flex items-center justify-center">
+          <i data-lucide="shield-check" class="w-5 h-5 text-rose-700"></i>
+        </div>
+        <h3 class="font-semibold text-lg text-slate-900">Seus Dados, Só Seus</h3>
+        <p class="text-sm text-slate-600">Isolamento total entre produtores — cada conta só acessa suas próprias fazendas, talhões e vendas. Nada é compartilhado entre contas.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= REGIÃO ================= -->
+  <section id="regiao" class="py-16 px-6 bg-brand-900 text-white">
+    <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+      <div class="space-y-4">
+        <span class="text-xs font-semibold text-brand-200 uppercase tracking-wide">Foco regional, não genérico</span>
+        <h2 class="text-3xl font-bold">Feito pra Cachoeiro de Itapemirim e o Sul/Caparaó do ES</h2>
+        <p class="text-brand-100 leading-relaxed">
+          Sistemas genéricos de agro não entendem a realidade de quem planta na nossa região — dois pólos cafeeiros
+          bem diferentes num raio de poucos quilômetros. O SafraCafé nasceu olhando pra essa realidade específica:
+          o Conilon das baixadas e o Arábica das montanhas do Caparaó, cada um com sua cotação, seu clima e seu manejo.
+        </p>
+      </div>
+      <div class="grid grid-cols-2 gap-4">
+        <div class="rounded-2xl bg-white/10 border border-white/10 p-5">
+          <i data-lucide="mountain" class="w-5 h-5 text-amber-300 mb-2"></i>
+          <div class="font-semibold">Caparaó</div>
+          <div class="text-sm text-brand-200">Arábica Tipo 6, altitude</div>
+        </div>
+        <div class="rounded-2xl bg-white/10 border border-white/10 p-5">
+          <i data-lucide="waves" class="w-5 h-5 text-emerald-300 mb-2"></i>
+          <div class="font-semibold">Cachoeiro</div>
+          <div class="text-sm text-brand-200">Conilon Tipo 7/8, baixadas</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= PLANOS ================= -->
+  <section id="planos" class="py-16 px-6 max-w-4xl mx-auto text-center">
+    <h2 class="text-3xl font-bold text-slate-950 mb-3">Comece de graça</h2>
+    <p class="text-slate-600 mb-10">Sem cartão de crédito. Cadastro sujeito a aprovação da equipe.</p>
+    <div class="card-clean rounded-3xl p-8 max-w-sm mx-auto">
+      <div class="text-sm font-semibold text-brand-700 mb-2">Trial Gratuito</div>
+      <div class="text-4xl font-bold text-slate-950 mb-4">R$ 0</div>
+      <ul class="text-sm text-slate-600 space-y-2 mb-6 text-left">
+        <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-emerald-600"></i> Fazendas e talhões ilimitados</li>
+        <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-emerald-600"></i> Cotação regional em tempo real</li>
+        <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-emerald-600"></i> Ponto de equilíbrio automático</li>
+        <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-emerald-600"></i> Assistente agronômico</li>
+      </ul>
+      <a href="https://safracafe.ronaldohomeserver.com/register" class="block w-full px-6 py-3 text-sm font-semibold text-white bg-brand-900 hover:bg-brand-700 rounded-full transition-all">
+        Cadastrar minha fazenda
+      </a>
+    </div>
+  </section>
+
+  <!-- ================= FOOTER ================= -->
+  <footer class="border-t border-brand-100 py-10 px-6">
+    <div class="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-slate-500">
+      <div class="flex items-center gap-2">
+        <i data-lucide="coffee" class="w-4 h-4"></i>
+        <span>SafraCafé — Cachoeiro de Itapemirim, ES</span>
+      </div>
+      <div class="flex items-center gap-6">
+        <a href="https://safracafe.ronaldohomeserver.com" class="hover:text-slate-800 transition-colors">Acessar sistema</a>
+        <a href="/" class="hover:text-slate-800 transition-colors">ronaldohomeserver.com</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    lucide.createIcons();
+  </script>
+</body>
+</html>
