@@ -79,6 +79,14 @@ services:
       - mail_db:/var/lib/stalwart
     environment:
       - STALWART_HOSTNAME=mail.ronaldohomeserver.com
+      # mail.ronaldohomeserver.com fica DNS-only na Cloudflare (necessario pro
+      # MX/SMTP - Cloudflare nao faz proxy de porta 25). Isso quebra o login
+      # web do painel, que usa esse hostname como issuer OAuth por padrao
+      # (STALWART_HOSTNAME so define o hostname de sistema/cluster, NAO o
+      # issuer - ver https://stalw.art/docs/configuration/environment-variables/).
+      # STALWART_PUBLIC_URL sobrescreve so as URLs de OAuth/OIDC/JMAP,
+      # apontando pro dominio que de fato tem proxy da Cloudflare funcionando.
+      - STALWART_PUBLIC_URL=https://mailadmin.ronaldohomeserver.com
       - STALWART_LOG_LEVEL=info
     networks:
       - mailnet
