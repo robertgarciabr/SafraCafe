@@ -65,6 +65,7 @@ cargo loco doctor           # check the environment
 - Docs: https://loco.rs/docs
 
 ## Regras de Workflow (Rigidez Tática)
+- **Validação Final Automática, Sem Esperar Ser Cobrado**: Depois de QUALQUER mudança em infraestrutura de produção (config de container, deploy, restart), rodar o teste de sobrevivência mais rigoroso disponível (reboot completo da VM + reteste de tudo que foi mexido) ANTES de declarar sucesso pro usuário — nunca depois de ele perguntar "e vc testou reboot?". Isso vale em dobro depois de uma sessão que já mostrou que restart quebra coisas inesperadamente. Só reportar como "concluído"/"funcionando" depois dessa validação, não antes.
 - **Comunicação Prévia Mandatória (O Quê, Quando e Por Quê)**: É terminantemente PROIBIDO sair executando comandos, diagnósticos ou alterações sem antes explicar de forma explícita e clara para o usuário exatamente: (1) **O que** vai ser feito, (2) **Quando / Em que ordem**, e (3) **Por que** essa ação é necessária. A explicação DEVE anteceder qualquer execução, NUNCA ser deixada para o final.
 - **Zero Achismo & Test-Driven**: A cada modificação de backend ou frontend, por mínima que seja, execute testes de regressão automatizados imediatamente (`cargo test`).
 - **Sync Visual**: Nunca instrua o usuário a abrir o Localhost ou testar o app na interface visual ANTES que 100% da compilação e dos testes de retaguarda estejam finalizados com laudo de sucesso (PASS). Aguarde ativamente a confirmação no terminal.
