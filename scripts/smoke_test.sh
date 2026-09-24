@@ -97,28 +97,31 @@ check "Mail: roundcube → stalwart IMAPS:993 (TLS handshake)" \
     "docker exec safracafe-mail-roundcube-1 sh -c \
      'echo QUIT | openssl s_client -connect stalwart:993 -quiet 2>&1 | grep -qi rcgen'"
 
+# Valida que o handshake TLS entrega certificado (nao depende do emissor:
+# autoassinado/rcgen ou Let's Encrypt). Roundcube tem openssl; o smtp-proxy
+# (alpine/socat) NAO tem, entao 465 e testado a partir do roundcube (mesma
+# rede mailnet). O teste definitivo de 465 e o envio real do app (registro).
 check "Mail: roundcube → stalwart SMTP:587 (STARTTLS)" \
     "docker exec safracafe-mail-roundcube-1 sh -c \
-     'echo QUIT | openssl s_client -connect stalwart:587 -starttls smtp -quiet 2>&1 | grep -qi rcgen'"
+     'echo QUIT | openssl s_client -connect stalwart:587 -starttls smtp 2>&1 | grep -q \"BEGIN CERTIFICATE\"'"
 
-check "SaaS: smtp-proxy → stalwart SMTPS:465 (TLS handshake)" \
-    "docker exec safracafe-saas-smtp-proxy-1 sh -c \
-     'echo QUIT | openssl s_client -connect stalwart:465 -quiet 2>&1 | grep -qi rcgen' 2>/dev/null || \
-     docker exec safracafe-saas-caddy-1 sh -c \
-     'echo QUIT | openssl s_client -connect 172.18.0.1:465 -quiet 2>&1 | grep -qi rcgen'"
+check "Mail: roundcube → stalwart SMTPS:465 (TLS handshake)" \
+    "docker exec safracafe-mail-roundcube-1 sh -c \
+     'echo QUIT | openssl s_client -connect stalwart:465 2>&1 | grep -q \"BEGIN CERTIFICATE\"'"
 
 echo -e "\n${CYAN}=== HTTP INTERNO (respostas esperadas) ===${RESET}"
 # Testa via rede interna Docker usando o próprio Caddy como proxy
 check_http "SafraCafe via Caddy-SaaS (HTTP interno)" \
-    "http://localhost" "301"   # HTTP redireciona para HTTPS
+    "http://localhost" "308"   # Caddy redireciona HTTP->HTTPS com 308 (permanente, preserva metodo)
 
 check "Stalwart saudável (healthcheck Docker)" \
     "docker inspect --format='{{.State.Health.Status}}' safracafe-mail-stalwart-1 2>/dev/null | grep -qE 'healthy|starting'"
 
 echo -e "\n${CYAN}=== HONEYPOT /admin ===${RESET}"
-# /admin deve retornar 307 (redirect para Rick Roll)
-check_http "SafraCafe /admin → Rick Roll (307)" \
-    "http://localhost/admin" "307"
+# Via HTTP puro o Caddy redireciona para HTTPS antes (308). O 307 real do
+# honeypot (Rick Roll) e validado por HTTPS em smoke_test_external.ps1.
+check_http "SafraCafe /admin (HTTP→HTTPS 308; honeypot 307 no teste externo)" \
+    "http://localhost/admin" "308"
 
 echo -e "\n${CYAN}=== VOLUMES PERSISTENTES ===${RESET}"
 check "Volume app_data montado (SQLite existe)" \

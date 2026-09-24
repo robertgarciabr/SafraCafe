@@ -1,4 +1,4 @@
-# =============================================================================
+﻿# =============================================================================
 # smoke_test_external.ps1 — Teste Externo de Todos os Endpoints Públicos
 # Roda LOCALMENTE (Windows/PowerShell) — valida o que o mundo enxerga.
 # Testa: HTTPS, redirecionamentos, portas de e-mail, spider básico de links.
@@ -56,15 +56,15 @@ function Check-HttpNoFollow {
 }
 
 function Check-Port {
-    param([string]$Label, [string]$Host, [int]$Port)
+    param([string]$Label, [string]$Target, [int]$Port)
     $tcp = New-Object System.Net.Sockets.TcpClient
     try {
-        $tcp.Connect($Host, $Port)
-        Write-Host "  ${GREEN}✅ $Label ($Host`:$Port aberto)${RESET}"
+        $tcp.Connect($Target, $Port)
+        Write-Host "  ${GREEN}✅ $Label ($Target`:$Port aberto)${RESET}"
         $script:pass++
     } catch {
-        Write-Host "  ${RED}❌ $Label ($Host`:$Port inacessível: $($_.Exception.Message))${RESET}"
-        $script:failures += "$Label [$Host`:$Port fechado]"
+        Write-Host "  ${RED}❌ $Label ($Target`:$Port inacessível: $($_.Exception.Message))${RESET}"
+        $script:failures += "$Label [$Target`:$Port fechado]"
         $script:fail++
     } finally {
         try { $tcp.Close() } catch {}
