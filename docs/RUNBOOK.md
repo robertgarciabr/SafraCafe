@@ -182,3 +182,6 @@ Achado a tratar (nao e do script): o relay do Gmail reescreve o remetente; no Ma
 - Rollback: `x:MtaRoute/set` com `authUsername=segadreammilestone@gmail.com` e a senha antiga (`GMAIL_RELAY_PASSWORD`, aposentada) + restart do Stalwart.
 - Pendencias do usuario: revogar a senha de app antiga na conta PESSOAL; ler os cabecalhos (From/Reply-To/Return-Path/DKIM/SPF) da mensagem de teste `zz-teste-relay3-1790285938` no Mailinator (o navegador do agente foi bloqueado pelo modo automatico e a ferramenta de leitura nao renderiza o inbox).
 - Nao provado: qual remetente chega agora ao destinatario (esperado: `ronaldohomeserver@gmail.com`, por reescrita do Gmail; nao medido).
+
+## Incidente 2026-09-24: arquivos de memória listados pelo tipo, não pelo uso
+Ao receber a ordem de analisar "todos os arquivos de documentação... que você trabalhe como memória persistente", o agente listou `README.md` e `RELATORIO_ENTREGA.md` por serem `.md` de documentação, sem verificar se eram usados como memória (não são: são informativos do repositório no GitHub). O usuário corrigiu duas vezes. Regra derivada no AGENTS.md: listar pelo uso, não pelo tipo.
