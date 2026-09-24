@@ -2,7 +2,7 @@ use insta::{assert_debug_snapshot, with_settings};
 use loco_rs::testing::prelude::*;
 use rstest::rstest;
 use safracafe::{app::App, models::users};
-use sea_orm::IntoActiveModel;
+use sea_orm::{EntityTrait, IntoActiveModel};
 use serial_test::serial;
 
 use super::prepare_data;
@@ -430,6 +430,98 @@ async fn cannot_resend_email_if_already_verified() {
         assert_eq!(
             deliveries.count, 2,
             "Only the original welcome and admin registration notice emails should be sent"
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn can_export_own_data() {
+    request::<App, _, _>(|request, ctx| async move {
+        let user = prepare_data::init_user_login(&request, &ctx).await;
+        let (auth_key, auth_value) = prepare_data::auth_header(&user.token);
+
+        let farm_res = request
+            .post("/farms/api/farms")
+            .add_header(auth_key.clone(), auth_value.clone())
+            .json(&serde_json::json!({
+                "name": "Fazenda LGPD Teste",
+                "municipality": "Cachoeiro",
+                "total_area": 5.0
+            }))
+            .await;
+        assert_eq!(farm_res.status_code(), 200, "Farm creation should succeed");
+
+        let export_res = request
+            .get("/api/auth/export-data")
+            .add_header(auth_key, auth_value)
+            .await;
+
+        assert_eq!(export_res.status_code(), 200, "Export should succeed");
+
+        let body: serde_json::Value = serde_json::from_str(&export_res.text()).unwrap();
+        assert_eq!(body["usuario"]["email"].as_str().unwrap(), user.user.email);
+        assert_eq!(body["fazendas"][0]["name"], "Fazenda LGPD Teste");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn can_delete_own_account_and_owned_data() {
+    request::<App, _, _>(|request, ctx| async move {
+        let user = prepare_data::init_user_login(&request, &ctx).await;
+        let (auth_key, auth_value) = prepare_data::auth_header(&user.token);
+
+        let farm_res = request
+            .post("/farms/api/farms")
+            .add_header(auth_key.clone(), auth_value.clone())
+            .json(&serde_json::json!({
+                "name": "Fazenda Para Apagar",
+                "municipality": "Cachoeiro",
+                "total_area": 3.0
+            }))
+            .await;
+        assert_eq!(farm_res.status_code(), 200);
+        let farm_id = serde_json::from_str::<serde_json::Value>(&farm_res.text())
+            .unwrap()["id"]
+            .as_i64()
+            .unwrap();
+
+        let delete_res = request
+            .delete("/api/auth/account")
+            .add_header(auth_key.clone(), auth_value.clone())
+            .await;
+        assert_eq!(delete_res.status_code(), 200, "Account deletion should succeed");
+
+        // Usuário não existe mais no banco
+        assert!(
+            users::Model::find_by_email(&ctx.db, &user.user.email)
+                .await
+                .is_err(),
+            "User should no longer exist after account deletion"
+        );
+
+        // Fazenda vinculada foi apagada em cascata
+        let farm_still_exists = safracafe::models::_entities::farms::Entity::find_by_id(farm_id)
+            .one(&ctx.db)
+            .await
+            .unwrap();
+        assert!(
+            farm_still_exists.is_none(),
+            "Farm should be deleted along with the account"
+        );
+
+        // Token antigo não funciona mais (usuário não existe)
+        let current_res = request
+            .get("/api/auth/current")
+            .add_header(auth_key, auth_value)
+            .await;
+        assert_ne!(
+            current_res.status_code(),
+            200,
+            "Old token should not work after account deletion"
         );
     })
     .await;

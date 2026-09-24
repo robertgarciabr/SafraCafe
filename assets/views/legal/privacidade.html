@@ -1,0 +1,69 @@
+{% extends "layouts/base.html" %}
+
+{% block title %}Política de Privacidade - SafraCafé{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+  <div class="mb-8">
+    <span class="text-3xl font-bold tracking-tighter text-brand-600">SafraCafé</span>
+  </div>
+
+  <h1 class="text-2xl font-bold text-slate-900 mb-2">Política de Privacidade</h1>
+  <p class="text-sm text-slate-500 mb-8">Última atualização: 24 de setembro de 2026.</p>
+
+  <div class="prose prose-slate max-w-none space-y-6 text-slate-700 leading-relaxed">
+
+    <section>
+      <h2 class="text-lg font-semibold text-slate-900">1. Quem trata seus dados</h2>
+      <p>O SafraCafé é operado por Robert Garcia (controlador dos dados). Dúvidas ou solicitações sobre seus dados pessoais podem ser enviadas para <a href="mailto:ronaldo@ronaldohomeserver.com" class="text-brand-600 underline">ronaldo@ronaldohomeserver.com</a>.</p>
+    </section>
+
+    <section>
+      <h2 class="text-lg font-semibold text-slate-900">2. Quais dados coletamos</h2>
+      <ul class="list-disc pl-6 space-y-1">
+        <li><strong>Cadastro:</strong> nome e e-mail.</li>
+        <li><strong>Fazendas e talhões:</strong> nome da propriedade, município, área, coordenadas geográficas (usadas para previsão do tempo e cotação regional).</li>
+        <li><strong>Operação:</strong> registros de safras, custos, vendas e colhedores que você mesmo cadastra.</li>
+        <li><strong>Segurança:</strong> endereço IP e histórico de tentativas de login, mantidos apenas em memória por tempo limitado para proteção contra ataques de força bruta.</li>
+      </ul>
+      <p>Não coletamos dados sensíveis (saúde, biometria, origem racial etc.) nem dados de menores de idade.</p>
+    </section>
+
+    <section>
+      <h2 class="text-lg font-semibold text-slate-900">3. Por que tratamos seus dados (base legal)</h2>
+      <p>Tratamos seus dados com base na <strong>execução de contrato</strong> (art. 7º, V da LGPD) — são necessários para prestar o serviço que você contratou ao se cadastrar — e no <strong>legítimo interesse</strong> de segurança da plataforma (proteção contra fraude e invasão).</p>
+    </section>
+
+    <section>
+      <h2 class="text-lg font-semibold text-slate-900">4. Com quem compartilhamos</h2>
+      <ul class="list-disc pl-6 space-y-1">
+        <li><strong>Open-Meteo</strong> (previsão do tempo): recebe apenas a coordenada geográfica da fazenda, sem seu nome ou e-mail.</li>
+        <li><strong>Servidor de e-mail próprio</strong> (Stalwart, com entrega via Gmail): processa o conteúdo dos e-mails transacionais que enviamos a você.</li>
+        <li><strong>Cloudflare</strong>: como proxy de rede na frente do nosso servidor, processa metadados técnicos de toda requisição (endereço IP, cabeçalhos HTTP) para proteção contra ataques.</li>
+      </ul>
+      <p>Não vendemos nem compartilhamos seus dados com terceiros para fins de marketing.</p>
+    </section>
+
+    <section>
+      <h2 class="text-lg font-semibold text-slate-900">5. Por quanto tempo guardamos</h2>
+      <p>Seus dados ficam armazenados enquanto sua conta estiver ativa. Se você excluir sua conta, todos os dados de negócio vinculados a ela (fazendas, talhões, safras, custos, vendas, colhedores) são apagados permanentemente e de forma imediata.</p>
+    </section>
+
+    <section>
+      <h2 class="text-lg font-semibold text-slate-900">6. Seus direitos</h2>
+      <p>Você pode, a qualquer momento e diretamente pelo sistema:</p>
+      <ul class="list-disc pl-6 space-y-1">
+        <li><strong>Acessar e corrigir</strong> seus dados nas próprias telas de cadastro.</li>
+        <li><strong>Exportar todos os seus dados</strong> em formato JSON, via <code class="bg-slate-100 px-1.5 py-0.5 rounded text-sm">GET /api/auth/export-data</code> (autenticado).</li>
+        <li><strong>Excluir sua conta e todos os dados vinculados</strong>, via <code class="bg-slate-100 px-1.5 py-0.5 rounded text-sm">DELETE /api/auth/account</code> (autenticado). Esta ação é irreversível.</li>
+      </ul>
+      <p>Também pode solicitar qualquer um desses direitos por e-mail, caso prefira.</p>
+    </section>
+
+    <section>
+      <h2 class="text-lg font-semibold text-slate-900">7. Segurança</h2>
+      <p>Usamos criptografia em trânsito (HTTPS/TLS) em toda a plataforma, autenticação de dois fatores no painel administrativo, isolamento estrito entre contas de produtores diferentes, e bloqueio automático de conta após tentativas de login malsucedidas.</p>
+    </section>
+  </div>
+</div>
+{% endblock %}

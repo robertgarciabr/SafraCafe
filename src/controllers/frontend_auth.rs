@@ -15,6 +15,13 @@ pub async fn register_view(
     format::render().view(&v, "auth/register.html", serde_json::json!({}))
 }
 
+pub async fn privacy_view(
+    ViewEngine(v): ViewEngine<TeraView>,
+    State(_ctx): State<AppContext>,
+) -> Result<Response> {
+    format::render().view(&v, "legal/privacidade.html", serde_json::json!({}))
+}
+
 /// Honeypot de segurança: qualquer crawler, scanner ou invasor curioso que buscar por /admin
 /// cai diretamente no Rick Roll ("Never Gonna Give You Up") no YouTube.
 pub async fn admin_honeypot() -> Result<Response> {
@@ -26,6 +33,7 @@ pub fn routes() -> Routes {
     Routes::new()
         .add("/login", get(login_view))
         .add("/register", get(register_view))
+        .add("/privacidade", get(privacy_view))
         .add("/admin", get(admin_honeypot))
         .add("/admin/{*path}", get(admin_honeypot))
 }
