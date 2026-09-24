@@ -156,3 +156,6 @@ Para deploy de uma nova versão do binário (mudança de código Rust), seguir o
 
 ## Portão de conclusão: `scripts/final_validation.sh`
 Roda da maquina do operador (Git Bash; usa `.agent-secrets.local` e SSH). Ordem: reboot completo -> containers/systemd/timers/OOM -> smoke interno + saude (RAM, PSI, swap, disco) -> TLS 465/587/993 -> e-mail real (587 autenticado) -> cadastro real `/api/auth/register` + entrega + 0 `mailer error` -> backups (db+mail) com integridade -> LIMPEZA (`zz-teste`) -> smoke externo. Exit code = numero de falhas. Validado em 2026-09-24 (tudo verde; unica falha tolerada = :25 bloqueada no ISP local). Limite: e-mails de teste ficam no Gmail/Enviados do Roundcube.
+
+## Caixa exclusiva de testes `teste@ronaldohomeserver.com` (2026-09-24)
+Criada via JMAP (`x:Account/set`, `@type: User`, `roles: User`, `domainId: b`). Senha aleatoria de 20 caracteres em `.agent-secrets.local` (`STALWART_TESTE_*`). Validada: login IMAPS, SMTP 587 autenticado, envio e recebimento ida-e-volta, senha errada rejeitada; smoke interno verde apos a criacao. Uso: SOMENTE testes (ver AGENTS.md); nunca ronaldo/admin/Gmail. Para cadastro real de teste o app avisa `ronaldo@`, entao esse teste exige tratamento a parte.
