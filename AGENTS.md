@@ -6,13 +6,16 @@ mailers, tasks, storage, caching, and testing are already integrated. **Prefer
 Loco's built-ins and generators over adding external crates or wiring
 infrastructure by hand.**
 
-> **LEITURA OBRIGATÓRIA ANTES DE QUALQUER TAREFA DE INFRA/DEPLOY**: toda operação
-> de VM, Docker, Cloudflare, Stalwart, DNS ou deploy está documentada em
-> [`docs/RUNBOOK.md`](docs/RUNBOOK.md). Este arquivo (`AGENTS.md`) é a memória
-> primária lida automaticamente por qualquer agente que abrir este projeto — ele
-> NUNCA deve encolher em funcionalidade entre sessões, só crescer/melhorar. Se
-> você é um agente diferente do que escreveu isso, leia os dois arquivos antes
-> de tocar em infraestrutura; não repita diagnósticos já resolvidos ali.
+> **LEITURA OBRIGATÓRIA ANTES DE QUALQUER TAREFA DE INFRA/DEPLOY** (sem exceção):
+> 1. [`docs/RUNBOOK.md`](docs/RUNBOOK.md) — toda operação de VM, Docker, Cloudflare,
+>    Stalwart, DNS ou deploy está documentada ali. Não repita diagnósticos já resolvidos.
+> 2. [`.agent-secrets.local`](.agent-secrets.local) — credenciais operacionais (SSH,
+>    Stalwart, Cloudflare, Gmail relay). Leia ANTES de precisar de qualquer credencial;
+>    atualize IMEDIATAMENTE sempre que receber uma nova senha/token pelo chat.
+>
+> Este arquivo (`AGENTS.md`) é a memória primária lida automaticamente por qualquer
+> agente que abrir este projeto — ele NUNCA deve encolher em funcionalidade entre
+> sessões, só crescer/melhorar.
 
 ## Where things live
 
@@ -66,6 +69,11 @@ cargo loco doctor           # check the environment
 
 ## Regras de Workflow (Rigidez Tática)
 - **Validação Final Automática, Sem Esperar Ser Cobrado**: Depois de QUALQUER mudança em infraestrutura de produção (config de container, deploy, restart), rodar o teste de sobrevivência mais rigoroso disponível (reboot completo da VM + reteste de tudo que foi mexido) ANTES de declarar sucesso pro usuário — nunca depois de ele perguntar "e vc testou reboot?". Isso vale em dobro depois de uma sessão que já mostrou que restart quebra coisas inesperadamente. Só reportar como "concluído"/"funcionando" depois dessa validação, não antes.
+- **Protocolo Mandatório de Smoke Test (Infra)**: Após QUALQUER evento de reboot, deploy, recreate de container ou mudança de config em produção, rodar obrigatoriamente os dois scripts de validação abaixo ANTES de declarar sucesso ao usuário:
+  1. `sudo bash /home/ronal/SafraCafe/scripts/smoke_test.sh` — interno na VM (containers, portas, conectividade, IMAP/SMTP, volumes). Já inclui snapshot de pressão de RAM/CPU antes e depois via `vm_resources.sh`.
+  2. `& "C:\Users\ronal\AppData\Local\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.cmd" compute ssh homeserver --zone=southamerica-east1-a --command="sudo bash /home/ronal/SafraCafe/scripts/smoke_test_external.sh"` — ou executar `scripts/smoke_test_external.ps1` localmente para checar HTTPS, TLS, portas de e-mail e spider de links. Só após ambos retornarem 0 falhas (ou com falhas conhecidas e justificadas) o agente pode declarar a infra como saudável.
+- **Medição de Pressão de RAM Obrigatória na e2-small**: A VM tem apenas 2GB de RAM com 7 containers. Antes e depois de qualquer operação de infra, rodar `sudo bash scripts/vm_resources.sh` para capturar CPU, RAM, PSI (Pressure Stall Information do kernel), swap-in/out, e top processos por RSS. Se `psi_mem_full_avg10 ≥ 1%` ou `swap_used_mb > 200`, investigar antes de continuar — são sinais de pressão real de RAM que podem causar OOM killer ou degradação silenciosa de latência.
+- **Leitura Obrigatória de RUNBOOK + Secrets Antes de Qualquer Ação de Infra**: É **terminantemente PROIBIDO** começar qualquer diagnóstico, comando ou alteração de infraestrutura sem antes ler `docs/RUNBOOK.md` (para não repetir diagnósticos já resolvidos) E `.agent-secrets.local` (para ter as credenciais certas desde o início). Essa leitura vale mesmo que o agente "lembre" de uma sessão anterior — a memória de contexto não é confiável após compactação/troca de sessão; os arquivos são a fonte da verdade.
 - **Comunicação Prévia Mandatória (O Quê, Quando e Por Quê)**: É terminantemente PROIBIDO sair executando comandos, diagnósticos ou alterações sem antes explicar de forma explícita e clara para o usuário exatamente: (1) **O que** vai ser feito, (2) **Quando / Em que ordem**, e (3) **Por que** essa ação é necessária. A explicação DEVE anteceder qualquer execução, NUNCA ser deixada para o final.
 - **Zero Achismo & Test-Driven**: A cada modificação de backend ou frontend, por mínima que seja, execute testes de regressão automatizados imediatamente (`cargo test`).
 - **Sync Visual**: Nunca instrua o usuário a abrir o Localhost ou testar o app na interface visual ANTES que 100% da compilação e dos testes de retaguarda estejam finalizados com laudo de sucesso (PASS). Aguarde ativamente a confirmação no terminal.
