@@ -7,6 +7,14 @@ services:
   web:
     image: caddy:2-alpine
     restart: always
+    # Roda como UID nao-privilegiado (o binario do caddy tem
+    # cap_net_bind_service, entao ainda consegue bindar :80 sem ser root).
+    # Container 100% estatico/read-only - sem volume de dados proprio.
+    user: "65532:65532"
+    read_only: true
+    tmpfs:
+      - /config
+      - /tmp
     volumes:
       - ./web-static:/usr/share/caddy:ro
     expose:
