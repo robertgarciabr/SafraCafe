@@ -159,3 +159,12 @@ Roda da maquina do operador (Git Bash; usa `.agent-secrets.local` e SSH). Ordem:
 
 ## Caixa exclusiva de testes `teste@ronaldohomeserver.com` (2026-09-24)
 Criada via JMAP (`x:Account/set`, `@type: User`, `roles: User`, `domainId: b`). Senha aleatoria de 20 caracteres em `.agent-secrets.local` (`STALWART_TESTE_*`). Validada: login IMAPS, SMTP 587 autenticado, envio e recebimento ida-e-volta, senha errada rejeitada; smoke interno verde apos a criacao. Uso: SOMENTE testes (ver AGENTS.md); nunca ronaldo/admin/Gmail. Para cadastro real de teste o app avisa `ronaldo@`, entao esse teste exige tratamento a parte.
+
+## Deploy 2026-09-24: aviso de cadastro passa a ir para `aproval@` (commit cf6dfb8)
+- Mudanca de codigo: `REGISTRATION_NOTICE_EMAIL` em `src/mailers/auth.rs` = `aproval@ronaldohomeserver.com` (antes `ronaldo@`). `cargo test` (Windows nativo): 22 + 51 passando.
+- Caixas Stalwart: `teste@` criada e APAGADA (ordem do usuario, id `e`); `aproval@` criada (id `f`, senha em `.agent-secrets.local`, chaves `STALWART_APROVAL_*`). Login IMAPS, SMTP 587 e ida-e-volta validados.
+- Verificado antes: imagem em uso `7b943f705b0a` foi criada 1 min depois do ultimo commit de codigo (0b2c2b5) = codigo do PC == codigo no ar; unica diferenca era esta linha. A copia de fontes em `/home/ronal/SafraCafe` na VM e ANTIGA e NAO e o que roda (o app roda pela imagem).
+- Build: WSL (Docker), `git archive HEAD | docker build -` (contexto so com arquivos versionados: sem `.agent-secrets.local` nem `.claude`). Tempo medido: 1 min 02 s (nao sei se reaproveitou cache do BuildKit). Imagem nova `a06dd19a73ad` (186 MB).
+- Transferencia PC->VM: `docker save | gzip | ssh | docker load` (entrada na VM, sem custo de saida). Imagem anterior guardada como `safracafe-safracafe:prev` (7b943f705b0a) para rollback: `docker tag safracafe-safracafe:prev safracafe-safracafe:latest` + `docker compose -f docker-compose.saas.yml up -d --no-deps --force-recreate safracafe`.
+- Troca: so o container `safracafe` foi recriado (`--no-deps --force-recreate`), mesmos volumes. Validacao: smoke interno 27/27, externo 33/34 (so :25 do ISP local), PSI ok, swap 158 MB (< 200), binario em uso com `aproval@` e sem `ronaldo@`, 4 usuarios no banco, /login /termos /privacidade = 200. Erros `Token not found in any of the configured JWT locations` no log = 401 do spider do smoke externo (esperado).
+- NAO verificado de ponta a ponta: envio real do aviso a `aproval@` (exigiria cadastro real, que escreve no banco de producao). Cobertura: `cargo test` + marca `aproval@` no binario.
