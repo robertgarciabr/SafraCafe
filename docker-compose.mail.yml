@@ -45,7 +45,9 @@ services:
     environment:
       - ROUNDCUBEMAIL_DEFAULT_HOST=ssl://stalwart
       - ROUNDCUBEMAIL_DEFAULT_PORT=993
-      - ROUNDCUBEMAIL_SMTP_SERVER=stalwart
+      # tls:// obriga STARTTLS: o Stalwart so anuncia AUTH depois do TLS; sem
+      # o prefixo o Roundcube nao faz STARTTLS e falha com "Authentication failed".
+      - ROUNDCUBEMAIL_SMTP_SERVER=tls://stalwart
       - ROUNDCUBEMAIL_SMTP_PORT=587
       - ROUNDCUBEMAIL_UPLOAD_MAX_FILESIZE=25M
     volumes:
