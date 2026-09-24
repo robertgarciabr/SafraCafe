@@ -95,7 +95,7 @@ check "Mail: caddy-mail → stalwart:8080 disponível" \
 
 check "Mail: roundcube → stalwart IMAPS:993 (TLS handshake)" \
     "docker exec safracafe-mail-roundcube-1 sh -c \
-     'echo QUIT | openssl s_client -connect stalwart:993 -quiet 2>&1 | grep -qi rcgen'"
+     'echo QUIT | openssl s_client -connect stalwart:993 2>&1 | grep -q \"BEGIN CERTIFICATE\"'"
 
 # Valida que o handshake TLS entrega certificado (nao depende do emissor:
 # autoassinado/rcgen ou Let's Encrypt). Roundcube tem openssl; o smtp-proxy

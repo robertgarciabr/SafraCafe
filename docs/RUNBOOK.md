@@ -143,3 +143,12 @@ Para deploy de uma nova versão do binário (mudança de código Rust), seguir o
 - **2FA obrigatório**: TOTP RFC 6238 (Microsoft Authenticator ou compatível), QR code na primeira ativação.
 - **Ciclo de vida de sessão (OWASP/NIST)**: idle timeout 30min, absolute lifetime 2h, janela de desafio TOTP 2min (cookie `coffee_2fa_pending`).
 - Indicadores macroeconômicos do censo cafeeiro, barômetro de cotações, auditoria anti-brute-force, e colunas de assinatura SaaS (`subscription_plan`, etc) — tudo no mesmo binário monolítico, sem containers/bancos duplicados.
+
+## Certificado TLS real do Stalwart (Let's Encrypt, ACME DNS-01) — RESOLVIDO 2026-09-24
+
+- Antes: SMTP/IMAP serviam certificado autoassinado (`rcgen`). Agora: Let's Encrypt real (`*.ronaldohomeserver.com` + apex), validade 90 dias, renovacao automatica pelo Stalwart (`nextRetry` ~60 dias).
+- Configurado 100% via JMAP (sem UI): `x:DnsServer` Cloudflare (token escopado do `.agent-secrets.local`), `x:AcmeProvider` (challenge `Dns01`), e `x:Domain` com `dnsManagement` e `certificateManagement` = `Automatic`.
+- Testado ANTES no staging do Let's Encrypt (deu certo), so entao foi para producao.
+- Licoes: (1) o campo `directory` do AcmeProvider e SOMENTE LEITURA — para trocar staging->producao crie um AcmeProvider novo e aponte o Domain para ele; (2) mudar o Domain sem mudanca real (no-op) e reiniciar NAO dispara o pedido; o que funcionou foi alternar `certificateManagement` para `Manual` e voltar para `Automatic` com o novo `acmeProviderId`; (3) um certificado staging existente conta como valido, entao apague-o (`x:Certificate/set destroy`) antes de reemitir; (4) o `dnsManagement` Automatic tambem publica DKIM/MX/SRV/autoconfig na Cloudflare — SPF (`v=spf1 mx -all`) ficou intacto.
+- Validacao: `Verify return code: 0` em 465/587/993 (dentro do Roundcube e pela internet), e-mail real entregue ao Gmail, reboot completo da VM, smoke interno 27/27 e externo 33/34 (falha unica = porta 25 bloqueada pela operadora local).
+- O smoke_test.sh nao depende mais do emissor `rcgen` (checava `grep rcgen` e dava falso alarme com cert real).
