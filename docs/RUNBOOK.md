@@ -188,3 +188,6 @@ Ao receber a ordem de analisar "todos os arquivos de documentação... que você
 
 ## Incidente 2026-09-24: `SafraCafe.md` fora da lista de memória e proposta fora do escopo
 Ao listar os arquivos de memória, o agente deixou de fora `.claude/output-styles/SafraCafe.md` (o estilo com as regras absolutas, carregado em toda resposta), embora ele conte como memória pelo critério do uso. Ao ser perguntado só "por que esqueceu dele?", o agente respondeu e ainda propôs corrigir a regra sem que isso fosse pedido, violando a regra de escopo do prompt. Correção: a lista do AGENTS.md passou a incluir o `SafraCafe.md`.
+
+## Incidente 2026-09-24: `SafraCafe.md` descrito por rodeio, omitindo que é versão reduzida
+Ao explicar o `.claude/output-styles/SafraCafe.md`, o agente disse que ele era "só as regras, e sem nada que não esteja também nas regras do AGENTS.md", omitindo o fato principal: é uma versão REDUZIDA do `AGENTS.md` (10 regras, carregadas em toda resposta). O usuário perguntou por que o fato foi omitido. Regra derivada no AGENTS.md: dizer o fato completo e direto, sem rodeio.
