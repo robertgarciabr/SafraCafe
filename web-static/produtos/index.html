@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Produtos | ronaldohomeserver</title>
+  <meta name="description" content="Vitrine de produtos e projetos hospedados no homelab." />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://ronaldohomeserver.com/produtos/" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // Mesma paleta "brand" do SaaS SafraCafé (assets/views/layouts/base.html)
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f4fbf5',
+              100: '#e5f6e8',
+              200: '#c3e6c9',
+              500: '#15803d',
+              600: '#166534',
+              700: '#15532b',
+              900: '#14532d',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body { -webkit-font-smoothing: antialiased; }
+    .card-clean {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05);
+      transition: box-shadow 0.2s ease, transform 0.2s ease;
+    }
+    .card-clean:hover {
+      box-shadow: 0 12px 30px -4px rgba(0, 0, 0, 0.08);
+      transform: translateY(-2px);
+    }
+  </style>
+</head>
+
+<body class="bg-slate-50 text-slate-900 antialiased font-sans min-h-screen">
+
+  <header class="border-b border-slate-200 px-6 py-4">
+    <div class="max-w-5xl mx-auto flex items-center justify-between">
+      <a href="/" class="flex items-center gap-2 text-slate-900 font-bold tracking-tight">
+        <i data-lucide="server" class="w-4 h-4 text-slate-500"></i>
+        ronaldohomeserver
+      </a>
+      <span class="text-xs text-slate-500">Produtos & Projetos</span>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-6 py-16">
+    <div class="mb-12 space-y-2">
+      <h1 class="text-3xl font-bold text-slate-950">Produtos</h1>
+      <p class="text-slate-600">Sistemas em produção rodando neste homelab.</p>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+      <a href="/produtos/safracafe/" class="card-clean rounded-2xl p-6 flex flex-col gap-4 group">
+        <div class="w-10 h-10 rounded-xl bg-brand-100 flex items-center justify-center">
+          <i data-lucide="coffee" class="w-5 h-5 text-brand-700"></i>
+        </div>
+        <div>
+          <h2 class="font-semibold text-lg text-slate-900 group-hover:text-brand-700 transition-colors">SafraCafé</h2>
+          <p class="text-sm text-slate-600 mt-1">Gestão de custos, ponto de equilíbrio e cotação regional para produtores de café do Espírito Santo.</p>
+        </div>
+        <span class="text-sm font-medium text-brand-700 inline-flex items-center gap-1 mt-auto">
+          Ver produto
+          <i data-lucide="arrow-right" class="w-4 h-4 group-hover:translate-x-0.5 transition-transform"></i>
+        </span>
+      </a>
+
+      <div class="rounded-2xl p-6 flex flex-col gap-4 border border-dashed border-slate-300 text-slate-400">
+        <div class="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center">
+          <i data-lucide="plus" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h2 class="font-semibold text-lg">Em breve</h2>
+          <p class="text-sm mt-1">Próximo produto do homelab.</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    lucide.createIcons();
+  </script>
+</body>
+</html>
