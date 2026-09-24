@@ -11,7 +11,7 @@ static forgot: Dir<'_> = include_dir!("src/mailers/auth/forgot");
 static new_registration: Dir<'_> = include_dir!("src/mailers/auth/new_registration");
 
 /// E-mail que recebe o aviso de novos cadastros aguardando aprovação
-pub const REGISTRATION_NOTICE_EMAIL: &str = "ronaldo@ronaldohomeserver.com";
+pub const REGISTRATION_NOTICE_EMAIL: &str = "aproval@ronaldohomeserver.com";
 
 /// Remetente autorizado no Stalwart (a conta autenticada via SMTP). O padrão
 /// do Loco (`system@example.com`) e rejeitado pelo servidor com 501 5.5.4.
