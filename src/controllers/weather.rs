@@ -100,17 +100,40 @@ pub async fn get_forecast(
     match weather_res {
         Ok(res) if res.status().is_success() => {
             if let Ok(om_data) = res.json::<OpenMeteoResponse>().await {
-                let current_temp = om_data.current.as_ref().map(|c| c.temperature_2m).unwrap_or(24.5);
-                let current_wind = om_data.current.as_ref().map(|c| c.wind_speed_10m).unwrap_or(8.0);
+                let current_temp = om_data
+                    .current
+                    .as_ref()
+                    .map(|c| c.temperature_2m)
+                    .unwrap_or(24.5);
+                let current_wind = om_data
+                    .current
+                    .as_ref()
+                    .map(|c| c.wind_speed_10m)
+                    .unwrap_or(8.0);
 
                 let mut daily_forecast: Vec<WeatherDayForecast> = Vec::new();
                 let days_count = om_data.daily.time.len().min(7);
 
                 for i in 0..days_count {
                     let date = om_data.daily.time.get(i).cloned().unwrap_or_default();
-                    let temp_min = om_data.daily.temperature_2m_min.get(i).cloned().unwrap_or(18.0);
-                    let temp_max = om_data.daily.temperature_2m_max.get(i).cloned().unwrap_or(28.0);
-                    let precip_mm = om_data.daily.precipitation_sum.get(i).cloned().unwrap_or(0.0);
+                    let temp_min = om_data
+                        .daily
+                        .temperature_2m_min
+                        .get(i)
+                        .cloned()
+                        .unwrap_or(18.0);
+                    let temp_max = om_data
+                        .daily
+                        .temperature_2m_max
+                        .get(i)
+                        .cloned()
+                        .unwrap_or(28.0);
+                    let precip_mm = om_data
+                        .daily
+                        .precipitation_sum
+                        .get(i)
+                        .cloned()
+                        .unwrap_or(0.0);
                     let precip_prob = om_data
                         .daily
                         .precipitation_probability_max
@@ -118,7 +141,12 @@ pub async fn get_forecast(
                         .and_then(|v| v.get(i))
                         .cloned()
                         .unwrap_or(0);
-                    let wind_max = om_data.daily.wind_speed_10m_max.get(i).cloned().unwrap_or(10.0);
+                    let wind_max = om_data
+                        .daily
+                        .wind_speed_10m_max
+                        .get(i)
+                        .cloned()
+                        .unwrap_or(10.0);
 
                     // Lógica agronômica do cafeeiro:
                     // 1. Pulverização (Fungicidas contra ferrugem, inseticidas para bicho-mineiro/broca, foliares):
@@ -186,7 +214,9 @@ pub async fn get_forecast(
             }
         }
         _ => {
-            tracing::warn!("Falha ao conectar na API Open-Meteo. Usando fallback climático simulado.");
+            tracing::warn!(
+                "Falha ao conectar na API Open-Meteo. Usando fallback climático simulado."
+            );
         }
     }
 

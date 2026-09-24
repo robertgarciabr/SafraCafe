@@ -2,7 +2,7 @@ use crate::{
     mailers::auth::AuthMailer,
     models::{
         _entities::{
-            admin_totp_secrets, batch_traces, costs, farms, harvest_pickings, harvesters,
+            admin_totp_secrets, batch_traces, buyers, costs, farms, harvest_pickings, harvesters,
             harvests, plots, sales, users,
         },
         refresh_tokens,
@@ -14,11 +14,7 @@ use axum::http::HeaderMap;
 use loco_rs::{environment::Environment, prelude::*};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
-use std::{
-    collections::HashMap,
-    sync::OnceLock,
-    time::Instant,
-};
+use std::{collections::HashMap, sync::OnceLock, time::Instant};
 
 // Rate limiter em memória por IP (Janela deslizante de 1 minuto: máx 10 tentativas de login por IP)
 static LOGIN_RATE_LIMITER: OnceLock<Mutex<HashMap<String, (u32, Instant)>>> = OnceLock::new();
@@ -371,6 +367,10 @@ async fn export_data(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<R
         .filter(harvesters::Column::UserId.eq(user.id))
         .all(&ctx.db)
         .await?;
+    let buyers_data = buyers::Entity::find()
+        .filter(buyers::Column::UserId.eq(user.id))
+        .all(&ctx.db)
+        .await?;
 
     format::json(serde_json::json!({
         "exportado_em": chrono::Utc::now(),
@@ -385,6 +385,7 @@ async fn export_data(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<R
         "custos": costs_data,
         "vendas": sales_data,
         "colhedores": harvesters_data,
+        "compradores": buyers_data,
     }))
 }
 
@@ -423,6 +424,10 @@ async fn delete_account(auth: auth::JWT, State(ctx): State<AppContext>) -> Resul
         .filter(sales::Column::HarvestId.is_in(harvest_ids.clone()))
         .exec(&ctx.db)
         .await?;
+    buyers::Entity::delete_many()
+        .filter(buyers::Column::UserId.eq(user_id))
+        .exec(&ctx.db)
+        .await?;
     harvests::Entity::delete_many()
         .filter(harvests::Column::PlotId.is_in(plot_ids.clone()))
         .exec(&ctx.db)
@@ -452,7 +457,10 @@ async fn delete_account(auth: auth::JWT, State(ctx): State<AppContext>) -> Resul
         .exec(&ctx.db)
         .await?;
 
-    tracing::info!(user_id = user_id, "Conta apagada pelo próprio titular (LGPD)");
+    tracing::info!(
+        user_id = user_id,
+        "Conta apagada pelo próprio titular (LGPD)"
+    );
 
     format::json(serde_json::json!({
         "status": "success",

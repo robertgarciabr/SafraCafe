@@ -67,7 +67,9 @@ pub async fn export_costs_csv(auth: auth::JWT, State(ctx): State<AppContext>) ->
         .all(&ctx.db)
         .await?;
 
-    let mut csv_content = String::from("id,data,safra,etapa_ciclo,tipo_custo,categoria,valor,fazenda_id,talhao_id,descricao\n");
+    let mut csv_content = String::from(
+        "id,data,safra,etapa_ciclo,tipo_custo,categoria,valor,fazenda_id,talhao_id,descricao\n",
+    );
     for c in user_costs {
         let desc = c.description.unwrap_or_default().replace(',', ";");
         let plot_str = c
@@ -76,7 +78,16 @@ pub async fn export_costs_csv(auth: auth::JWT, State(ctx): State<AppContext>) ->
             .unwrap_or_else(|| "Geral".to_string());
         csv_content.push_str(&format!(
             "{},{},{},{},{},{},{:.2},{},{},\"{}\"\n",
-            c.id, c.date, c.crop_year, c.crop_stage, c.cost_type, c.category, c.amount, c.farm_id, plot_str, desc
+            c.id,
+            c.date,
+            c.crop_year,
+            c.crop_stage,
+            c.cost_type,
+            c.category,
+            c.amount,
+            c.farm_id,
+            plot_str,
+            desc
         ));
     }
 

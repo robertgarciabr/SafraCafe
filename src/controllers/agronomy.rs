@@ -92,8 +92,8 @@ pub fn calculate_adubacao_core(req: &AdubacaoRequest) -> Result<AdubacaoResponse
 
     // Ajustes com base em teor de solo se informado
     let p_adjust = match req.p_soil_mg_dm3 {
-        Some(p) if p < 10.0 => 1.3,  // Baixo: incrementa fósforo
-        Some(p) if p > 30.0 => 0.7,  // Alto: reduz fósforo
+        Some(p) if p < 10.0 => 1.3, // Baixo: incrementa fósforo
+        Some(p) if p > 30.0 => 0.7, // Alto: reduz fósforo
         _ => 1.0,
     };
 
@@ -114,7 +114,8 @@ pub fn calculate_adubacao_core(req: &AdubacaoRequest) -> Result<AdubacaoResponse
             n_kg: (total_n * 0.25).round(),
             p2o5_kg: total_p2o5, // Fósforo aplicado integralmente no início das chuvas
             k2o_kg: (total_k2o * 0.20).round(),
-            obs: "Início do período vegetativo e pegamento dos chumbinhos. Aplicar com solo úmido.".into(),
+            obs: "Início do período vegetativo e pegamento dos chumbinhos. Aplicar com solo úmido."
+                .into(),
         },
         AdubacaoParcela {
             period: "2ª Parcela (Dezembro - Expansão dos Frutos)".into(),
@@ -128,7 +129,8 @@ pub fn calculate_adubacao_core(req: &AdubacaoRequest) -> Result<AdubacaoResponse
             n_kg: (total_n * 0.30).round(),
             p2o5_kg: 0.0,
             k2o_kg: (total_k2o * 0.35).round(),
-            obs: "Pico de demanda por Potássio (K) para enchimento de grãos e densidade da saca.".into(),
+            obs: "Pico de demanda por Potássio (K) para enchimento de grãos e densidade da saca."
+                .into(),
         },
         AdubacaoParcela {
             period: "4ª Parcela (Março - Maturação)".into(),
@@ -146,7 +148,12 @@ pub fn calculate_adubacao_core(req: &AdubacaoRequest) -> Result<AdubacaoResponse
     };
 
     Ok(AdubacaoResponse {
-        coffee_type: if is_conilon { "Café Conilon" } else { "Café Arábica" }.into(),
+        coffee_type: if is_conilon {
+            "Café Conilon"
+        } else {
+            "Café Arábica"
+        }
+        .into(),
         expected_bags_ha: bags,
         total_n_kg_ha: total_n,
         total_p2o5_kg_ha: total_p2o5,

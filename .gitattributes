@@ -1,0 +1,6 @@
+# Scripts de shell rodam SOMENTE no servidor Linux (VM). CRLF no shebang
+# ("#!/bin/bash\r") quebra a execucao silenciosamente ("not found"/"Permission
+# denied" enganosos) - ja causou o backup diario de producao nunca rodar de
+# verdade sem ninguem perceber. Forcar LF sempre, independente do editor/OS
+# de quem commitou.
+*.sh text eol=lf

@@ -56,11 +56,7 @@ impl MigrationTrait for Migration {
             m.alter_table(
                 Table::alter()
                     .table(Users::Table)
-                    .add_column(
-                        ColumnDef::new(Users::ApprovedByUserId)
-                            .big_integer()
-                            .null(),
-                    )
+                    .add_column(ColumnDef::new(Users::ApprovedByUserId).big_integer().null())
                     .to_owned(),
             )
             .await?;
@@ -80,7 +76,7 @@ impl MigrationTrait for Migration {
         // Qualquer outro que já existisse garante status aprovado
         m.get_connection()
             .execute_unprepared(
-                "UPDATE users SET approval_status = 's_2b91c7a' WHERE approval_status = 'pending'"
+                "UPDATE users SET approval_status = 's_2b91c7a' WHERE approval_status = 'pending'",
             )
             .await?;
 

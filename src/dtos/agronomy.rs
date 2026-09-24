@@ -67,8 +67,8 @@ pub struct WeatherDayForecast {
     pub precipitation_probability_max: u8,
     pub wind_speed_max_kmh: f32,
     pub condition_label: String,
-    pub spray_condition: String,       // "Ideal", "Atenção", "Não Recomendado"
-    pub drying_risk_label: String,     // "Favorável", "Risco de Chuva no Terreiro"
+    pub spray_condition: String, // "Ideal", "Atenção", "Não Recomendado"
+    pub drying_risk_label: String, // "Favorável", "Risco de Chuva no Terreiro"
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

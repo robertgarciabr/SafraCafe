@@ -208,7 +208,10 @@ async fn test_registration_creates_pending_user_and_blocks_unapproved_login() {
 
         // 2. Confirma que no banco ele foi criado com status PENDING e role PRODUCER
         let user = users::Model::find_by_email(&ctx.db, email).await.unwrap();
-        assert_eq!(user.approval_status, safracafe::models::users::STATUS_PENDING);
+        assert_eq!(
+            user.approval_status,
+            safracafe::models::users::STATUS_PENDING
+        );
         assert_eq!(user.role, safracafe::models::users::ROLE_PRODUCER);
 
         // 3. Tenta fazer login com a senha correta -> DEVE ser barrado com 400 avisando que está em análise

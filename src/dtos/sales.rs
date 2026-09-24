@@ -69,7 +69,6 @@ pub struct QuoteHistoryResponse {
     pub break_even: Option<f32>,
 }
 
-
 // ── Sale ──────────────────────────────────────────────────────────────────────
 
 #[derive(serde::Serialize, serde::Deserialize, TS)]

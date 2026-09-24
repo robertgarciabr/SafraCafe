@@ -7,6 +7,7 @@ pub mod harvests;
 
 pub mod costs;
 
+pub mod agronomy;
 pub mod buyers;
 pub mod dashboard;
 pub mod farms;
@@ -16,5 +17,4 @@ pub mod reports;
 pub mod sales;
 pub mod sync;
 pub mod traces;
-pub mod agronomy;
 pub mod weather;

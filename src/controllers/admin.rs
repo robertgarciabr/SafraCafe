@@ -37,25 +37,28 @@ pub struct TotpVerifyParams {
 }
 
 /// Helper para obter o usuário admin autenticado e validar Idle Timeout
-async fn get_authenticated_admin(ctx: &AppContext, headers: &axum::http::HeaderMap) -> Option<users::Model> {
+async fn get_authenticated_admin(
+    ctx: &AppContext,
+    headers: &axum::http::HeaderMap,
+) -> Option<users::Model> {
     let cookie_header = headers.get(header::COOKIE)?.to_str().ok()?;
-    let token = cookie_header
-        .split(';')
-        .find_map(|cookie| {
-            let mut parts = cookie.trim().split('=');
-            if parts.next()? == COFFEE_COOKIE {
-                parts.next()
-            } else {
-                None
-            }
-        })?;
+    let token = cookie_header.split(';').find_map(|cookie| {
+        let mut parts = cookie.trim().split('=');
+        if parts.next()? == COFFEE_COOKIE {
+            parts.next()
+        } else {
+            None
+        }
+    })?;
 
     let jwt_config = ctx.config.get_jwt_config().ok()?;
     let claims = loco_rs::auth::jwt::JWT::new(&jwt_config.secret)
         .validate(token)
         .ok()?;
 
-    let user = users::Model::find_by_pid(&ctx.db, &claims.claims.pid).await.ok()?;
+    let user = users::Model::find_by_pid(&ctx.db, &claims.claims.pid)
+        .await
+        .ok()?;
     if !user.is_master() {
         return None;
     }
@@ -65,7 +68,11 @@ async fn get_authenticated_admin(ctx: &AppContext, headers: &axum::http::HeaderM
     if let Some(last_act) = user.last_activity_at {
         let diff = now.signed_duration_since(last_act).num_seconds();
         if diff > ADMIN_IDLE_TIMEOUT_SECONDS {
-            tracing::warn!(admin = user.email, idle_seconds = diff, "Sessão administrativa expirada por inatividade (Idle Timeout)");
+            tracing::warn!(
+                admin = user.email,
+                idle_seconds = diff,
+                "Sessão administrativa expirada por inatividade (Idle Timeout)"
+            );
             return None;
         }
     }
@@ -81,16 +88,14 @@ async fn get_authenticated_admin(ctx: &AppContext, headers: &axum::http::HeaderM
 /// Helper para pegar ID do admin durante o desafio de 2FA
 fn get_pending_admin_pid(ctx: &AppContext, headers: &axum::http::HeaderMap) -> Option<String> {
     let cookie_header = headers.get(header::COOKIE)?.to_str().ok()?;
-    let token = cookie_header
-        .split(';')
-        .find_map(|cookie| {
-            let mut parts = cookie.trim().split('=');
-            if parts.next()? == COFFEE_PENDING_COOKIE {
-                parts.next()
-            } else {
-                None
-            }
-        })?;
+    let token = cookie_header.split(';').find_map(|cookie| {
+        let mut parts = cookie.trim().split('=');
+        if parts.next()? == COFFEE_PENDING_COOKIE {
+            parts.next()
+        } else {
+            None
+        }
+    })?;
 
     let jwt_config = ctx.config.get_jwt_config().ok()?;
     let claims = loco_rs::auth::jwt::JWT::new(&jwt_config.secret)
@@ -118,12 +123,17 @@ pub async fn login_action(
     };
 
     if !user.is_master() {
-        tracing::warn!(email = user.email, "Tentativa não autorizada em rota restrita /coffee");
+        tracing::warn!(
+            email = user.email,
+            "Tentativa não autorizada em rota restrita /coffee"
+        );
         return Ok(Redirect::to("/coffee/login?error=Acesso+negado").into_response());
     }
 
     if user.is_locked() {
-        return Ok(Redirect::to("/coffee/login?error=Conta+bloqueada+temporariamente").into_response());
+        return Ok(
+            Redirect::to("/coffee/login?error=Conta+bloqueada+temporariamente").into_response(),
+        );
     }
 
     if !user.verify_password(&params.password) {
@@ -160,7 +170,12 @@ pub async fn login_action(
         let mut res = Redirect::to("/coffee/verify-2fa").into_response();
         res.headers_mut().insert(
             header::SET_COOKIE,
-            cookie.parse().map_err(|e| ModelError::Any(Box::new(std::io::Error::new(std::io::ErrorKind::Other, format!("{:?}", e)))))?,
+            cookie.parse().map_err(|e| {
+                ModelError::Any(Box::new(std::io::Error::new(
+                    std::io::ErrorKind::Other,
+                    format!("{:?}", e),
+                )))
+            })?,
         );
         Ok(res)
     } else {
@@ -179,7 +194,12 @@ pub async fn login_action(
         let mut res = Redirect::to("/coffee/setup-2fa").into_response();
         res.headers_mut().insert(
             header::SET_COOKIE,
-            cookie.parse().map_err(|e| ModelError::Any(Box::new(std::io::Error::new(std::io::ErrorKind::Other, format!("{:?}", e)))))?,
+            cookie.parse().map_err(|e| {
+                ModelError::Any(Box::new(std::io::Error::new(
+                    std::io::ErrorKind::Other,
+                    format!("{:?}", e),
+                )))
+            })?,
         );
         Ok(res)
     }
@@ -216,8 +236,12 @@ pub async fn setup_2fa_view(
         b32
     };
 
-    let secret = Secret::try_from_base32(&secret_base32)
-        .map_err(|e| ModelError::Any(Box::new(std::io::Error::new(std::io::ErrorKind::Other, format!("{:?}", e)))))?;
+    let secret = Secret::try_from_base32(&secret_base32).map_err(|e| {
+        ModelError::Any(Box::new(std::io::Error::new(
+            std::io::ErrorKind::Other,
+            format!("{:?}", e),
+        )))
+    })?;
 
     let totp = Builder::new()
         .with_algorithm(Algorithm::SHA1)
@@ -228,7 +252,12 @@ pub async fn setup_2fa_view(
         .with_issuer(Some("SafraCafe"))
         .with_account_name(user.email.clone())
         .build()
-        .map_err(|e| ModelError::Any(Box::new(std::io::Error::new(std::io::ErrorKind::Other, format!("{:?}", e)))))?;
+        .map_err(|e| {
+            ModelError::Any(Box::new(std::io::Error::new(
+                std::io::ErrorKind::Other,
+                format!("{:?}", e),
+            )))
+        })?;
 
     let qr_png_base64 = totp.to_qr_base64().unwrap_or_default();
 
@@ -262,8 +291,12 @@ pub async fn setup_2fa_confirm(
         return Ok(Redirect::to("/coffee/setup-2fa?error=Chave+nao+encontrada").into_response());
     };
 
-    let secret = Secret::try_from_base32(&totp_record.secret_base32)
-        .map_err(|e| ModelError::Any(Box::new(std::io::Error::new(std::io::ErrorKind::Other, format!("{:?}", e)))))?;
+    let secret = Secret::try_from_base32(&totp_record.secret_base32).map_err(|e| {
+        ModelError::Any(Box::new(std::io::Error::new(
+            std::io::ErrorKind::Other,
+            format!("{:?}", e),
+        )))
+    })?;
 
     let totp = Builder::new()
         .with_algorithm(Algorithm::SHA1)
@@ -274,11 +307,19 @@ pub async fn setup_2fa_confirm(
         .with_issuer(Some("SafraCafe"))
         .with_account_name(user.email.clone())
         .build()
-        .map_err(|e| ModelError::Any(Box::new(std::io::Error::new(std::io::ErrorKind::Other, format!("{:?}", e)))))?;
+        .map_err(|e| {
+            ModelError::Any(Box::new(std::io::Error::new(
+                std::io::ErrorKind::Other,
+                format!("{:?}", e),
+            )))
+        })?;
 
     let code_clean = params.code.trim();
     if totp.check_current(code_clean).is_none() {
-        return Ok(Redirect::to("/coffee/setup-2fa?error=Codigo+invalido.+Verifique+o+horario+do+celular").into_response());
+        return Ok(Redirect::to(
+            "/coffee/setup-2fa?error=Codigo+invalido.+Verifique+o+horario+do+celular",
+        )
+        .into_response());
     }
 
     let mut active = totp_record.into_active_model();
@@ -303,8 +344,10 @@ pub async fn setup_2fa_confirm(
     );
 
     let mut res = Redirect::to("/coffee/dashboard").into_response();
-    res.headers_mut().append(header::SET_COOKIE, session_cookie.parse().unwrap());
-    res.headers_mut().append(header::SET_COOKIE, clear_pending.parse().unwrap());
+    res.headers_mut()
+        .append(header::SET_COOKIE, session_cookie.parse().unwrap());
+    res.headers_mut()
+        .append(header::SET_COOKIE, clear_pending.parse().unwrap());
     Ok(res)
 }
 
@@ -345,8 +388,12 @@ pub async fn verify_2fa_action(
         return Ok(Redirect::to("/coffee/login").into_response());
     };
 
-    let secret = Secret::try_from_base32(&totp_record.secret_base32)
-        .map_err(|e| ModelError::Any(Box::new(std::io::Error::new(std::io::ErrorKind::Other, format!("{:?}", e)))))?;
+    let secret = Secret::try_from_base32(&totp_record.secret_base32).map_err(|e| {
+        ModelError::Any(Box::new(std::io::Error::new(
+            std::io::ErrorKind::Other,
+            format!("{:?}", e),
+        )))
+    })?;
 
     let totp = Builder::new()
         .with_algorithm(Algorithm::SHA1)
@@ -357,11 +404,18 @@ pub async fn verify_2fa_action(
         .with_issuer(Some("SafraCafe"))
         .with_account_name(user.email.clone())
         .build()
-        .map_err(|e| ModelError::Any(Box::new(std::io::Error::new(std::io::ErrorKind::Other, format!("{:?}", e)))))?;
+        .map_err(|e| {
+            ModelError::Any(Box::new(std::io::Error::new(
+                std::io::ErrorKind::Other,
+                format!("{:?}", e),
+            )))
+        })?;
 
     let code_clean = params.code.trim();
     if totp.check_current(code_clean).is_none() {
-        return Ok(Redirect::to("/coffee/verify-2fa?error=Codigo+incorreto+ou+expirado").into_response());
+        return Ok(
+            Redirect::to("/coffee/verify-2fa?error=Codigo+incorreto+ou+expirado").into_response(),
+        );
     }
 
     // Código validado com sucesso! Emite cookie de sessão final (OWASP: 2 horas de Absolute Lifetime)
@@ -369,7 +423,11 @@ pub async fn verify_2fa_action(
     let mut claims = serde_json::Map::new();
     claims.insert("role".into(), ROLE_MASTER.into());
     let session_jwt = loco_rs::auth::jwt::JWT::new(&jwt_config.secret)
-        .generate_token(ADMIN_SESSION_ABSOLUTE_LIFETIME, user.pid.to_string(), claims)
+        .generate_token(
+            ADMIN_SESSION_ABSOLUTE_LIFETIME,
+            user.pid.to_string(),
+            claims,
+        )
         .map_err(|e| ModelError::Any(e.into()))?;
 
     // Registra início da atividade (marco zero do Idle Timeout)
@@ -387,12 +445,12 @@ pub async fn verify_2fa_action(
     );
 
     let mut res = Redirect::to("/coffee/dashboard").into_response();
-    res.headers_mut().append(header::SET_COOKIE, session_cookie.parse().unwrap());
-    res.headers_mut().append(header::SET_COOKIE, clear_pending.parse().unwrap());
+    res.headers_mut()
+        .append(header::SET_COOKIE, session_cookie.parse().unwrap());
+    res.headers_mut()
+        .append(header::SET_COOKIE, clear_pending.parse().unwrap());
     Ok(res)
 }
-
-
 
 #[derive(Serialize)]
 pub struct AdminUserView {
@@ -515,7 +573,11 @@ pub async fn dashboard_view(
             id: u.id,
             name: u.name.clone(),
             email: u.email.clone(),
-            role: if is_admin_user { "Administrador Mestre".into() } else { "Produtor Rural".into() },
+            role: if is_admin_user {
+                "Administrador Mestre".into()
+            } else {
+                "Produtor Rural".into()
+            },
             approval_status: if u.approval_status == STATUS_APPROVED {
                 "Aprovado".into()
             } else if u.approval_status == STATUS_REJECTED {
@@ -548,7 +610,10 @@ pub async fn dashboard_view(
                 email: u.email,
                 failed_attempts: u.failed_login_attempts,
                 is_locked,
-                locked_until: u.locked_until.map(|lu| lu.format("%d/%m/%Y %H:%M").to_string()).unwrap_or_else(|| "-".into()),
+                locked_until: u
+                    .locked_until
+                    .map(|lu| lu.format("%d/%m/%Y %H:%M").to_string())
+                    .unwrap_or_else(|| "-".into()),
             });
         }
 
@@ -589,7 +654,11 @@ pub async fn approve_user(
     if let Some(user) = user {
         let active = user.into_active_model();
         active.approve(&ctx.db, admin.id).await?;
-        tracing::info!(user_id = id, approver = admin.id, "Produtor aprovado com sucesso");
+        tracing::info!(
+            user_id = id,
+            approver = admin.id,
+            "Produtor aprovado com sucesso"
+        );
     }
 
     Ok(Redirect::to("/coffee/dashboard").into_response())
@@ -609,7 +678,11 @@ pub async fn reject_user(
     if let Some(user) = user {
         let active = user.into_active_model();
         active.reject(&ctx.db, admin.id).await?;
-        tracing::info!(user_id = id, approver = admin.id, "Produtor rejeitado pelo admin");
+        tracing::info!(
+            user_id = id,
+            approver = admin.id,
+            "Produtor rejeitado pelo admin"
+        );
     }
 
     Ok(Redirect::to("/coffee/dashboard").into_response())
@@ -630,7 +703,11 @@ pub async fn suspend_user(
         let mut active = user.into_active_model();
         active.approval_status = ActiveValue::set(STATUS_REJECTED.to_string());
         active.update(&ctx.db).await?;
-        tracing::warn!(user_id = id, operator = admin.id, "Acesso do produtor suspenso");
+        tracing::warn!(
+            user_id = id,
+            operator = admin.id,
+            "Acesso do produtor suspenso"
+        );
     }
 
     Ok(Redirect::to("/coffee/dashboard").into_response())
@@ -652,7 +729,11 @@ pub async fn unlock_user(
         active.failed_login_attempts = ActiveValue::set(0);
         active.locked_until = ActiveValue::set(None);
         active.update(&ctx.db).await?;
-        tracing::info!(user_id = id, operator = admin.id, "Conta do produtor desbloqueada manualmente");
+        tracing::info!(
+            user_id = id,
+            operator = admin.id,
+            "Conta do produtor desbloqueada manualmente"
+        );
     }
 
     Ok(Redirect::to("/coffee/dashboard").into_response())
@@ -679,7 +760,12 @@ pub async fn update_user_plan(
         let mut active = user.into_active_model();
         active.subscription_plan = ActiveValue::set(params.plan.clone());
         active.update(&ctx.db).await?;
-        tracing::info!(user_id = id, operator = admin.id, plan = params.plan, "Plano de assinatura do produtor atualizado");
+        tracing::info!(
+            user_id = id,
+            operator = admin.id,
+            plan = params.plan,
+            "Plano de assinatura do produtor atualizado"
+        );
     }
 
     Ok(Redirect::to("/coffee/dashboard").into_response())
@@ -692,7 +778,8 @@ pub async fn logout(_headers: axum::http::HeaderMap) -> Result<Response> {
         COFFEE_COOKIE
     );
     let mut res = Redirect::to("/coffee/login").into_response();
-    res.headers_mut().insert(header::SET_COOKIE, clear_session.parse().unwrap());
+    res.headers_mut()
+        .insert(header::SET_COOKIE, clear_session.parse().unwrap());
     Ok(res)
 }
 

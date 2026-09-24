@@ -56,8 +56,7 @@ async fn can_register() {
 
         let deliveries = ctx.mailer.unwrap().deliveries();
         assert_eq!(
-            deliveries.count,
-            2,
+            deliveries.count, 2,
             "Welcome email + admin registration notice should be sent"
         );
 
@@ -295,8 +294,7 @@ async fn can_reset_password() {
 
         let deliveries = ctx.mailer.unwrap().deliveries();
         assert_eq!(
-            deliveries.count,
-            3,
+            deliveries.count, 3,
             "Welcome + admin registration notice + password reset email should be sent"
         );
         // with_settings!({
@@ -484,8 +482,7 @@ async fn can_delete_own_account_and_owned_data() {
             }))
             .await;
         assert_eq!(farm_res.status_code(), 200);
-        let farm_id = serde_json::from_str::<serde_json::Value>(&farm_res.text())
-            .unwrap()["id"]
+        let farm_id = serde_json::from_str::<serde_json::Value>(&farm_res.text()).unwrap()["id"]
             .as_i64()
             .unwrap();
 
@@ -493,7 +490,11 @@ async fn can_delete_own_account_and_owned_data() {
             .delete("/api/auth/account")
             .add_header(auth_key.clone(), auth_value.clone())
             .await;
-        assert_eq!(delete_res.status_code(), 200, "Account deletion should succeed");
+        assert_eq!(
+            delete_res.status_code(),
+            200,
+            "Account deletion should succeed"
+        );
 
         // Usuário não existe mais no banco
         assert!(

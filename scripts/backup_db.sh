@@ -8,7 +8,7 @@ set -euo pipefail
 
 BACKUP_DIR="/home/ronal/backups/safracafe"
 DATA_DIR="/home/ronal/SafraCafe"
-CONTAINER_NAME="safracafe-safracafe-1"
+CONTAINER_NAME="safracafe-saas-safracafe-1"
 DB_PATH="/usr/app/data/safracafe_production.sqlite"
 DATE_STR=$(date +%Y%m%d_%H%M%S)
 BACKUP_FILE="${BACKUP_DIR}/safracafe_${DATE_STR}.sqlite"

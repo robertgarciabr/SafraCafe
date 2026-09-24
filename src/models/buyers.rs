@@ -2,21 +2,9 @@ pub use super::_entities::buyers::{ActiveModel, Entity, Model};
 use sea_orm::entity::prelude::*;
 pub type Buyers = Entity;
 
-#[async_trait::async_trait]
-impl ActiveModelBehavior for ActiveModel {
-    async fn before_save<C>(self, _db: &C, insert: bool) -> std::result::Result<Self, DbErr>
-    where
-        C: ConnectionTrait,
-    {
-        if !insert && self.updated_at.is_unchanged() {
-            let mut this = self;
-            this.updated_at = sea_orm::ActiveValue::Set(chrono::Utc::now().into());
-            Ok(this)
-        } else {
-            Ok(self)
-        }
-    }
-}
+// created_at/updated_at sao geridos pelo DEFAULT CURRENT_TIMESTAMP do
+// SQLite (tabela raw-SQL, mesmo padrao de harvesters) - sem hook manual.
+impl ActiveModelBehavior for ActiveModel {}
 
 // implement your read-oriented logic here
 impl Model {}

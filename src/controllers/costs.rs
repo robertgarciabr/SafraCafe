@@ -1,7 +1,9 @@
 use crate::models::_entities::{costs, farms, plots, users};
 use loco_rs::controller::views::engine::TeraView;
 use loco_rs::prelude::*;
-use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, ModelTrait, QueryFilter, QueryOrder, Set};
+use sea_orm::{
+    ActiveModelTrait, ColumnTrait, EntityTrait, ModelTrait, QueryFilter, QueryOrder, Set,
+};
 use serde::{Deserialize, Serialize};
 async fn get_user_id(ctx: &AppContext, auth: &auth::JWT) -> Result<i64> {
     let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
@@ -42,14 +44,16 @@ pub async fn list_view(
     };
 
     // Agrupamento de custos por etapa do ciclo
-    let mut stage_breakdown: std::collections::BTreeMap<String, f32> = std::collections::BTreeMap::new();
+    let mut stage_breakdown: std::collections::BTreeMap<String, f32> =
+        std::collections::BTreeMap::new();
     for c in &user_costs {
         let entry = stage_breakdown.entry(c.crop_stage.clone()).or_insert(0.0);
         *entry += c.amount;
     }
 
     // Agrupamento de custos por safra
-    let mut year_breakdown: std::collections::BTreeMap<String, f32> = std::collections::BTreeMap::new();
+    let mut year_breakdown: std::collections::BTreeMap<String, f32> =
+        std::collections::BTreeMap::new();
     for c in &user_costs {
         let entry = year_breakdown.entry(c.crop_year.clone()).or_insert(0.0);
         *entry += c.amount;

@@ -1,15 +1,23 @@
 #![allow(clippy::unused_async)]
 use axum::http::StatusCode;
 use loco_rs::prelude::*;
-use sea_orm::QueryOrder;
+use sea_orm::{ColumnTrait, QueryFilter, QueryOrder};
 
 use crate::{
     dtos::{
         buyers::{BuyerDto, CreateBuyer, UpdateBuyer},
         common::{ApiError, Page},
     },
-    models::_entities::buyers::{ActiveModel, Column, Entity},
+    models::_entities::{
+        buyers::{ActiveModel, Column, Entity},
+        users,
+    },
 };
+
+async fn get_user_id(ctx: &AppContext, auth: &auth::JWT) -> Result<i64> {
+    let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
+    Ok(user.id)
+}
 
 /// Build a 404 response shaped as the [`ApiError`] envelope.
 fn not_found(message: &str) -> Response {
@@ -23,13 +31,17 @@ fn not_found(message: &str) -> Response {
 
 #[debug_handler]
 async fn list(
-    _auth: auth::JWT,
+    auth: auth::JWT,
     State(ctx): State<AppContext>,
     Query(pagination): Query<query::PaginationQuery>,
 ) -> Result<Json<Page<BuyerDto>>> {
+    let user_id = get_user_id(&ctx, &auth).await?;
+
     let res = query::paginate(
         &ctx.db,
-        Entity::find().order_by_asc(Column::Id),
+        Entity::find()
+            .filter(Column::UserId.eq(user_id))
+            .order_by_asc(Column::Id),
         None,
         &pagination,
     )
@@ -40,19 +52,23 @@ async fn list(
 
 #[debug_handler]
 async fn get_one(
-    _auth: auth::JWT,
+    auth: auth::JWT,
     State(ctx): State<AppContext>,
     Path(id): Path<i64>,
 ) -> Result<Response> {
+    let user_id = get_user_id(&ctx, &auth).await?;
     let Some(model) = Entity::find_by_id(id).one(&ctx.db).await? else {
         return Ok(not_found("buyer not found"));
     };
+    if model.user_id != Some(user_id) {
+        return Ok(not_found("buyer not found"));
+    }
     Ok(Json(BuyerDto::from(model)).into_response())
 }
 
 #[debug_handler]
 async fn create(
-    _auth: auth::JWT,
+    auth: auth::JWT,
     State(ctx): State<AppContext>,
     Json(params): Json<CreateBuyer>,
 ) -> Result<Response> {
@@ -68,7 +84,10 @@ async fn create(
         ));
     }
 
+    let user_id = get_user_id(&ctx, &auth).await?;
+
     let item = ActiveModel {
+        user_id: Set(Some(user_id)),
         name: Set(params.name),
         buyer_type: Set(params.buyer_type),
         contact: Set(params.contact),
@@ -82,14 +101,18 @@ async fn create(
 
 #[debug_handler]
 async fn update(
-    _auth: auth::JWT,
+    auth: auth::JWT,
     State(ctx): State<AppContext>,
     Path(id): Path<i64>,
     Json(params): Json<UpdateBuyer>,
 ) -> Result<Response> {
+    let user_id = get_user_id(&ctx, &auth).await?;
     let Some(model) = Entity::find_by_id(id).one(&ctx.db).await? else {
         return Ok(not_found("buyer not found"));
     };
+    if model.user_id != Some(user_id) {
+        return Ok(not_found("buyer not found"));
+    }
 
     let mut item = model.into_active_model();
     item.name = Set(params.name);
@@ -103,13 +126,17 @@ async fn update(
 
 #[debug_handler]
 async fn remove(
-    _auth: auth::JWT,
+    auth: auth::JWT,
     State(ctx): State<AppContext>,
     Path(id): Path<i64>,
 ) -> Result<Response> {
+    let user_id = get_user_id(&ctx, &auth).await?;
     let Some(model) = Entity::find_by_id(id).one(&ctx.db).await? else {
         return Ok(not_found("buyer not found"));
     };
+    if model.user_id != Some(user_id) {
+        return Ok(not_found("buyer not found"));
+    }
 
     model.into_active_model().delete(&ctx.db).await?;
 

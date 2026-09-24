@@ -1,0 +1,72 @@
+{% extends "layouts/base.html" %}
+
+{% block title %}Termos de Uso - SafraCafé{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+  <div class="mb-8">
+    <span class="text-3xl font-bold tracking-tighter text-brand-600">SafraCafé</span>
+  </div>
+
+  <h1 class="text-2xl font-bold text-slate-900 mb-2">Termos de Uso</h1>
+  <p class="text-sm text-slate-500 mb-8">Última atualização: 24 de setembro de 2026.</p>
+
+  <div class="prose prose-slate max-w-none space-y-6 text-slate-700 leading-relaxed">
+
+    <section>
+      <h2 class="text-lg font-semibold text-slate-900">1. O que é o SafraCafé</h2>
+      <p>O SafraCafé é um sistema de gestão agrícola para produtores de café de Cachoeiro de
+      Itapemirim e região do Caparaó (ES): controle de fazendas, talhões, custos, safras, vendas
+      e assistente agronômico. Estes Termos regem o uso do serviço; a
+      <a href="/privacidade" class="text-brand-600 underline">Política de Privacidade</a> trata
+      especificamente de como seus dados pessoais são tratados.</p>
+    </section>
+
+    <section>
+      <h2 class="text-lg font-semibold text-slate-900">2. Cadastro e Aprovação</h2>
+      <p>O acesso está em beta fechado: todo cadastro fica pendente de aprovação manual antes da
+      liberação. Você é responsável por manter a confidencialidade da sua senha e por toda
+      atividade realizada na sua conta.</p>
+    </section>
+
+    <section>
+      <h2 class="text-lg font-semibold text-slate-900">3. Responsabilidade sobre os Dados Inseridos</h2>
+      <p>Você é o único responsável pela exatidão dos dados que cadastra (área de fazenda,
+      volume colhido, custos, vendas). O SafraCafé calcula ponto de equilíbrio, cotações e
+      recomendações agronômicas <strong>com base nesses dados</strong> — não validamos nem
+      auditamos a veracidade do que você informa.</p>
+    </section>
+
+    <section>
+      <h2 class="text-lg font-semibold text-slate-900">4. Natureza Informativa das Recomendações</h2>
+      <p>Cotações de mercado, calculadora de calagem, simulador de adubação e janelas climáticas
+      são <strong>ferramentas de apoio à decisão</strong>, construídas com fontes públicas
+      (Notícias Agrícolas, Yahoo Finance, AwesomeAPI, Open-Meteo) e parâmetros agronômicos
+      padrão da região (Incaper-ES). Elas não substituem a orientação de um engenheiro
+      agrônomo, e o SafraCafé não se responsabiliza por decisões de manejo, compra ou venda
+      tomadas exclusivamente com base nessas ferramentas.</p>
+    </section>
+
+    <section>
+      <h2 class="text-lg font-semibold text-slate-900">5. Disponibilidade</h2>
+      <p>O serviço é oferecido "como está". Fazemos esforço razoável para manter o sistema
+      disponível, mas não garantimos operação ininterrupta — fontes de dados externas (cotação,
+      clima) podem ficar temporariamente indisponíveis, e o sistema usa fallback automático
+      quando possível.</p>
+    </section>
+
+    <section>
+      <h2 class="text-lg font-semibold text-slate-900">6. Encerramento de Conta</h2>
+      <p>Você pode excluir sua conta e todos os dados vinculados a qualquer momento, via
+      <code class="bg-slate-100 px-1.5 py-0.5 rounded text-sm">DELETE /api/auth/account</code>
+      (autenticado). A exclusão é permanente e imediata. Podemos suspender contas em caso de uso
+      indevido do sistema (ex.: tentativa de acesso a dados de outro produtor).</p>
+    </section>
+
+    <section>
+      <h2 class="text-lg font-semibold text-slate-900">7. Contato</h2>
+      <p>Dúvidas sobre estes Termos: <a href="mailto:ronaldo@ronaldohomeserver.com" class="text-brand-600 underline">ronaldo@ronaldohomeserver.com</a>.</p>
+    </section>
+  </div>
+</div>
+{% endblock %}

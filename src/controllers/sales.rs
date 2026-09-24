@@ -1,6 +1,8 @@
 use axum::http::StatusCode;
 use loco_rs::prelude::*;
-use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, IntoActiveModel, QueryFilter, QueryOrder, Set};
+use sea_orm::{
+    ActiveModelTrait, ColumnTrait, EntityTrait, IntoActiveModel, QueryFilter, QueryOrder, Set,
+};
 use serde::Deserialize;
 
 use crate::{
@@ -31,8 +33,12 @@ fn not_found(message: &str) -> Response {
         .into_response()
 }
 
-async fn get_user(ctx: &AppContext, auth: &auth::JWT) -> Result<crate::models::_entities::users::Model> {
-    let user = crate::models::_entities::users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
+async fn get_user(
+    ctx: &AppContext,
+    auth: &auth::JWT,
+) -> Result<crate::models::_entities::users::Model> {
+    let user =
+        crate::models::_entities::users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
     Ok(user)
 }
 
@@ -208,15 +214,6 @@ async fn create_sale(
     let user = get_user(&ctx, &auth).await?;
     let user_harvest_ids = user.get_harvest_ids(&ctx.db).await?;
 
-    // Valida que o comprador existe
-    if buyers::Entity::find_by_id(params.buyer_id)
-        .one(&ctx.db)
-        .await?
-        .is_none()
-    {
-        return Ok(not_found("comprador não encontrado"));
-    }
-
     // Valida que a colheita existe
     if harvests::Entity::find_by_id(params.harvest_id)
         .one(&ctx.db)
@@ -231,6 +228,20 @@ async fn create_sale(
         return Err(Error::Unauthorized(
             "Acesso negado à colheita informada".to_string(),
         ));
+    }
+
+    // Valida que o comprador existe E pertence ao produtor autenticado
+    // (buyers agora e isolado por user_id - antes dessa checagem, um
+    // produtor podia registrar uma venda referenciando o comprador de
+    // outro, um IDOR leve via ausencia de posse na tabela buyers). Checado
+    // depois do ownership da colheita para que o erro mais especifico
+    // (colheita de outro produtor) continue tendo prioridade.
+    match buyers::Entity::find_by_id(params.buyer_id)
+        .one(&ctx.db)
+        .await?
+    {
+        Some(b) if b.user_id == Some(user.id) => {}
+        _ => return Ok(not_found("comprador não encontrado")),
     }
 
     if params.bags_sold <= 0 {

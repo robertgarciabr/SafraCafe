@@ -121,6 +121,8 @@ cargo loco doctor           # check the environment
 - **Assistente Agronômico & Calagem Padrão ES (Incaper)**: `POST /api/agronomy/calagem` implementa $NC = \frac{(V_2 - V_1) \times T}{PRNT}$ (meta $V_2=60\%$). `POST /api/agronomy/adubacao` calcula demanda de N/P₂O₅/K₂O com cronograma de 4 parcelas (outubro-março).
 - **Previsão Hiperlocal & Janelas Operacionais (Open-Meteo)**: `GET /api/weather/forecast` usa coordenadas da fazenda (fallback Cachoeiro de Itapemirim). Janela de pulverização: `🌧️ Não Aplicar` (chuva >2mm ou prob >50%), `💨 Vento Forte` (rajada >18km/h), `🌅 Aplicar Cedo` (vento 11-18km/h sem chuva), `🌱 Janela Ideal` (vento ≤10km/h, seco). Rajada máxima no ES costuma bater 12-18km/h à tarde; manhã calma (3-10km/h) — não gerar alerta genérico o dia todo.
 
+- **`cargo audit` — Vulnerabilidade Conhecida e Monitorada (RUSTSEC-2023-0071, crate `rsa`)**: `cargo audit` reporta `rsa 0.9.10` (Marvin Attack, timing side-channel, severidade média, sem fix upstream disponível). Vem transitivamente de `jsonwebtoken` (via `loco-rs`) — não é dependência direta. **Não explorável nesta aplicação**: o app usa exclusivamente `JWT_SECRET` simétrico (HS256, string plana no YAML), nunca chave RSA/RS256; o caminho de código vulnerável do `rsa` nunca é invocado em runtime. Rodar `cargo audit` periodicamente e reavaliar apenas se a árvore de dependências mudar (ex.: alguém introduzir JWT com RSA) ou se sair um fix upstream.
+
 ## Infraestrutura & Deploy
 
 Toda a operação de servidor (GCP, DNS, Cloudflare, Docker, Caddy, Stalwart,

@@ -1084,10 +1084,20 @@ async fn test_crop_cycle_stages_and_safra_costs() {
             }))
             .await;
         assert_eq!(res_cost_preparo.status_code(), 200);
-        let cost_preparo_json: serde_json::Value = serde_json::from_str(&res_cost_preparo.text()).unwrap();
-        assert_eq!(cost_preparo_json["crop_stage"].as_str().unwrap(), "1. Preparo do Solo");
-        assert_eq!(cost_preparo_json["crop_year"].as_str().unwrap(), "2024/2025");
-        assert_eq!(cost_preparo_json["cost_type"].as_str().unwrap(), "Serviços & Frete");
+        let cost_preparo_json: serde_json::Value =
+            serde_json::from_str(&res_cost_preparo.text()).unwrap();
+        assert_eq!(
+            cost_preparo_json["crop_stage"].as_str().unwrap(),
+            "1. Preparo do Solo"
+        );
+        assert_eq!(
+            cost_preparo_json["crop_year"].as_str().unwrap(),
+            "2024/2025"
+        );
+        assert_eq!(
+            cost_preparo_json["cost_type"].as_str().unwrap(),
+            "Serviços & Frete"
+        );
 
         // 3. Lança custo de pós-colheita/secagem
         let res_cost_secagem = req
@@ -1216,7 +1226,10 @@ async fn test_quote_history_and_market_stats_endpoint() {
 
         assert_eq!(history_json["period_days"].as_u64().unwrap(), 30);
         let history_points = history_json["history"].as_array().unwrap();
-        assert!(!history_points.is_empty(), "Histórico de cotações não deve estar vazio");
+        assert!(
+            !history_points.is_empty(),
+            "Histórico de cotações não deve estar vazio"
+        );
 
         // Valida estatísticas de mercado do Conilon
         let conilon_stats = &history_json["conilon_stats"];
@@ -1276,7 +1289,10 @@ async fn test_agronomy_and_weather_endpoints() {
 
         assert_eq!(res_adubacao.status_code(), 200);
         let adubacao_json: serde_json::Value = serde_json::from_str(&res_adubacao.text()).unwrap();
-        assert_eq!(adubacao_json["coffee_type"].as_str().unwrap(), "Café Conilon");
+        assert_eq!(
+            adubacao_json["coffee_type"].as_str().unwrap(),
+            "Café Conilon"
+        );
         assert_eq!(adubacao_json["total_n_kg_ha"].as_f64().unwrap(), 300.0);
         let splits = adubacao_json["splits"].as_array().unwrap();
         assert_eq!(splits.len(), 4);
@@ -1300,6 +1316,3 @@ async fn test_agronomy_and_weather_endpoints() {
     })
     .await;
 }
-
-
-

@@ -70,11 +70,7 @@ impl MigrationTrait for Migration {
             m.alter_table(
                 Table::alter()
                     .table(Users::Table)
-                    .add_column(
-                        ColumnDef::new(Users::CustomerExternalId)
-                            .string()
-                            .null(),
-                    )
+                    .add_column(ColumnDef::new(Users::CustomerExternalId).string().null())
                     .to_owned(),
             )
             .await?;

@@ -17,8 +17,8 @@ use std::path::Path;
 use crate::{
     controllers, initializers,
     models::_entities::{
-        admin_totp_secrets, batch_traces, buyers, costs, farms, harvest_pickings, harvesters, harvests, plots,
-        price_quotes, refresh_tokens, sales, users,
+        admin_totp_secrets, batch_traces, buyers, costs, farms, harvest_pickings, harvesters,
+        harvests, plots, price_quotes, refresh_tokens, sales, users,
     },
     tasks,
     workers::downloader::DownloadWorker,

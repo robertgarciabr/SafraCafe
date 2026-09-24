@@ -1,4 +1,3 @@
-use sea_orm::prelude::DateTimeWithTimeZone;
 use ts_rs::TS;
 
 #[derive(serde::Serialize, serde::Deserialize, TS)]
@@ -10,10 +9,8 @@ pub struct BuyerDto {
     pub buyer_type: String,
     pub contact: Option<String>,
     pub municipality: Option<String>,
-    #[ts(type = "string")]
-    pub created_at: DateTimeWithTimeZone,
-    #[ts(type = "string")]
-    pub updated_at: DateTimeWithTimeZone,
+    pub created_at: String,
+    pub updated_at: String,
 }
 
 impl From<crate::models::_entities::buyers::Model> for BuyerDto {

@@ -319,7 +319,11 @@ async fn test_generate_jwt_with_production_secret() {
 
     let test_secret = "dGVzdFNlY3JldEtleUZvckxvY2FsVGVzdGluZ09ubHkyMDI2QWJj";
     let token_res = user.generate_jwt(test_secret, 900);
-    assert!(token_res.is_ok(), "JWT generation with valid base64 secret failed: {:?}", token_res.err());
+    assert!(
+        token_res.is_ok(),
+        "JWT generation with valid base64 secret failed: {:?}",
+        token_res.err()
+    );
 
     let token = token_res.unwrap();
     assert!(!token.is_empty(), "JWT token should not be empty");

@@ -6,14 +6,21 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
 #[sea_orm(table_name = "buyers")]
 pub struct Model {
-    pub created_at: DateTimeWithTimeZone,
-    pub updated_at: DateTimeWithTimeZone,
     #[sea_orm(primary_key)]
     pub id: i64,
+    pub user_id: Option<i64>,
+    #[sea_orm(column_type = "Text")]
     pub name: String,
+    #[sea_orm(column_type = "Text")]
     pub buyer_type: String,
+    #[sea_orm(column_type = "Text", nullable)]
     pub contact: Option<String>,
+    #[sea_orm(column_type = "Text", nullable)]
     pub municipality: Option<String>,
+    #[sea_orm(ignore, column_type = "custom(\"DATETIME\")", select_as = "text")]
+    pub created_at: String,
+    #[sea_orm(ignore, column_type = "custom(\"DATETIME\")", select_as = "text")]
+    pub updated_at: String,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
@@ -22,6 +29,14 @@ pub enum Relation {
     PriceQuotes,
     #[sea_orm(has_many = "super::sales::Entity")]
     Sales,
+    #[sea_orm(
+        belongs_to = "super::users::Entity",
+        from = "Column::UserId",
+        to = "super::users::Column::Id",
+        on_update = "NoAction",
+        on_delete = "NoAction"
+    )]
+    Users,
 }
 
 impl Related<super::price_quotes::Entity> for Entity {
@@ -33,5 +48,11 @@ impl Related<super::price_quotes::Entity> for Entity {
 impl Related<super::sales::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Sales.def()
+    }
+}
+
+impl Related<super::users::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Users.def()
     }
 }
