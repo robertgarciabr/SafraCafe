@@ -4,11 +4,15 @@
 # Roda da MÁQUINA DO OPERADOR (Git Bash). Faz, em ordem:
 #   1. reboot completo da VM e espera voltar
 #   2. containers/systemd, smoke interno, saúde (RAM/PSI/swap/disco/OOM)
-#   3. cadeia TLS (465/587/993) e e-mail real entregue ao Gmail
-#   4. cadastro real no app (+ verificação de e-mails) e backups com integridade
-#   5. LIMPEZA dos resíduos (apenas prefixo zz-teste-) e arquivos temporários
+#   3. cadeia TLS (465/587/993) e e-mail de ida-e-volta na caixa test@
+#   4. cadastro real no app (e-mail do cadastrante em test+zz-teste-<ts>@) e backups
+#   5. LIMPEZA dos resíduos (apenas prefixo zz-teste, por UID/e-mail exato)
 #   6. smoke externo
-# Sai com código != 0 se qualquer verificação falhar. Cole a saída inteira na resposta.
+# REGRA: e-mails de teste usam SOMENTE test@ronaldohomeserver.com (credenciais em
+# .agent-secrets.local, STALWART_TEST_*). Nunca ronaldo/admin/rogerio ou Gmail.
+# Nota: o aviso de novo cadastro vai para aproval@ (comportamento real do app);
+# este script NÃO mexe na caixa aproval@.
+# Sai com código != 0 se qualquer verificação falhar. Cole a saída inteira.
 # Uso: bash scripts/final_validation.sh
 # =============================================================================
 set -uo pipefail
@@ -22,13 +26,29 @@ TS="$(date +%s)"
 FAILS=0
 
 sec() { grep -m1 "^$1=" "$SECRETS" | cut -d= -f2- | sed 's/[[:space:]]*#.*//'; }
-MAILPW="$(sec STALWART_RONALDO_PASSWORD)"
-ADMPW="$(sec STALWART_ADMIN_PASSWORD)"
-[ -n "$MAILPW" ] || { echo "sem senha em $SECRETS"; exit 2; }
+TUSER="$(sec STALWART_TEST_USER)"
+TPW="$(sec STALWART_TEST_PASSWORD)"
+[ -n "$TUSER" ] && [ -n "$TPW" ] || { echo "sem STALWART_TEST_* em $SECRETS"; exit 2; }
+[ "$TUSER" = "test@ronaldohomeserver.com" ] || { echo "TUSER inesperado ($TUSER): abortando"; exit 2; }
 vm() { ssh -i "$KEY" -o ConnectTimeout=10 -o StrictHostKeyChecking=no "$HOST" "$@"; }
 ok()   { echo "  ✅ $1"; }
 bad()  { echo "  ❌ $1"; FAILS=$((FAILS+1)); }
 chk()  { if [ "$2" = "0" ]; then ok "$1"; else bad "$1"; fi; }
+
+# IMAP seguro na caixa test@: NUNCA em lote; só UIDs achados por busca do prefixo, um a um.
+imap_uids() {
+  vm "TUSER='$TUSER' TPW='$TPW' bash -s" <<EOF
+curl -sk imaps://localhost:993/INBOX -u "\$TUSER:\$TPW" -X "UID SEARCH OR SUBJECT $PREFIX TO $PREFIX" | tr -d '\r' | sed -n 's/^\* SEARCH//p'
+EOF
+}
+imap_clean() {
+  vm "TUSER='$TUSER' TPW='$TPW' bash -s" <<EOF
+for id in \$(curl -sk imaps://localhost:993/INBOX -u "\$TUSER:\$TPW" -X "UID SEARCH OR SUBJECT $PREFIX TO $PREFIX" | tr -d '\r' | sed -n 's/^\* SEARCH//p'); do
+  curl -sk imaps://localhost:993/INBOX -u "\$TUSER:\$TPW" -X "UID STORE \$id +FLAGS (\\\\Deleted)" >/dev/null
+  curl -sk imaps://localhost:993/INBOX -u "\$TUSER:\$TPW" -X "UID EXPUNGE \$id" >/dev/null
+done
+EOF
+}
 
 echo "== 1. REBOOT COMPLETO"
 vm 'sudo reboot' >/dev/null 2>&1; sleep 90
@@ -48,38 +68,45 @@ D=$(vm "df / | awk 'NR==2{gsub(\"%\",\"\",\$5);print \$5}'"); [ "$D" -lt 80 ]; c
 O=$(vm 'sudo dmesg 2>/dev/null | grep -ci "out of memory"'); [ "$O" = "0" ]; chk "0 OOM no kernel" $?
 S=$(vm "free -m | awk '/Swap/{print \$3}'"); [ "$S" -le 200 ]; chk "swap <= 200MB (${S}MB)" $?
 
-echo "== 3. TLS + E-MAIL REAL"
+echo "== 3. TLS + E-MAIL DE IDA-E-VOLTA (somente test@)"
 for p in 465 993; do
   echo | openssl s_client -connect mail.ronaldohomeserver.com:$p -servername mail.ronaldohomeserver.com -verify_hostname mail.ronaldohomeserver.com 2>&1 | grep -q "Verify return code: 0"; chk "TLS válido :$p" $?
 done
 echo | openssl s_client -connect mail.ronaldohomeserver.com:587 -starttls smtp -servername mail.ronaldohomeserver.com -verify_hostname mail.ronaldohomeserver.com 2>&1 | grep -q "Verify return code: 0"; chk "TLS válido :587 (STARTTLS)" $?
-SENT=$(vm "MAILPW='$MAILPW' bash -s" <<EOF
-printf 'From: ronaldo@ronaldohomeserver.com\nTo: segadreammilestone@gmail.com\nSubject: ${PREFIX}-final-$TS\n\nvalidacao\n' > /tmp/${PREFIX}.eml
-curl -s --ssl-reqd --url smtp://localhost:587 --mail-from ronaldo@ronaldohomeserver.com --mail-rcpt segadreammilestone@gmail.com --user "ronaldo@ronaldohomeserver.com:\$MAILPW" -T /tmp/${PREFIX}.eml -k; echo \$?
+imap_clean   # começa limpo: só mensagens zz-teste da caixa test@
+SENT=$(vm "TUSER='$TUSER' TPW='$TPW' bash -s" <<EOF
+printf 'From: %s\nTo: %s\nSubject: ${PREFIX}-final-$TS\n\nvalidacao\n' "\$TUSER" "\$TUSER" > /tmp/${PREFIX}.eml
+curl -s --ssl-reqd --url smtp://localhost:587 --mail-from "\$TUSER" --mail-rcpt "\$TUSER" --user "\$TUSER:\$TPW" -T /tmp/${PREFIX}.eml -k; echo \$?
+rm -f /tmp/${PREFIX}.eml
 EOF
 )
-[ "$(echo "$SENT" | tail -1)" = "0" ]; chk "SMTP 587 autenticado aceitou o e-mail" $?
+[ "$(echo "$SENT" | tail -1)" = "0" ]; chk "SMTP 587 autenticado aceitou o e-mail (test@ -> test@)" $?
+sleep 6
+NU=$(imap_uids | wc -w); [ "$NU" -ge 1 ]; chk "e-mail chegou na caixa test@ (IMAPS): $NU mensagem(ns)" $?
+BADLOGIN=$(vm "curl -sk imaps://localhost:993/ -u '$TUSER:senha-errada' -o /dev/null -w '%{http_code}'"); [ "$BADLOGIN" != "200" ]; chk "login com senha errada é rejeitado" $?
 
 echo "== 4. CADASTRO REAL NO APP + ENTREGA + BACKUPS"
-REG="segadreammilestone+${PREFIX}-$TS@gmail.com"
+REG="test+${PREFIX}-$TS@ronaldohomeserver.com"
 CODE=$(vm "echo '{\"name\":\"Zz Teste\",\"email\":\"$REG\",\"password\":\"SenhaTeste12345\"}' > /tmp/${PREFIX}.json; curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d @/tmp/${PREFIX}.json https://safracafe.ronaldohomeserver.com/api/auth/register")
 [ "$CODE" = "200" ]; chk "POST /api/auth/register = 200 (obtido $CODE)" $?
-sleep 25
-DEL=$(vm "sudo docker exec safracafe-mail-stalwart-1 sh -c \"grep -a delivery.delivered /var/lib/stalwart/logs/stalwart.\$(date -u +%F)\" | grep -a 'smtp.gmail.com' | grep -ac -e '$REG' -e '${PREFIX}'")
-[ "${DEL:-0}" -ge 1 ]; chk "e-mails entregues ao Gmail (delivery.delivered: $DEL)" $?
+sleep 20
+NR=$(imap_uids | wc -w); [ "$NR" -ge 2 ]; chk "e-mail de boas-vindas chegou na caixa test@ (total zz-teste: $NR)" $?
 ME=$(vm 'sudo docker logs --since 5m safracafe-saas-safracafe-1 2>&1 | grep -ci "mailer error"'); [ "$ME" = "0" ]; chk "0 'mailer error' no app" $?
+RL=$(vm 'sudo docker exec safracafe-mail-stalwart-1 sh -c "cat /var/lib/stalwart/logs/stalwart.* 2>/dev/null" | grep -a delivery.delivered | grep -ac smtp.gmail.com'); [ "${RL:-0}" -ge 1 ]; chk "relay de saída: já houve entrega real via smtp.gmail.com nos logs ($RL)" $?
 BK=$(vm 'sudo systemctl start safracafe-backup-db.service safracafe-backup-mail.service; echo $?'); [ "$BK" = "0" ]; chk "backups db+mail executaram" $?
 BI=$(vm 'cd /home/ronal/backups; bad=0; for f in $(sudo find . -name "*.tar.gz" -mmin -3); do sudo tar -tzf $f >/dev/null || bad=1; done; sudo gunzip -c $(ls -t safracafe/*.sqlite.gz | head -1) > /tmp/zz-bk.sqlite; r=$(sqlite3 /tmp/zz-bk.sqlite "pragma integrity_check;"); rm -f /tmp/zz-bk.sqlite; echo "$bad $r"')
 [ "$BI" = "0 ok" ]; chk "backups íntegros (tar + sqlite integrity_check): $BI" $?
 
-echo "== 5. LIMPEZA DOS RESIDUOS (somente prefixo ${PREFIX})"
+echo "== 5. LIMPEZA DOS RESIDUOS (somente prefixo ${PREFIX}, por e-mail/UID exato)"
+imap_clean
+NU2=$(imap_uids | wc -w); [ "$NU2" = "0" ]; chk "0 mensagens ${PREFIX} restantes na caixa test@" $?
 ANTES=$(vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 /usr/app/data/safracafe_production.sqlite \"select count(*) from users;\"")
-vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 /usr/app/data/safracafe_production.sqlite \"delete from users where email like 'segadreammilestone+${PREFIX}-%@gmail.com' and id not in (select user_id from farms where user_id is not null);\""
+vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 /usr/app/data/safracafe_production.sqlite \"delete from users where email = '$REG' and id not in (select user_id from farms where user_id is not null);\""
 DEPOIS=$(vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 /usr/app/data/safracafe_production.sqlite \"select count(*) from users;\"")
 echo "  usuários: $ANTES -> $DEPOIS"
 RES=$(vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 /usr/app/data/safracafe_production.sqlite \"select count(*) from users where email like '%${PREFIX}%' or email like 'teste-%@example.com';\""); [ "$RES" = "0" ]; chk "0 usuários de teste restantes" $?
 vm "rm -f /tmp/${PREFIX}.eml /tmp/${PREFIX}.json /tmp/zz-bk.sqlite; ls /tmp/${PREFIX}* 2>/dev/null | wc -l" | grep -q '^0$'; chk "arquivos temporários da VM removidos" $?
-echo "  (aviso: e-mails de teste ficam na caixa do Gmail/Enviados — não removíveis daqui)"
+echo "  (aviso: o aviso de novo cadastro desta rodada vai para aproval@ e NÃO é removido por este script)"
 
 echo "== 6. SMOKE EXTERNO"
 EXT=$(powershell -NoProfile -ExecutionPolicy Bypass -File "$ROOT/scripts/smoke_test_external.ps1" 2>&1 | tr -d '\r')
