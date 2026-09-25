@@ -299,3 +299,6 @@ Para verificar o remetente no Mailinator, o agente pediu duas vezes que o usuár
 
 ## Incidente 2026-09-25: agente tratou o `.agent-secrets.local` como arquivo do usuario
 Depois de recomendar revogar as senhas de app antigas, o agente manteve as duas escritas no `.agent-secrets.local` e, ao ser questionado, chamou o arquivo de "seu arquivo", oferecendo-se para apagar so se o usuario mandasse. O arquivo e memoria do agente (o AGENTS.md o lista como arquivo que o agente le e escreve): manter em dia e tirar credencial aposentada e trabalho do agente. Correcao aplicada: backup fora do repositorio e remocao do bloco exato da conta pessoal. Regra derivada, incorporada a regra de Credenciais do AGENTS.md.
+
+## Incidente 2026-09-25: respostas longas e navegador deixado aberto
+O usuario reclamou que o agente era prolixo, misturava assuntos, deixava o navegador aberto e nao dizia em que estagio estava. Regra derivada, incorporada a regra 'Dizer o fato completo e direto' do AGENTS.md: resposta curta, com o estagio atual, e fechar o que foi aberto.
