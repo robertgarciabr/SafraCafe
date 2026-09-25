@@ -53,7 +53,7 @@ Operação de VM, Docker, Cloudflare, Stalwart e deploy, mais o histórico do pr
   }
   ```
   IP do visitante: sem o bloco global e o `header_up`, o app recebia o IP da Cloudflare no `X-Forwarded-For` (limite de login por IP impreciso); o Caddy só confia em `CF-Connecting-IP` quando a conexão vem de faixa da Cloudflare (lista em https://www.cloudflare.com/ips-v4 e ips-v6: atualizar se mudar), e um acesso direto ao servidor que tente forjar o cabeçalho é ignorado (provado em 2026-09-25). Aplicar mudança: `sudo cp` no `Caddyfile.saas` + `docker exec safracafe-saas-caddy-1 caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile`; validar antes com `caddy validate`. Cópia anterior (CRLF) na VM: `/home/ronal/Caddyfile.saas.antes-cf`.
-  TLS do SaaS automático (ACME Let's Encrypt/ZeroSSL). CSP mantém `unsafe-inline/eval` por causa do Tailwind CDN (bloquear destrói a folha de estilos; CSS estático offline exigido antes).
+  TLS do SaaS automático (ACME Let's Encrypt/ZeroSSL): certificado atual emitido em 2026-09-22 e válido até 2026-12-21 (lido direto no servidor em 2026-09-25, depois do reload do Caddy); o Caddy renova sozinho (não medi quantos dias antes) e a renovação só se comprova na data. Conferir: `echo | openssl s_client -connect 35.199.88.67:443 -servername safracafe.ronaldohomeserver.com | openssl x509 -noout -enddate`. CSP mantém `unsafe-inline/eval` por causa do Tailwind CDN (bloquear destrói a folha de estilos; CSS estático offline exigido antes).
 
 ### App `safracafe`
 - `Dockerfile` multi-stage `rust:1-slim` (cache de dependências) → `debian:trixie-slim`; usuário `appuser:safracafe` (10001). Volume `safracafe_app_data` em `/usr/app/data`.
