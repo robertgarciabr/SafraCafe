@@ -105,7 +105,7 @@ fn get_pending_admin_pid(ctx: &AppContext, headers: &axum::http::HeaderMap) -> O
     Some(claims.claims.pid)
 }
 
-/// GET /coffee/login
+/// GET /coffee (tela de login)
 pub async fn login_view(
     ViewEngine(v): ViewEngine<TeraView>,
     State(_ctx): State<AppContext>,
@@ -113,13 +113,18 @@ pub async fn login_view(
     format::render().view(&v, "admin/login.html", serde_json::json!({}))
 }
 
-/// POST /coffee/login
+/// GET /coffee/login (caminho antigo): redireciona para /coffee
+pub async fn login_legacy() -> Result<Response> {
+    Ok(Redirect::to("/coffee").into_response())
+}
+
+/// POST /coffee
 pub async fn login_action(
     State(ctx): State<AppContext>,
     Form(params): Form<AdminLoginParams>,
 ) -> Result<Response> {
     let Ok(user) = users::Model::find_by_email(&ctx.db, &params.email).await else {
-        return Ok(Redirect::to("/coffee/login?error=Credenciais+invalidas").into_response());
+        return Ok(Redirect::to("/coffee?error=Credenciais+invalidas").into_response());
     };
 
     if !user.is_master() {
@@ -127,19 +132,17 @@ pub async fn login_action(
             email = user.email,
             "Tentativa não autorizada em rota restrita /coffee"
         );
-        return Ok(Redirect::to("/coffee/login?error=Acesso+negado").into_response());
+        return Ok(Redirect::to("/coffee?error=Acesso+negado").into_response());
     }
 
     if user.is_locked() {
-        return Ok(
-            Redirect::to("/coffee/login?error=Conta+bloqueada+temporariamente").into_response(),
-        );
+        return Ok(Redirect::to("/coffee?error=Conta+bloqueada+temporariamente").into_response());
     }
 
     if !user.verify_password(&params.password) {
         let active = user.into_active_model();
         let _ = active.record_failed_login(&ctx.db).await;
-        return Ok(Redirect::to("/coffee/login?error=Credenciais+invalidas").into_response());
+        return Ok(Redirect::to("/coffee?error=Credenciais+invalidas").into_response());
     }
 
     let active = user.into_active_model();
@@ -212,7 +215,7 @@ pub async fn setup_2fa_view(
     headers: axum::http::HeaderMap,
 ) -> Result<Response> {
     let Some(pid) = get_pending_admin_pid(&ctx, &headers) else {
-        return Ok(Redirect::to("/coffee/login").into_response());
+        return Ok(Redirect::to("/coffee").into_response());
     };
 
     let user = users::Model::find_by_pid(&ctx.db, &pid).await?;
@@ -279,7 +282,7 @@ pub async fn setup_2fa_confirm(
     Form(params): Form<TotpVerifyParams>,
 ) -> Result<Response> {
     let Some(pid) = get_pending_admin_pid(&ctx, &headers) else {
-        return Ok(Redirect::to("/coffee/login").into_response());
+        return Ok(Redirect::to("/coffee").into_response());
     };
 
     let user = users::Model::find_by_pid(&ctx.db, &pid).await?;
@@ -358,7 +361,7 @@ pub async fn verify_2fa_view(
     headers: axum::http::HeaderMap,
 ) -> Result<Response> {
     let Some(pid) = get_pending_admin_pid(&ctx, &headers) else {
-        return Ok(Redirect::to("/coffee/login").into_response());
+        return Ok(Redirect::to("/coffee").into_response());
     };
 
     let user = users::Model::find_by_pid(&ctx.db, &pid).await?;
@@ -376,7 +379,7 @@ pub async fn verify_2fa_action(
     Form(params): Form<TotpVerifyParams>,
 ) -> Result<Response> {
     let Some(pid) = get_pending_admin_pid(&ctx, &headers) else {
-        return Ok(Redirect::to("/coffee/login").into_response());
+        return Ok(Redirect::to("/coffee").into_response());
     };
 
     let user = users::Model::find_by_pid(&ctx.db, &pid).await?;
@@ -385,7 +388,7 @@ pub async fn verify_2fa_action(
         .one(&ctx.db)
         .await?
     else {
-        return Ok(Redirect::to("/coffee/login").into_response());
+        return Ok(Redirect::to("/coffee").into_response());
     };
 
     let secret = Secret::try_from_base32(&totp_record.secret_base32).map_err(|e| {
@@ -496,7 +499,7 @@ pub async fn dashboard_view(
     headers: axum::http::HeaderMap,
 ) -> Result<Response> {
     let Some(admin) = get_authenticated_admin(&ctx, &headers).await else {
-        return Ok(Redirect::to("/coffee/login").into_response());
+        return Ok(Redirect::to("/coffee").into_response());
     };
 
     let all_users = users::Entity::find()
@@ -647,7 +650,7 @@ pub async fn approve_user(
     headers: axum::http::HeaderMap,
 ) -> Result<Response> {
     let Some(admin) = get_authenticated_admin(&ctx, &headers).await else {
-        return Ok(Redirect::to("/coffee/login").into_response());
+        return Ok(Redirect::to("/coffee").into_response());
     };
 
     let user = users::Entity::find_by_id(id).one(&ctx.db).await?;
@@ -671,7 +674,7 @@ pub async fn reject_user(
     headers: axum::http::HeaderMap,
 ) -> Result<Response> {
     let Some(admin) = get_authenticated_admin(&ctx, &headers).await else {
-        return Ok(Redirect::to("/coffee/login").into_response());
+        return Ok(Redirect::to("/coffee").into_response());
     };
 
     let user = users::Entity::find_by_id(id).one(&ctx.db).await?;
@@ -695,7 +698,7 @@ pub async fn suspend_user(
     headers: axum::http::HeaderMap,
 ) -> Result<Response> {
     let Some(admin) = get_authenticated_admin(&ctx, &headers).await else {
-        return Ok(Redirect::to("/coffee/login").into_response());
+        return Ok(Redirect::to("/coffee").into_response());
     };
 
     let user = users::Entity::find_by_id(id).one(&ctx.db).await?;
@@ -720,7 +723,7 @@ pub async fn unlock_user(
     headers: axum::http::HeaderMap,
 ) -> Result<Response> {
     let Some(admin) = get_authenticated_admin(&ctx, &headers).await else {
-        return Ok(Redirect::to("/coffee/login").into_response());
+        return Ok(Redirect::to("/coffee").into_response());
     };
 
     let user = users::Entity::find_by_id(id).one(&ctx.db).await?;
@@ -752,7 +755,7 @@ pub async fn update_user_plan(
     Form(params): Form<PlanUpdateParams>,
 ) -> Result<Response> {
     let Some(admin) = get_authenticated_admin(&ctx, &headers).await else {
-        return Ok(Redirect::to("/coffee/login").into_response());
+        return Ok(Redirect::to("/coffee").into_response());
     };
 
     let user = users::Entity::find_by_id(id).one(&ctx.db).await?;
@@ -777,7 +780,7 @@ pub async fn logout(_headers: axum::http::HeaderMap) -> Result<Response> {
         "{}=; Path=/coffee; HttpOnly; SameSite=Strict; Secure; Max-Age=0",
         COFFEE_COOKIE
     );
-    let mut res = Redirect::to("/coffee/login").into_response();
+    let mut res = Redirect::to("/coffee").into_response();
     res.headers_mut()
         .insert(header::SET_COOKIE, clear_session.parse().unwrap());
     Ok(res)
@@ -786,8 +789,9 @@ pub async fn logout(_headers: axum::http::HeaderMap) -> Result<Response> {
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/coffee")
-        .add("/login", get(login_view))
-        .add("/login", post(login_action))
+        .add("/", get(login_view))
+        .add("/", post(login_action))
+        .add("/login", get(login_legacy))
         .add("/setup-2fa", get(setup_2fa_view))
         .add("/setup-2fa", post(setup_2fa_confirm))
         .add("/verify-2fa", get(verify_2fa_view))
