@@ -6,12 +6,13 @@
 #   2. containers/systemd, smoke interno, saúde (RAM/PSI/swap/disco/OOM)
 #   3. cadeia TLS (465/587/993) e e-mail de ida-e-volta na caixa test@
 #   4. cadastro real no app (e-mail do cadastrante em test+zz-teste-<ts>@) e backups
-#   5. LIMPEZA dos resíduos (apenas prefixo zz-teste, por UID/e-mail exato)
+#   5. LIMPEZA dos resíduos (apenas prefixo zz-teste, por UID/e-mail exato), inclusive o aviso de cadastro em aproval@
 #   6. smoke externo
+#   7. LIMPEZA do log /admin (linhas do smoke externo, user_agent zz-teste-*)
 # REGRA: e-mails de teste usam SOMENTE test@ronaldohomeserver.com (credenciais em
 # .agent-secrets.local, STALWART_TEST_*). Nunca ronaldo/admin/rogerio ou Gmail.
-# Nota: o aviso de novo cadastro vai para aproval@ (comportamento real do app);
-# este script NÃO mexe na caixa aproval@.
+# Nota: o aviso de novo cadastro vai para aproval@ (comportamento real do app); o script apaga SÓ
+# os avisos de teste (corpo com test+zz-teste-), por UID, um a um. O resto de aproval@ é intocado.
 # Sai com código != 0 se qualquer verificação falhar. Cole a saída inteira.
 # Uso: bash scripts/final_validation.sh
 # =============================================================================
@@ -30,6 +31,9 @@ TUSER="$(sec STALWART_TEST_USER)"
 TPW="$(sec STALWART_TEST_PASSWORD)"
 [ -n "$TUSER" ] && [ -n "$TPW" ] || { echo "sem STALWART_TEST_* em $SECRETS"; exit 2; }
 [ "$TUSER" = "test@ronaldohomeserver.com" ] || { echo "TUSER inesperado ($TUSER): abortando"; exit 2; }
+APUSER="$(sec STALWART_APROVAL_USER)"
+APPW="$(sec STALWART_APROVAL_PASSWORD)"
+[ "$APUSER" = "aproval@ronaldohomeserver.com" ] && [ -n "$APPW" ] || { echo "sem STALWART_APROVAL_* válido em $SECRETS: abortando"; exit 2; }
 vm() { ssh -i "$KEY" -o ConnectTimeout=10 -o StrictHostKeyChecking=no "$HOST" "$@"; }
 ok()   { echo "  ✅ $1"; }
 bad()  { echo "  ❌ $1"; FAILS=$((FAILS+1)); }
@@ -46,6 +50,22 @@ imap_clean() {
 for id in \$(curl -sk imaps://localhost:993/INBOX -u "\$TUSER:\$TPW" -X "UID SEARCH OR SUBJECT $PREFIX TO $PREFIX" | tr -d '\r' | sed -n 's/^\* SEARCH//p'); do
   curl -sk imaps://localhost:993/INBOX -u "\$TUSER:\$TPW" -X "UID STORE \$id +FLAGS (\\\\Deleted)" >/dev/null
   curl -sk imaps://localhost:993/INBOX -u "\$TUSER:\$TPW" -X "UID EXPUNGE \$id" >/dev/null
+done
+EOF
+}
+
+# aproval@ (caixa real do operador): SÓ avisos de cadastro de teste (corpo com test+zz-teste-), achados por
+# busca, apagados por UID, um a um. Nunca em lote, nunca outra mensagem.
+aproval_uids() {
+  vm "U='$APUSER' P='$APPW' bash -s" <<EOF
+curl -sk imaps://localhost:993/INBOX -u "\$U:\$P" -X "UID SEARCH BODY test+$PREFIX-" | tr -d '\r' | sed -n 's/^\* SEARCH//p'
+EOF
+}
+aproval_clean() {
+  vm "U='$APUSER' P='$APPW' bash -s" <<EOF
+for id in \$(curl -sk imaps://localhost:993/INBOX -u "\$U:\$P" -X "UID SEARCH BODY test+$PREFIX-" | tr -d '\r' | sed -n 's/^\* SEARCH//p'); do
+  curl -sk imaps://localhost:993/INBOX -u "\$U:\$P" -X "UID STORE \$id +FLAGS (\\\\Deleted)" >/dev/null
+  curl -sk imaps://localhost:993/INBOX -u "\$U:\$P" -X "UID EXPUNGE \$id" >/dev/null
 done
 EOF
 }
@@ -100,18 +120,26 @@ BI=$(vm 'cd /home/ronal/backups; bad=0; for f in $(sudo find . -name "*.tar.gz" 
 echo "== 5. LIMPEZA DOS RESIDUOS (somente prefixo ${PREFIX}, por e-mail/UID exato)"
 imap_clean
 NU2=$(imap_uids | wc -w); [ "$NU2" = "0" ]; chk "0 mensagens ${PREFIX} restantes na caixa test@" $?
+NA=$(aproval_uids | wc -w); [ "$NA" -ge 1 ]; chk "aviso de cadastro desta rodada chegou em aproval@ ($NA)" $?
+aproval_clean
+NA2=$(aproval_uids | wc -w); [ "$NA2" = "0" ]; chk "0 avisos de teste restantes em aproval@" $?
 ANTES=$(vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 /usr/app/data/safracafe_production.sqlite \"select count(*) from users;\"")
 vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 /usr/app/data/safracafe_production.sqlite \"delete from users where email = '$REG' and id not in (select user_id from farms where user_id is not null);\""
 DEPOIS=$(vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 /usr/app/data/safracafe_production.sqlite \"select count(*) from users;\"")
 echo "  usuários: $ANTES -> $DEPOIS"
 RES=$(vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 /usr/app/data/safracafe_production.sqlite \"select count(*) from users where email like '%${PREFIX}%' or email like 'teste-%@example.com';\""); [ "$RES" = "0" ]; chk "0 usuários de teste restantes" $?
 vm "rm -f /tmp/${PREFIX}.eml /tmp/${PREFIX}.json /tmp/zz-bk.sqlite; ls /tmp/${PREFIX}* 2>/dev/null | wc -l" | grep -q '^0$'; chk "arquivos temporários da VM removidos" $?
-echo "  (aviso: o aviso de novo cadastro desta rodada vai para aproval@ e NÃO é removido por este script)"
 
 echo "== 6. SMOKE EXTERNO"
 EXT=$(powershell -NoProfile -ExecutionPolicy Bypass -File "$ROOT/scripts/smoke_test_external.ps1" 2>&1 | tr -d '\r')
 echo "$EXT" | grep -E "RESULTADO"
 echo "$EXT" | grep -qE "RESULTADO: 3[3-9] ok / [01] FALHA"; chk "smoke externo (só admite a :25 local do ISP)" $?
+
+echo "== 7. LIMPEZA DO LOG /admin (somente user_agent ${PREFIX}-*)"
+DB="/usr/app/data/safracafe_production.sqlite"
+LG=$(vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 $DB \"select count(*) from admin_access_attempts where user_agent like '${PREFIX}-%';\""); [ "${LG:-0}" -ge 1 ]; chk "smoke externo deixou linha marcada no log /admin ($LG)" $?
+vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 $DB \"delete from admin_access_attempts where user_agent like '${PREFIX}-%';\""
+LG2=$(vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 $DB \"select count(*) from admin_access_attempts where user_agent like '${PREFIX}-%';\""); [ "$LG2" = "0" ]; chk "0 linhas ${PREFIX} restantes no log /admin" $?
 
 echo "=================================================="
 if [ "$FAILS" -eq 0 ]; then echo "🟢 VALIDAÇÃO FINAL: TUDO OK"; else echo "🔴 VALIDAÇÃO FINAL: $FAILS FALHA(S)"; fi

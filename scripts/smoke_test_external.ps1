@@ -43,7 +43,7 @@ function Check-Http {
 
 function Check-HttpNoFollow {
     param([string]$Label, [string]$Url, [int]$ExpectedStatus)
-    $actual = & $CURL -s -o NUL -w "%{http_code}" --max-time 15 $Url 2>$null
+    $actual = & $CURL -s -o NUL -w "%{http_code}" --max-time 15 -A "zz-teste-smoke" $Url 2>$null
     $code = [int]$actual
     if ($code -eq $ExpectedStatus) {
         Write-Host "  ${GREEN}✅ $Label (HTTP $code)${RESET}"
