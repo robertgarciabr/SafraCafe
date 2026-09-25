@@ -22,6 +22,13 @@ pub async fn register_view(
     format::render().view(&v, "auth/register.html", serde_json::json!({}))
 }
 
+pub async fn account_view(
+    ViewEngine(v): ViewEngine<TeraView>,
+    State(_ctx): State<AppContext>,
+) -> Result<Response> {
+    format::render().view(&v, "account/index.html", serde_json::json!({}))
+}
+
 pub async fn privacy_view(
     ViewEngine(v): ViewEngine<TeraView>,
     State(_ctx): State<AppContext>,
@@ -108,6 +115,7 @@ pub fn routes() -> Routes {
     Routes::new()
         .add("/login", get(login_view))
         .add("/register", get(register_view))
+        .add("/conta", get(account_view))
         .add("/privacidade", get(privacy_view))
         .add("/termos", get(terms_view))
         .add("/admin", any(admin_honeypot))

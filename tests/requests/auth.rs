@@ -489,6 +489,7 @@ async fn can_delete_own_account_and_owned_data() {
         let delete_res = request
             .delete("/api/auth/account")
             .add_header(auth_key.clone(), auth_value.clone())
+            .json(&serde_json::json!({"password": "1234", "confirmation": "EXCLUIR"}))
             .await;
         assert_eq!(
             delete_res.status_code(),

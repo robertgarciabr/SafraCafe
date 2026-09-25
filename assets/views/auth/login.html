@@ -13,6 +13,10 @@
 
   <div class="mt-10 sm:mx-auto sm:w-full sm:max-w-[480px]">
     <div class="bg-white px-6 py-12 shadow sm:rounded-xl sm:px-12 ring-1 ring-slate-200">
+      <div id="aviso-conta-excluida" class="hidden mb-6 rounded-md bg-emerald-50 p-4 text-sm font-medium text-emerald-800 ring-1 ring-emerald-200">
+        Sua conta e seus dados foram excluídos do sistema.
+      </div>
+      <script>document.getElementById('aviso-conta-excluida').classList.toggle('hidden', !/[?&]conta_excluida=1/.test(location.search));</script>
       <form class="space-y-6" id="login-form" hx-disable>
         <div>
           <label for="email" class="block text-sm font-medium leading-6 text-slate-900">E-mail</label>

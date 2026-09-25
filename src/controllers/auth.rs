@@ -11,7 +11,8 @@ use crate::{
     views::auth::{CurrentResponse, LoginResponse, RefreshResponse},
 };
 use axum::http::HeaderMap;
-use loco_rs::{environment::Environment, prelude::*};
+use loco_rs::{controller::ErrorDetail, environment::Environment, prelude::*};
+use sea_orm::PaginatorTrait;
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, sync::OnceLock, time::Instant};
@@ -389,82 +390,163 @@ async fn export_data(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<R
     }))
 }
 
-/// Eliminação de conta (LGPD art. 18, VI): apaga a conta do produtor e
-/// todos os dados de negócio vinculados a ela (fazendas, talhões, safras,
-/// custos, vendas, colhedores), na mesma ordem de chaves estrangeiras
-/// usada pelo truncate de testes (`App::truncate` em `src/app.rs`).
-/// `buyers` e `price_quotes` NÃO são apagados por serem referência
-/// compartilhada, não dado de posse exclusiva do produtor.
+/// Palavra que o titular precisa digitar para confirmar a exclusão da conta.
+pub const DELETE_CONFIRMATION_WORD: &str = "EXCLUIR";
+
+#[derive(Debug, Deserialize)]
+pub struct DeleteAccountParams {
+    pub password: String,
+    pub confirmation: String,
+}
+
+/// Resumo do que a exclusão da conta vai apagar (mostrado na tela "Minha conta" antes de confirmar).
 ///
 /// # Errors
 ///
-/// When the user is not found or a delete operation fails
+/// When the user is not found or a query fails
 #[debug_handler]
-async fn delete_account(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+async fn account_summary(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
     let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
-    let user_id = user.id;
-
     let farm_ids = user.get_farm_ids(&ctx.db).await?;
     let plot_ids = user.get_plot_ids(&ctx.db).await?;
     let harvest_ids = user.get_harvest_ids(&ctx.db).await?;
 
+    let vendas = sales::Entity::find()
+        .filter(sales::Column::HarvestId.is_in(harvest_ids.clone()))
+        .count(&ctx.db)
+        .await?;
+    let custos = costs::Entity::find()
+        .filter(costs::Column::FarmId.is_in(farm_ids.clone()))
+        .count(&ctx.db)
+        .await?;
+    let colhedores = harvesters::Entity::find()
+        .filter(harvesters::Column::UserId.eq(user.id))
+        .count(&ctx.db)
+        .await?;
+    let compradores = buyers::Entity::find()
+        .filter(buyers::Column::UserId.eq(user.id))
+        .count(&ctx.db)
+        .await?;
+    let lotes_publicos = batch_traces::Entity::find()
+        .filter(batch_traces::Column::HarvestId.is_in(harvest_ids.clone()))
+        .filter(batch_traces::Column::IsPublic.eq(true))
+        .count(&ctx.db)
+        .await?;
+
+    format::json(serde_json::json!({
+        "fazendas": farm_ids.len(),
+        "talhoes": plot_ids.len(),
+        "safras": harvest_ids.len(),
+        "custos": custos,
+        "vendas": vendas,
+        "colhedores": colhedores,
+        "compradores": compradores,
+        "lotes_publicos": lotes_publicos,
+    }))
+}
+
+/// Eliminação de conta (LGPD art. 18, VI): apaga a conta do produtor e todos os dados de negócio
+/// vinculados a ela (fazendas, talhões, safras, custos, vendas, colhedores, compradores), na mesma
+/// ordem de chaves estrangeiras usada pelo truncate de testes (`App::truncate` em `src/app.rs`).
+/// `price_quotes` NÃO é apagado (referência compartilhada).
+///
+/// Exige, no corpo: a senha atual e a palavra `EXCLUIR`. A senha errada conta como falha de login
+/// (mesmo bloqueio de 5 tentativas). A conta mestre não pode ser excluída. Tudo roda numa transação:
+/// ou apaga tudo, ou não apaga nada.
+///
+/// # Errors
+///
+/// When the user is not found, the confirmation is wrong, or a delete operation fails
+#[debug_handler]
+async fn delete_account(
+    auth: auth::JWT,
+    State(ctx): State<AppContext>,
+    Json(params): Json<DeleteAccountParams>,
+) -> Result<Response> {
+    let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
+
+    if user.is_master() {
+        return Err(Error::CustomError(
+            axum::http::StatusCode::FORBIDDEN,
+            ErrorDetail::with_reason("A conta administradora não pode ser excluída."),
+        ));
+    }
+    if user.is_locked() {
+        return bad_request(
+            "Conta bloqueada temporariamente devido a múltiplas tentativas. Tente novamente em 15 minutos.",
+        );
+    }
+    if params.confirmation.trim() != DELETE_CONFIRMATION_WORD {
+        return bad_request("Digite EXCLUIR para confirmar a exclusão da conta.");
+    }
+    if !user.verify_password(&params.password) {
+        tracing::warn!(user_id = user.id, "Senha incorreta ao tentar excluir a conta");
+        let ativo = user.into_active_model();
+        let _ = ativo.record_failed_login(&ctx.db).await;
+        return unauthorized("Senha incorreta.");
+    }
+
+    let user_id = user.id;
+    let farm_ids = user.get_farm_ids(&ctx.db).await?;
+    let plot_ids = user.get_plot_ids(&ctx.db).await?;
+    let harvest_ids = user.get_harvest_ids(&ctx.db).await?;
+
+    let txn = ctx.db.begin().await?;
     batch_traces::Entity::delete_many()
         .filter(batch_traces::Column::HarvestId.is_in(harvest_ids.clone()))
-        .exec(&ctx.db)
+        .exec(&txn)
         .await?;
     harvest_pickings::Entity::delete_many()
         .filter(harvest_pickings::Column::HarvestId.is_in(harvest_ids.clone()))
-        .exec(&ctx.db)
+        .exec(&txn)
         .await?;
     harvesters::Entity::delete_many()
         .filter(harvesters::Column::UserId.eq(user_id))
-        .exec(&ctx.db)
+        .exec(&txn)
         .await?;
     sales::Entity::delete_many()
         .filter(sales::Column::HarvestId.is_in(harvest_ids.clone()))
-        .exec(&ctx.db)
+        .exec(&txn)
         .await?;
     buyers::Entity::delete_many()
         .filter(buyers::Column::UserId.eq(user_id))
-        .exec(&ctx.db)
+        .exec(&txn)
         .await?;
     harvests::Entity::delete_many()
         .filter(harvests::Column::PlotId.is_in(plot_ids.clone()))
-        .exec(&ctx.db)
+        .exec(&txn)
         .await?;
     costs::Entity::delete_many()
         .filter(costs::Column::FarmId.is_in(farm_ids.clone()))
-        .exec(&ctx.db)
+        .exec(&txn)
         .await?;
     plots::Entity::delete_many()
         .filter(plots::Column::FarmId.is_in(farm_ids.clone()))
-        .exec(&ctx.db)
+        .exec(&txn)
         .await?;
     farms::Entity::delete_many()
         .filter(farms::Column::UserId.eq(user_id))
-        .exec(&ctx.db)
+        .exec(&txn)
         .await?;
     admin_totp_secrets::Entity::delete_many()
         .filter(admin_totp_secrets::Column::UserId.eq(user_id))
-        .exec(&ctx.db)
+        .exec(&txn)
         .await?;
     refresh_tokens::Entity::delete_many()
         .filter(refresh_tokens::Column::UserId.eq(user_id))
-        .exec(&ctx.db)
+        .exec(&txn)
         .await?;
     users::Entity::delete_many()
         .filter(users::Column::Id.eq(user_id))
-        .exec(&ctx.db)
+        .exec(&txn)
         .await?;
+    txn.commit().await?;
 
-    tracing::info!(
-        user_id = user_id,
-        "Conta apagada pelo próprio titular (LGPD)"
-    );
+    tracing::info!(user_id = user_id, "Conta apagada pelo próprio titular (LGPD)");
 
     format::json(serde_json::json!({
         "status": "success",
-        "message": "Conta e todos os dados vinculados foram apagados permanentemente."
+        "message": "Conta e todos os dados vinculados foram apagados do sistema."
     }))
 }
 
@@ -514,4 +596,5 @@ pub fn routes() -> Routes {
         .add("/resend-verification-mail", post(resend_verification_email))
         .add("/export-data", get(export_data))
         .add("/account", axum::routing::delete(delete_account))
+        .add("/account-summary", get(account_summary))
 }

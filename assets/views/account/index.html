@@ -1,0 +1,179 @@
+{% extends "layouts/base.html" %}
+
+{% block title %}Minha conta - SafraCafé{% endblock %}
+
+{% block content %}
+<div id="conta-page" class="max-w-2xl mx-auto space-y-8">
+  <div>
+    <h1 class="text-3xl font-bold tracking-tight text-slate-900">Minha conta</h1>
+    <p class="mt-2 text-sm text-slate-600" id="conta-identificacao">Carregando…</p>
+  </div>
+
+  <section class="bg-white shadow-sm ring-1 ring-slate-200 sm:rounded-xl p-6">
+    <h2 class="text-lg font-semibold text-slate-900">Seus dados</h2>
+    <p class="mt-1 text-sm text-slate-600">Baixe uma cópia de tudo o que você cadastrou (fazendas, talhões, safras, custos, vendas, colhedores e compradores), em arquivo JSON.</p>
+    <button type="button" onclick="baixarMeusDados()" class="mt-4 inline-flex items-center rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-500">
+      ⬇ Baixar meus dados
+    </button>
+    <p id="baixar-msg" class="mt-2 text-sm text-slate-600"></p>
+  </section>
+
+  <section class="rounded-xl border-2 border-rose-300 bg-rose-50 p-6">
+    <h2 class="text-lg font-semibold text-rose-800">Excluir minha conta</h2>
+    <p class="mt-1 text-sm text-rose-900">
+      Você pode excluir sua conta e todos os seus dados quando quiser. Esse é o seu direito de eliminação de dados (LGPD, art. 18).
+      <strong>A exclusão não pode ser desfeita.</strong>
+    </p>
+    <button type="button" id="btn-abrir-exclusao" onclick="abrirExclusao()" class="mt-4 inline-flex items-center rounded-md border border-rose-400 bg-white px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-100">
+      Excluir minha conta…
+    </button>
+
+    <div id="painel-exclusao" class="hidden mt-6 space-y-4">
+      <div class="rounded-lg bg-white p-4 ring-1 ring-rose-200 text-sm text-slate-800 space-y-3">
+        <p class="font-semibold text-rose-800">Leia antes de continuar:</p>
+        <ul class="list-disc pl-5 space-y-1.5">
+          <li>Esta ação <strong>não pode ser desfeita</strong>. Não existe recuperação.</li>
+          <li>Você <strong>perde o acesso</strong> ao SafraCafé imediatamente e será desconectado.</li>
+          <li>Serão apagados do sistema: <span id="resumo-exclusao">carregando…</span></li>
+          <li id="aviso-lotes" class="hidden">Os links públicos de rastreio (QR) dos seus lotes deixarão de funcionar: <strong id="qtd-lotes"></strong> lote(s) público(s).</li>
+          <li>Cópias de segurança (backup) do sistema podem guardar seus dados por até <strong>14 dias</strong>; depois elas expiram.</li>
+          <li>E-mails que já enviamos a você e o aviso interno do seu cadastro (nome e e-mail) não são recolhidos das caixas de e-mail nem do serviço de envio (Brevo).</li>
+          <li>Documentos fiscais e de vendas: a lei pode exigir que <strong>você</strong> os guarde por um prazo. Baixe uma cópia antes de excluir e, se tiver dúvida, fale com seu contador.</li>
+          <li>Detalhes na <a href="/privacidade" class="underline text-brand-700">Política de Privacidade</a> e nos <a href="/termos" class="underline text-brand-700">Termos de Uso</a>.</li>
+        </ul>
+        <button type="button" onclick="baixarMeusDados()" class="inline-flex items-center rounded-md bg-brand-600 px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-brand-500">
+          ⬇ Baixar meus dados antes de excluir
+        </button>
+      </div>
+
+      <label class="flex items-start gap-2 text-sm text-slate-800">
+        <input type="checkbox" id="chk-entendi" class="mt-1" oninput="atualizarBotaoExcluir()">
+        <span>Li e entendi que a exclusão é definitiva e irreversível.</span>
+      </label>
+
+      <div>
+        <label for="senha-exclusao" class="block text-sm font-medium text-slate-900">Sua senha atual</label>
+        <input id="senha-exclusao" type="password" autocomplete="current-password" oninput="atualizarBotaoExcluir()" class="mt-1 block w-full rounded-md border-0 py-1.5 px-3 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-rose-500 sm:text-sm">
+      </div>
+
+      <div>
+        <label for="frase-exclusao" class="block text-sm font-medium text-slate-900">Digite <strong>EXCLUIR</strong> para confirmar</label>
+        <input id="frase-exclusao" type="text" autocomplete="off" oninput="atualizarBotaoExcluir()" class="mt-1 block w-full rounded-md border-0 py-1.5 px-3 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-rose-500 sm:text-sm">
+      </div>
+
+      <p id="erro-exclusao" class="hidden text-sm font-semibold text-rose-700"></p>
+
+      <div class="flex flex-wrap gap-3">
+        <button type="button" id="btn-excluir" disabled onclick="excluirMinhaConta()" class="inline-flex items-center rounded-md bg-rose-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-40">
+          Excluir minha conta definitivamente
+        </button>
+        <button type="button" onclick="fecharExclusao()" class="inline-flex items-center rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+          Cancelar
+        </button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+function tokenConta() {
+    return localStorage.getItem('auth_token') ||
+        (document.cookie.split('; ').find(r => r.startsWith('auth_token=')) || '').split('=')[1] || '';
+}
+function cabecalhosConta() {
+    return { 'Authorization': 'Bearer ' + tokenConta(), 'Content-Type': 'application/json' };
+}
+function mensagemDeErro(err, padrao) {
+    return (err && (err.description || err.message || err.error)) || padrao;
+}
+
+async function carregarConta() {
+    if (!document.getElementById('conta-page')) return;
+    if (!tokenConta()) { location.href = '/login'; return; }
+    const r = await fetch('/api/auth/current', { headers: cabecalhosConta() });
+    if (r.status === 401) { location.href = '/login'; return; }
+    const u = await r.json().catch(() => ({}));
+    const el = document.getElementById('conta-identificacao');
+    if (el) el.textContent = (u.name || '') + (u.email ? ' — ' + u.email : '');
+}
+
+async function baixarMeusDados() {
+    const msg = document.getElementById('baixar-msg');
+    const r = await fetch('/api/auth/export-data', { headers: cabecalhosConta() });
+    if (!r.ok) {
+        if (msg) msg.textContent = 'Não foi possível baixar seus dados agora. Tente de novo.';
+        return;
+    }
+    const blob = new Blob([await r.text()], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'safracafe-meus-dados.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    if (msg) msg.textContent = 'Download iniciado: safracafe-meus-dados.json';
+}
+
+async function abrirExclusao() {
+    document.getElementById('painel-exclusao').classList.remove('hidden');
+    document.getElementById('btn-abrir-exclusao').classList.add('hidden');
+    const r = await fetch('/api/auth/account-summary', { headers: cabecalhosConta() });
+    const el = document.getElementById('resumo-exclusao');
+    if (!r.ok) { el.textContent = 'sua conta e todos os dados cadastrados por você.'; return; }
+    const s = await r.json();
+    el.textContent = 'sua conta, ' + s.fazendas + ' fazenda(s), ' + s.talhoes + ' talhão(ões), ' + s.safras +
+        ' safra(s), ' + s.custos + ' custo(s), ' + s.vendas + ' venda(s), ' + s.colhedores + ' colhedor(es) e ' +
+        s.compradores + ' comprador(es).';
+    if (s.lotes_publicos > 0) {
+        document.getElementById('qtd-lotes').textContent = s.lotes_publicos;
+        document.getElementById('aviso-lotes').classList.remove('hidden');
+    }
+}
+
+function fecharExclusao() {
+    document.getElementById('painel-exclusao').classList.add('hidden');
+    document.getElementById('btn-abrir-exclusao').classList.remove('hidden');
+    document.getElementById('chk-entendi').checked = false;
+    document.getElementById('senha-exclusao').value = '';
+    document.getElementById('frase-exclusao').value = '';
+    document.getElementById('erro-exclusao').classList.add('hidden');
+    atualizarBotaoExcluir();
+}
+
+function atualizarBotaoExcluir() {
+    const ok = document.getElementById('chk-entendi').checked &&
+        document.getElementById('senha-exclusao').value.length > 0 &&
+        document.getElementById('frase-exclusao').value.trim() === 'EXCLUIR';
+    document.getElementById('btn-excluir').disabled = !ok;
+}
+
+async function excluirMinhaConta() {
+    const erro = document.getElementById('erro-exclusao');
+    const botao = document.getElementById('btn-excluir');
+    erro.classList.add('hidden');
+    botao.disabled = true;
+    const r = await fetch('/api/auth/account', {
+        method: 'DELETE',
+        headers: cabecalhosConta(),
+        body: JSON.stringify({
+            password: document.getElementById('senha-exclusao').value,
+            confirmation: document.getElementById('frase-exclusao').value
+        })
+    });
+    if (r.ok) {
+        localStorage.clear();
+        sessionStorage.clear();
+        document.cookie = 'auth_token=; path=/; max-age=0; SameSite=Lax';
+        location.href = '/login?conta_excluida=1';
+        return;
+    }
+    const err = await r.json().catch(() => ({}));
+    erro.textContent = mensagemDeErro(err, 'Não foi possível excluir a conta.');
+    erro.classList.remove('hidden');
+    atualizarBotaoExcluir();
+}
+
+document.addEventListener('htmx:load', carregarConta);
+document.addEventListener('DOMContentLoaded', carregarConta);
+</script>
+{% endblock %}

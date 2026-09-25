@@ -123,6 +123,16 @@ NU2=$(imap_uids | wc -w); [ "$NU2" = "0" ]; chk "0 mensagens ${PREFIX} restantes
 NA=$(aproval_uids | wc -w); [ "$NA" -ge 1 ]; chk "aviso de cadastro desta rodada chegou em aproval@ ($NA)" $?
 aproval_clean
 NA2=$(aproval_uids | wc -w); [ "$NA2" = "0" ]; chk "0 avisos de teste restantes em aproval@" $?
+# Exclusão pela rota real do botão "Excluir minha conta": aprova o usuário de teste (e-mail exato), entra e apaga com senha + EXCLUIR
+DBP="/usr/app/data/safracafe_production.sqlite"
+vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 $DBP \"update users set approval_status='s_2b91c7a' where email='$REG';\""
+TOK=$(vm "echo '{\"email\":\"$REG\",\"password\":\"SenhaTeste12345\"}' > /tmp/${PREFIX}-login.json; curl -s -H 'Content-Type: application/json' -d @/tmp/${PREFIX}-login.json https://safracafe.ronaldohomeserver.com/api/auth/login | sed -n 's/.*\"token\":\"\([^\"]*\)\".*/\1/p'; rm -f /tmp/${PREFIX}-login.json")
+[ -n "$TOK" ]; chk "usuário de teste entrou (login) para excluir a conta" $?
+BAD=$(vm "echo '{\"password\":\"SenhaErrada\",\"confirmation\":\"EXCLUIR\"}' > /tmp/${PREFIX}-del.json; curl -s -o /dev/null -w '%{http_code}' -X DELETE -H 'Authorization: Bearer $TOK' -H 'Content-Type: application/json' -d @/tmp/${PREFIX}-del.json https://safracafe.ronaldohomeserver.com/api/auth/account; rm -f /tmp/${PREFIX}-del.json")
+[ "$BAD" = "401" ]; chk "exclusão com senha errada é recusada (401, obtido $BAD)" $?
+DEL=$(vm "echo '{\"password\":\"SenhaTeste12345\",\"confirmation\":\"EXCLUIR\"}' > /tmp/${PREFIX}-del.json; curl -s -o /dev/null -w '%{http_code}' -X DELETE -H 'Authorization: Bearer $TOK' -H 'Content-Type: application/json' -d @/tmp/${PREFIX}-del.json https://safracafe.ronaldohomeserver.com/api/auth/account; rm -f /tmp/${PREFIX}-del.json")
+[ "$DEL" = "200" ]; chk "exclusão pela rota real com senha + EXCLUIR (200, obtido $DEL)" $?
+GONE=$(vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 $DBP \"select count(*) from users where email='$REG';\""); [ "$GONE" = "0" ]; chk "usuário de teste sumiu do banco pela exclusão" $?
 ANTES=$(vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 /usr/app/data/safracafe_production.sqlite \"select count(*) from users;\"")
 vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 /usr/app/data/safracafe_production.sqlite \"delete from users where email = '$REG' and id not in (select user_id from farms where user_id is not null);\""
 DEPOIS=$(vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 /usr/app/data/safracafe_production.sqlite \"select count(*) from users;\"")
