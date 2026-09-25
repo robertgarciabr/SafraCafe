@@ -105,7 +105,7 @@ Operação de VM, Docker, Cloudflare, Stalwart e deploy, mais o histórico do pr
 - Listagem do `.agent-secrets.local` com `sed 's/=.*/=<oculto>/'` imprimiu uma senha que estava em comentário (só na conversa).
 - Pedidos ao usuário sem link/endereço completo (inbox do Mailinator citado só pelo nome). `.agent-secrets.local` tratado como arquivo do usuário. Respostas longas e navegador deixado aberto. Termo "portão de conclusão" inventado e atribuído ao usuário (agora "validação final").
 - Ao enxugar o RUNBOOK (2026-09-25), o patch de 8 fatos falhou por erro de escape do Python e o `cp` + commit seguinte rodou mesmo assim (`96c7058`, sem os fatos); corrigido no commit seguinte. Lição incorporada à regra de Commits Contínuos.
-- Navegador deixado aberto na IDE do usuário (2026-09-25): o agente fechou só a aba do preview; sobraram 4 abas (2 abriram sozinhas ao editar `privacidade.html`/`termos.html`). Regra 'Nunca deixar o navegador aberto na IDE'.
+- Navegador aberto na IDE do usuário (2026-09-25): o agente abriu abas e tirou prints para verificar páginas; o usuário disse que não tem por que visualizar (o navegador é para uso do agente) e que print é desnecessário. Sobraram 4 abas abertas, 2 delas abertas sozinhas ao editar `privacidade.html`/`termos.html`. Regra 'Nunca abrir o navegador na IDE do usuário'.
 - Regra "Sync Visual" removida por obsoleta (o app não roda no PC). Aprendizado: Tailwind CDN x CSP (ver seção 1).
 
 ## 7. Segurança: notas
