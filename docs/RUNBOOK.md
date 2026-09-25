@@ -302,3 +302,9 @@ Depois de recomendar revogar as senhas de app antigas, o agente manteve as duas 
 
 ## Incidente 2026-09-25: respostas longas e navegador deixado aberto
 O usuario reclamou que o agente era prolixo, misturava assuntos, deixava o navegador aberto e nao dizia em que estagio estava. Regra derivada, incorporada a regra 'Dizer o fato completo e direto' do AGENTS.md: respostas SEMPRE CURTAS (o usuario recusou a versao com condicoes).
+
+## Deploy 2026-09-25: paginas legais corrigidas (commit 94575a1)
+- Mudanca: `assets/views/legal/privacidade.html` e `termos.html`. Direitos do titular em linguagem simples (copia dos dados e exclusao da conta sao pedidas por e-mail, porque nao ha botao na tela), Brevo no lugar de "via Gmail", link "← Voltar ao sistema" no topo direito (leva a `/`, que manda o visitante sem login para `/login`), data 25/09/2026.
+- Deploy por imagem: build no WSL (65 s), imagem `122a46a0b3b4`; a anterior `a06dd19a73ad` ficou como `safracafe-safracafe:prev` (rollback); so o container `safracafe` foi recriado.
+- Provas: `cargo test` 22 + 51 ok; paginas no ar com 200, sem "via Gmail" e sem as rotas tecnicas; link testado no navegador; `final_validation.sh` 🟢 TUDO OK (exit 0; smoke interno 27/27, externo 33/34 so a :25 do ISP).
+- Pendente de produto (nao feito): botoes reais de "Baixar meus dados" e "Excluir minha conta" nas telas; as rotas `GET /api/auth/export-data` e `DELETE /api/auth/account` existem no backend.
