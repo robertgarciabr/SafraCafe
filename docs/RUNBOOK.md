@@ -1,8 +1,8 @@
 # Runbook de Infraestrutura — SafraCafé
 
-Este arquivo concentra tudo que é operação de VM, Docker, Cloudflare, Stalwart
-e deploy. Convenções de código e regras de comportamento do agente ficam em
-[`AGENTS.md`](../AGENTS.md) — este arquivo é só sobre "como o servidor roda".
+Este arquivo concentra a operação de VM, Docker, Cloudflare, Stalwart e deploy, e todo o histórico do projeto:
+incidentes, aprendizados, status, evolução e descrições. As **regras** (de comportamento e de codificação) ficam em
+[`AGENTS.md`](../AGENTS.md).
 
 ## Lições Operacionais (Knowledge Base)
 
@@ -172,7 +172,7 @@ Criada por ordem do usuario para uso EXCLUSIVO do script de validacao, no lugar 
 
 ## `scripts/final_validation.sh` migrado para a caixa `test@` (2026-09-24)
 Nenhum e-mail de teste vai mais ao Gmail pessoal nem usa `ronaldo@`/`admin@`/`rogerio@`. Fluxo: envio e recebimento `test@` -> `test@` via SMTP 587 + IMAPS, cadastro real com e-mail `test+zz-teste-<ts>@ronaldohomeserver.com` (boas-vindas cai em `test@`), limpeza por UID exato na caixa `test@` e por e-mail EXATO no banco (antes era por padrao com `%`). O relay de saida deixou de ser provado por envio ao Gmail: agora a checagem le os logs do Stalwart (entregas reais anteriores via `smtp.gmail.com`). Execucao completa de validacao (reboot incluso): 🟢 TUDO OK — usuarios 5 -> 4, 0 mensagens `zz-teste` na `test@`, smoke interno 27/27, externo 33/34 (so :25 do ISP local), swap 28 MB. Limite: o aviso de novo cadastro de cada rodada cai em `aproval@` e NAO e removido pelo script.
-Achado a tratar (nao e do script): o relay do Gmail reescreve o remetente; no Mailinator o e-mail enviado por `ronaldo@` apareceu como `segadreammilestone@gmail.com`. Cabecalhos brutos (From/Reply-To/Return-Path/DKIM/SPF) ainda nao lidos.
+Achado a tratar (nao e do script): o relay do Gmail reescreve o remetente; no Mailinator o e-mail enviado por `ronaldo@` apareceu como `segadreammilestone@gmail.com`. Cabecalhos brutos (From/Reply-To/Return-Path/DKIM/SPF) ainda nao lidos. Atualização (2026-09-24): com o relay dedicado, o Mailinator mostrou o remetente `ronaldohomeserver@gmail.com` (print do usuário); os cabeçalhos brutos (Reply-To, Return-Path, DKIM, SPF) seguem não lidos.
 
 ## Relay Gmail trocado para a conta dedicada `ronaldohomeserver@gmail.com` (2026-09-24)
 - Antes: rota `gmail-relay` (Stalwart, `x:MtaRoute`, id `jgh7iabrksqa`, `smtp.gmail.com:587`) autenticava como `segadreammilestone@gmail.com` (conta pessoal do usuario). Agora autentica como `ronaldohomeserver@gmail.com` com senha de app propria (`GMAIL_RELAY_NEW_*` em `.agent-secrets.local`).
@@ -198,6 +198,19 @@ Ao explicar o `.claude/output-styles/SafraCafe.md`, o agente disse que ele era "
 - **Linha 95 do AGENTS.md (caixa `test@`, trecho):** lembrar que a caixa antiga `teste@`, em português, foi apagada.
 - **Linha 95 do AGENTS.md (caixa `test@`, frase final):** O `scripts/final_validation.sh` JÁ usa somente `test@` (migrado em 2026-09-24, validado com saída 🟢 TUDO OK); o cadastro de teste do script usa `test+zz-teste-<ts>@ronaldohomeserver.com`, e o aviso desse cadastro cai em `aproval@` (o script não mexe nessa caixa e avisa disso).
 - **Linha 139 do AGENTS.md (notificação de novo cadastro, trecho):** alterado de `ronaldo@` em 2026-09-24 por ordem do usuário.
+- **Regra 'Testar tudo' do AGENTS.md:** cobrado em 2026-09-24.
+- **Regra 'Portão de conclusão' do AGENTS.md:** cobrado em 2026-09-24, várias vezes.
+- **Regra 'Ação destrutiva ou em lote sem escopo provado' do AGENTS.md:** incidente grave em 2026-09-24: `STORE 1:* +FLAGS \Deleted` + `EXPUNGE` apagou a caixa de entrada INTEIRA do ronaldo@ durante um teste.
+- **Regra 'Tráfego de saída da VM' do AGENTS.md:** cobrado em 2026-09-24.
+- **Regra 'Pedido de leitura/inventário' do AGENTS.md:** cobrado em 2026-09-24.
+- **Regra 'Script destrutivo aborta' do AGENTS.md:** erro em 2026-09-24.
+- **Regra 'Caixa exclusiva do script de validação' do AGENTS.md:** criada por ordem do usuário em 2026-09-24, substitui enviar e-mail ao Gmail pessoal.
+- **Regra 'Proibido sair do escopo do prompt' do AGENTS.md:** ordem expressa do usuário em 2026-09-24.
+- **Regra 'Após toda gravação, enviar o texto exato' do AGENTS.md:** ordem expressa do usuário em 2026-09-24.
+- **Regra 'Rotular cada comando' do AGENTS.md:** cobrado em 2026-09-24. Exemplo: chamar `du --exclude` de "exclusão do Docker" fez o usuário achar que o Docker foi apagado. Ambiguidade de texto foi tratada pelo usuário como equivalente ao incidente da caixa de e-mail: quebra de confiança.
+- **Regra 'Ao gravar uma regra ordenada pelo usuário' do AGENTS.md:** erro em 2026-09-24. O usuário mandou gravar "proibido de sair do escopo do prompt" e o agente acrescentou por conta própria "tabelas, ressalvas, riscos, alternativas, perguntas", palavras que o usuário não disse; a regra ficou errada e teve de ser corrigida.
+- **Regra 'Não prometer tempo curto' do AGENTS.md:** o build no PC foi medido separadamente (1 min 02 s no WSL em 2026-09-24).
+- **Regra 'Sync Visual' do AGENTS.md (removida por obsoleta):** mandava não instruir o usuário a abrir o localhost antes dos testes passarem; o app não roda no PC, então a regra deixou de se aplicar (removida em 2026-09-24).
 
 ## Segurança: notas e histórico movidos do AGENTS.md
 - **Magic-Link Removido (Era Mock, Nunca Lançado)**: A feature de login por magic-link era boilerplate do gerador do Loco, nunca de fato lançada — o fluxo real de cadastro já usa fila de aprovação manual. Removida por completo (rota, controller, mailer, model, testes) em `b971c6b`. Se alguém pedir essa feature de volta, é uma decisão de produto nova, não um bug a corrigir.
@@ -213,6 +226,10 @@ Ao explicar o `.claude/output-styles/SafraCafe.md`, o agente disse que ele era "
 - **Ciclo Agronômico de Custos & Break-Even**: 6 etapas agronômicas (Preparo do Solo, Plantio, Tratos Culturais, Colheita, Pós-Colheita, Estocagem/Comercialização), safras plurianuais (`crop_year`), tipos de custo padronizados. Break-Even rateia custos reais com a colheita acumulada (`total_cost / total_bags`).
 - **Assistente Agronômico & Calagem Padrão ES (Incaper)**: `POST /api/agronomy/calagem` implementa $NC = \frac{(V_2 - V_1) \times T}{PRNT}$ (meta $V_2=60\%$). `POST /api/agronomy/adubacao` calcula demanda de N/P₂O₅/K₂O com cronograma de 4 parcelas (outubro-março).
 - **Previsão Hiperlocal & Janelas Operacionais (Open-Meteo)**: `GET /api/weather/forecast` usa coordenadas da fazenda (fallback Cachoeiro de Itapemirim). Janela de pulverização: `🌧️ Não Aplicar` (chuva >2mm ou prob >50%), `💨 Vento Forte` (rajada >18km/h), `🌅 Aplicar Cedo` (vento 11-18km/h sem chuva), `🌱 Janela Ideal` (vento ≤10km/h, seco). Rajada máxima no ES costuma bater 12-18km/h à tarde; manhã calma (3-10km/h) — não gerar alerta genérico o dia todo.
+- **Invalidação Server-Side e Refresh Token Rotation (RTR)**: No logout, o backend incrementa `token_version` do usuário para anular JWTs legados. Cada renovação (`POST /api/auth/refresh`) consome e invalida o token anterior; reutilizações suspeitas invalidam toda a família de tokens do usuário.
+- **Fila de Aprovação de Produtores (Beta Fechado) & Roles Ofuscadas**: Novos usuários são criados com status pendente (`s_7a3d1e5`). Login antes da liberação manual é rejeitado com `400 Bad Request`, sem emissão de JWT. Roles/status usam identificadores opacos (`r_9f83a1b` Master/Admin, `r_4c7e2d9` Produtor; `s_7a3d1e5` Pendente, `s_2b91c7a` Aprovado, `s_8d4f0c3` Rejeitado).
+- **Notificação de Novo Cadastro por E-mail**: Além do e-mail de boas-vindas ao produtor, `register()` envia um segundo e-mail para `AuthMailer::REGISTRATION_NOTICE_EMAIL` (`aproval@ronaldohomeserver.com`) avisando do pedido pendente de aprovação. Testes de contagem de e-mail em `tests/requests/auth.rs` levam isso em conta (2 e-mails por registro, não 1).
+- **Honeypot em `/admin` e Painel Administrativo em `/coffee`**: A rota `/admin` (e `/admin/*`) redireciona scanners/invasores pro Rick Roll com HTTP 307. O painel de gestão soberana reside exclusivamente em `/coffee`, com 2FA TOTP obrigatório e ciclo de sessão OWASP/NIST (idle 30min, absolute 2h).
 
 ## Resumo de infra (movido do AGENTS.md)
 Toda a operação de servidor (GCP, DNS, Cloudflare, Docker, Caddy, Stalwart,
@@ -221,7 +238,7 @@ leia antes de qualquer tarefa de infra. Resumo rápido:
 
 - Dois stacks Docker isolados: `docker-compose.saas.yml` (SafraCafe) e `docker-compose.mail.yml` (Roundcube+Stalwart), nunca misturados.
 - Deploy soberano: build local (ou na VM como fallback) + transferência, nunca GitHub Actions/CI de terceiros.
-- `/home/ronal/SafraCafe` no servidor não é um repo git — deploy é por cópia/tarball.
+- `/home/ronal/SafraCafe` no servidor não é um repo git — o app roda por imagem Docker: o deploy é feito enviando a imagem compilada (`docker save | ssh | docker load`) e recriando o container; a cópia dos fontes nessa pasta é antiga e não é o que roda.
 - Compilação Rust release do zero na VM `e2-small` leva 45-55min; o Dockerfile já tem cache de dependências pra builds subsequentes.
 
 ## Referência do Loco (movida do AGENTS.md)
