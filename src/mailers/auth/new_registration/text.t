@@ -1,7 +1,4 @@
-Novo pedido de cadastro no SafraCafé aguardando aprovação:
+Há um novo pedido de cadastro no SafraCafé aguardando análise.
 
-Nome: {{name}}
-E-mail: {{email}}
-
-Acesse o painel administrativo para aprovar ou rejeitar:
+Acesse o painel administrativo para ver, aprovar ou rejeitar:
 {{host}}/coffee

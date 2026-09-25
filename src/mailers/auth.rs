@@ -76,16 +76,15 @@ impl AuthMailer {
     /// # Errors
     ///
     /// When email sending is failed
-    pub async fn send_new_registration_notice(ctx: &AppContext, user: &users::Model) -> Result<()> {
+    pub async fn send_new_registration_notice(ctx: &AppContext, _user: &users::Model) -> Result<()> {
         Self::mail_template(
             ctx,
             &new_registration,
             mailer::Args {
                 from: Some(FROM_SENDER.to_string()),
                 to: REGISTRATION_NOTICE_EMAIL.to_string(),
+                // Minimização (LGPD): o aviso só diz que há um pedido, sem nome nem e-mail.
                 locals: json!({
-                  "name": user.name,
-                  "email": user.email,
                   "host": ctx.config.server.full_url()
                 }),
                 ..Default::default()

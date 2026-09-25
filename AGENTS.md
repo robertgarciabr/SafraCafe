@@ -64,6 +64,7 @@ App **Loco** (loco.rs): Rust, Sea-ORM, jobs, scheduler, mailers, storage, cache 
 - **Indexação Composta para Inteligência de Mercado**: `GET /api/price-quotes/history` usa o índice `idx_price_quotes_type_date ON price_quotes (coffee_type, date)` (evita full-table scan).
 - **Padronização Universal de Datas em pt-BR (`DD/MM/AAAA`)**: Banco em ISO (`YYYY-MM-DD`); toda visualização em `DD/MM/AAAA` via `window.formatarDataBR` (em `base.html`, reativo a `htmx:load`).
 - **Ocultação de Navbar em Páginas de Autenticação**: Em `/login` e `/register`, ocultar `#main-nav-bar` e `#mobile-bottom-bar` (evita chamadas antecipadas a endpoints autenticados com 401).
+- **NÃO ALTERAR LOGS DE FORMA QUE FIQUEM INÚTEIS OU IMPOSSÍVEIS DE ATRELAR A UM USUÁRIO**: Essa não é a concepção da LGPD, nem a intenção dela. Ter muito cuidado com isso (ordem do usuário).
 
 ### Segurança & Isolamento Multiusuário
 - **Isolamento Multiusuário e Prevenção de IDOR**: O backend SEMPRE deriva e valida a cadeia de posse de `auth.claims.pid`. Vendas e resumos filtram só por colheitas/talhões/fazendas do `user_id`; acesso cruzado = 401/404.

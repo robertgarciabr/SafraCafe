@@ -1,1 +1,1 @@
-Novo cadastro aguardando aprovação — {{name}}
+Novo pedido de cadastro aguardando análise
