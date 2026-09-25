@@ -92,7 +92,7 @@ CODE=$(vm "echo '{\"name\":\"Zz Teste\",\"email\":\"$REG\",\"password\":\"SenhaT
 sleep 20
 NR=$(imap_uids | wc -w); [ "$NR" -ge 2 ]; chk "e-mail de boas-vindas chegou na caixa test@ (total zz-teste: $NR)" $?
 ME=$(vm 'sudo docker logs --since 5m safracafe-saas-safracafe-1 2>&1 | grep -ci "mailer error"'); [ "$ME" = "0" ]; chk "0 'mailer error' no app" $?
-RL=$(vm 'sudo docker exec safracafe-mail-stalwart-1 sh -c "cat /var/lib/stalwart/logs/stalwart.* 2>/dev/null" | grep -a delivery.delivered | grep -ac smtp.gmail.com'); [ "${RL:-0}" -ge 1 ]; chk "relay de saída: já houve entrega real via smtp.gmail.com nos logs ($RL)" $?
+RL=$(vm 'sudo docker exec safracafe-mail-stalwart-1 sh -c "cat /var/lib/stalwart/logs/stalwart.* 2>/dev/null" | grep -a delivery.delivered | grep -ac smtp-relay.brevo.com'); [ "${RL:-0}" -ge 1 ]; chk "relay de saída: já houve entrega real via smtp-relay.brevo.com (Brevo) nos logs ($RL)" $?
 BK=$(vm 'sudo systemctl start safracafe-backup-db.service safracafe-backup-mail.service; echo $?'); [ "$BK" = "0" ]; chk "backups db+mail executaram" $?
 BI=$(vm 'cd /home/ronal/backups; bad=0; for f in $(sudo find . -name "*.tar.gz" -mmin -3); do sudo tar -tzf $f >/dev/null || bad=1; done; sudo gunzip -c $(ls -t safracafe/*.sqlite.gz | head -1) > /tmp/zz-bk.sqlite; r=$(sqlite3 /tmp/zz-bk.sqlite "pragma integrity_check;"); rm -f /tmp/zz-bk.sqlite; echo "$bad $r"')
 [ "$BI" = "0 ok" ]; chk "backups íntegros (tar + sqlite integrity_check): $BI" $?
