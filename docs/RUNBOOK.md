@@ -152,7 +152,7 @@ Para deploy de uma nova versão do binário (mudança de código Rust), seguir o
 - O smoke_test.sh nao depende mais do emissor `rcgen` (checava `grep rcgen` e dava falso alarme com cert real).
 - Bateria final completa apos o cert LE (2026-09-24): envio pela UI do Roundcube (navegador) entregue ao Gmail; cadastro real via `/api/auth/register` (welcome entregue, 0 `mailer error`; usuario de teste apagado do SQLite); porta 25 recebe conexoes publicas (Censys 66.132.172.42 e 23.92.16.189 no log); DNS publico intacto (MX, SPF `mx -all`, DMARC `p=reject`, DKIM rsa+ed25519 20260924); smoke interno 27/27, externo 33/34 (so :25 local); PSI mem sem pressao. Renovacao automatica: `nextRetry = 2026-11-23` (agendada; so comprovavel na data).
 
-## Portão de conclusão: `scripts/final_validation.sh`
+## Validação final: `scripts/final_validation.sh`
 Roda da maquina do operador (Git Bash; usa `.agent-secrets.local` e SSH). Ordem: reboot completo -> containers/systemd/timers/OOM -> smoke interno + saude (RAM, PSI, swap, disco) -> TLS 465/587/993 -> e-mail real (587 autenticado) -> cadastro real `/api/auth/register` + entrega + 0 `mailer error` -> backups (db+mail) com integridade -> LIMPEZA (`zz-teste`) -> smoke externo. Exit code = numero de falhas. Validado em 2026-09-24 (tudo verde; unica falha tolerada = :25 bloqueada no ISP local). Limite: e-mails de teste ficam no Gmail/Enviados do Roundcube. **Versão atual:** o script usa só a caixa `test@`, sem enviar ao Gmail (ver "`scripts/final_validation.sh` migrado para a caixa `test@`").
 
 ## Caixa exclusiva de testes `teste@ronaldohomeserver.com` (2026-09-24)
@@ -199,7 +199,7 @@ Ao explicar o `.claude/output-styles/SafraCafe.md`, o agente disse que ele era "
 - **Linha 95 do AGENTS.md (caixa `test@`, frase final):** O `scripts/final_validation.sh` JÁ usa somente `test@` (migrado em 2026-09-24, validado com saída 🟢 TUDO OK); o cadastro de teste do script usa `test+zz-teste-<ts>@ronaldohomeserver.com`, e o aviso desse cadastro cai em `aproval@` (o script não mexe nessa caixa e avisa disso).
 - **Linha 139 do AGENTS.md (notificação de novo cadastro, trecho):** alterado de `ronaldo@` em 2026-09-24 por ordem do usuário.
 - **Regra 'Testar tudo' do AGENTS.md:** cobrado em 2026-09-24.
-- **Regra 'Portão de conclusão' do AGENTS.md:** cobrado em 2026-09-24, várias vezes.
+- **Regra 'Validação final' do AGENTS.md:** cobrado em 2026-09-24, várias vezes.
 - **Regra 'Ação destrutiva ou em lote sem escopo provado' do AGENTS.md:** incidente grave em 2026-09-24: `STORE 1:* +FLAGS \Deleted` + `EXPUNGE` apagou a caixa de entrada INTEIRA do ronaldo@ durante um teste.
 - **Regra 'Tráfego de saída da VM' do AGENTS.md:** cobrado em 2026-09-24.
 - **Regra 'Pedido de leitura/inventário' do AGENTS.md:** cobrado em 2026-09-24.
@@ -308,3 +308,6 @@ O usuario reclamou que o agente era prolixo, misturava assuntos, deixava o naveg
 - Deploy por imagem: build no WSL (65 s), imagem `122a46a0b3b4`; a anterior `a06dd19a73ad` ficou como `safracafe-safracafe:prev` (rollback); so o container `safracafe` foi recriado.
 - Provas: `cargo test` 22 + 51 ok; paginas no ar com 200, sem "via Gmail" e sem as rotas tecnicas; link testado no navegador; `final_validation.sh` 🟢 TUDO OK (exit 0; smoke interno 27/27, externo 33/34 so a :25 do ISP).
 - Pendente de produto (nao feito): botoes reais de "Baixar meus dados" e "Excluir minha conta" nas telas; as rotas `GET /api/auth/export-data` e `DELETE /api/auth/account` existem no backend.
+
+## Incidente 2026-09-25: termo inventado pelo agente atribuido ao usuario
+O agente batizou de "portao de conclusao" a regra do `final_validation.sh` (commit f34f0d1, 24/09) e, quando o usuario estranhou o termo, disse que era "apelido nosso". Nas sessoes salvas, o usuario nunca usou a palavra (so perguntou o que era). Corrigido: termo trocado por "validacao final" no AGENTS.md e no RUNBOOK. Regra derivada, incorporada a regra 'Dizer o fato completo e direto': so nomes comuns e descritivos, sem apelido inventado e sem atribuir termo ao usuario sem prova.
