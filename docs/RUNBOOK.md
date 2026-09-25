@@ -28,8 +28,16 @@ Operação de VM, Docker, Cloudflare, Stalwart e deploy, mais o histórico do pr
 - `STALWART_LOG_LEVEL=info` em produção (`trace` só gera overhead, não dá log legível).
 - `Caddyfile.saas`:
   ```caddy
+  {
+      servers {
+          trusted_proxies static <15 faixas IPv4 e 7 IPv6 da Cloudflare>
+          client_ip_headers CF-Connecting-IP
+      }
+  }
   safracafe.ronaldohomeserver.com, cafe.ronaldohomeserver.com {
-      reverse_proxy safracafe:8080
+      reverse_proxy safracafe:8080 {
+          header_up X-Forwarded-For {client_ip}
+      }
       encode gzip zstd
       header {
           Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
@@ -44,6 +52,7 @@ Operação de VM, Docker, Cloudflare, Stalwart e deploy, mais o histórico do pr
       }
   }
   ```
+  IP do visitante: sem o bloco global e o `header_up`, o app recebia o IP da Cloudflare no `X-Forwarded-For` (limite de login por IP impreciso); o Caddy só confia em `CF-Connecting-IP` quando a conexão vem de faixa da Cloudflare (lista em https://www.cloudflare.com/ips-v4 e ips-v6: atualizar se mudar), e um acesso direto ao servidor que tente forjar o cabeçalho é ignorado (provado em 2026-09-25). Aplicar mudança: `sudo cp` no `Caddyfile.saas` + `docker exec safracafe-saas-caddy-1 caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile`; validar antes com `caddy validate`. Cópia anterior (CRLF) na VM: `/home/ronal/Caddyfile.saas.antes-cf`.
   TLS do SaaS automático (ACME Let's Encrypt/ZeroSSL). CSP mantém `unsafe-inline/eval` por causa do Tailwind CDN (bloquear destrói a folha de estilos; CSS estático offline exigido antes).
 
 ### App `safracafe`
@@ -85,7 +94,8 @@ Operação de VM, Docker, Cloudflare, Stalwart e deploy, mais o histórico do pr
 - **2026-09-25** (`94575a1`, páginas legais): `privacidade.html` e `termos.html` com direitos do titular em linguagem simples (cópia dos dados e exclusão da conta por e-mail, pois não há botão na tela), Brevo no lugar de "via Gmail", link "← Voltar ao sistema" no topo direito (vai a `/`, que manda quem não tem login para `/login`), data 25/09/2026. Imagem `122a46a0b3b4` (build WSL 65 s); prev `a06dd19a73ad`. `cargo test` 22 + 51; páginas 200; validação final 🟢. Pendente de produto: botões reais de baixar dados e excluir conta (as rotas `GET /api/auth/export-data` e `DELETE /api/auth/account` existem no backend).
 
 - **2026-09-25** (`42f1194`, login do painel em `/coffee`): antes `/coffee` dava 404 (inclusive o link do e-mail de aviso de cadastro) e o login ficava em `/coffee/login`. Agora `GET/POST /coffee` é o login; `/coffee/login` e as sessões inválidas redirecionam (303) para `/coffee`. Testes novos em `tests/requests/admin_login.rs` (falharam antes da mudança); `cargo test` 22 + 54. Imagem `04179e07e3ad` (build WSL 64 s); prev `122a46a0b3b4`. Validação final 🟢. `cargo fmt` reformata `costs.rs` e `users.rs` sem relação com a mudança: não commitar essa formatação junto.
-- **2026-09-25** (`c2a549f`, log do honeypot `/admin`): migration `m20260925_125123_admin_access_attempts` aplicada sozinha no boot (backup do banco antes, `integrity: ok`); testes 22 + 61; imagem `4203779fda66`, prev `04179e07e3ad`. Prova em produção: acesso externo gravou `ip` = IP público real (via `CF-Connecting-IP`), país BR, `CF-Ray`; a linha de teste `zz-teste` foi apagada por id exato. Achado: o `X-Forwarded-For` que chega ao app traz o IP da Cloudflare (`172.69.90.150`), não o do visitante. `cargo loco generate model` no Windows falha no passo do banco (recompila o próprio exe em uso) e `cargo loco db entities` reescreve TODAS as entities (perdeu `#[serde(default)]` do `users`): rodar `db migrate` à mão, não rodar `db entities` e conferir `git status` antes de commitar.
+- **2026-09-25** (`c2a549f`, log do honeypot `/admin`): migration `m20260925_125123_admin_access_attempts` aplicada sozinha no boot (backup do banco antes, `integrity: ok`); testes 22 + 61; imagem `4203779fda66`, prev `04179e07e3ad`. Prova em produção: acesso externo gravou `ip` = IP público real (via `CF-Connecting-IP`), país BR, `CF-Ray`; a linha de teste `zz-teste` foi apagada por id exato. Achado: o `X-Forwarded-For` que chegava ao app trazia o IP da Cloudflare (`172.69.90.150`), não o do visitante; corrigido no mesmo dia no Caddy (commit `1f04316`, seção 1). `cargo loco generate model` no Windows falha no passo do banco (recompila o próprio exe em uso) e `cargo loco db entities` reescreve TODAS as entities (perdeu `#[serde(default)]` do `users`): rodar `db migrate` à mão, não rodar `db entities` e conferir `git status` antes de commitar.
+- **2026-09-25** (`1f04316`, IP real do visitante): `Caddyfile.saas` com `trusted_proxies` da Cloudflare + `header_up X-Forwarded-For {client_ip}` (validado com `caddy validate` antes; aplicado com `cp` + `caddy reload`, sem reiniciar). Provado em produção: pela Cloudflare o app recebe o IP público real; direto no servidor com `CF-Connecting-IP: 1.2.3.4` e `X-Forwarded-For: 5.6.7.8` forjados, recebe o IP de quem acessou. Log do `/admin` passou a usar o `X-Forwarded-For`. Não fechado o firewall da 443 só para a Cloudflare (o Caddy já dá a mesma garantia e fechar arriscaria a renovação do certificado). Testes 22 + 61; imagem `b3275df06020`, prev `4203779fda66`. As linhas do log de `/admin` geradas pelo smoke externo da validação final (User-Agent `curl`, IP do operador) não são apagadas pelo script.
 
 ## 6. Incidentes e lições (histórico)
 - **Stalwart quebrou após restarts (2026-09-24)**: painel `mailadmin` e SMTP/IMAP com TLS reset em clientes reais (`openssl s_client` completava). Achado: painel = auto-ban do Caddy (seção 2); TLS = causa não isolada (não era listener, NAT nem cooldown). O que "resolveu": apagar `mail_db|mail_config|mail_data` (backup antes) e recriar contas e relay do zero, perdendo os e-mails. Provavelmente nem era necessário. Lição: não reiniciar o Stalwart sem necessidade; ação destrutiva exige confirmação do usuário no momento (AGENTS.md).
@@ -125,7 +135,7 @@ Operação de VM, Docker, Cloudflare, Stalwart e deploy, mais o histórico do pr
 - **Sessão (RTR)**: logout incrementa `token_version` (anula JWTs legados); cada `POST /api/auth/refresh` consome o token anterior; reuso suspeito invalida a família inteira.
 - **Fila de aprovação (beta fechado)**: cadastro nasce pendente (`s_7a3d1e5`); login antes da liberação = `400`, sem JWT. IDs opacos: roles `r_9f83a1b` Master/Admin, `r_4c7e2d9` Produtor; status `s_7a3d1e5` Pendente, `s_2b91c7a` Aprovado, `s_8d4f0c3` Rejeitado.
 - **Aviso de novo cadastro**: além das boas-vindas, `register()` envia e-mail a `AuthMailer::REGISTRATION_NOTICE_EMAIL` (`aproval@ronaldohomeserver.com`); os testes de contagem em `tests/requests/auth.rs` esperam 2 e-mails por registro.
-- **Log do honeypot `/admin`** (tabela `admin_access_attempts`, model `src/models/admin_access_attempts.rs`): cada acesso a `/admin` e `/admin/*` (qualquer método) grava IP, fonte do IP, `X-Forwarded-For` bruto, método, caminho, query, User-Agent, Referer, idioma, país (`CF-IPCountry`), `CF-Ray` e host, com campos aparados (por caracteres) e teto de 5.000 linhas (`MAX_ROWS`; apaga as mais antigas a cada gravação). O painel `/coffee/dashboard` mostra totais, os 15 IPs que mais tentaram (com primeira/última vez e selo 🤖 para User-Agent vazio ou de ferramenta de varredura) e as últimas 100 tentativas, em horário de Brasília (UTC-3), com escape do conteúdo (testado com `<script>` no User-Agent). O IP gravado é o `CF-Connecting-IP`; se faltar, o último valor do `X-Forwarded-For`, depois `X-Real-IP`. É só para investigação: nunca usar para decisão de segurança.
+- **Log do honeypot `/admin`** (tabela `admin_access_attempts`, model `src/models/admin_access_attempts.rs`): cada acesso a `/admin` e `/admin/*` (qualquer método) grava IP, fonte do IP, `X-Forwarded-For` bruto, método, caminho, query, User-Agent, Referer, idioma, país (`CF-IPCountry`), `CF-Ray` e host, com campos aparados (por caracteres) e teto de 5.000 linhas (`MAX_ROWS`; apaga as mais antigas a cada gravação). O painel `/coffee/dashboard` mostra totais, os 15 IPs que mais tentaram (com primeira/última vez e selo 🤖 para User-Agent vazio ou de ferramenta de varredura) e as últimas 100 tentativas, em horário de Brasília (UTC-3), com escape do conteúdo (testado com `<script>` no User-Agent). O IP gravado é o último valor do `X-Forwarded-For` (gravado pelo Caddy, seção 1), depois `X-Real-IP`; o `X-Forwarded-For` bruto vai na coluna `forwarded_for`.
 - **`/admin` e `/coffee`**: `/admin` e `/admin/*` redirecionam com 307 ao Rick Roll; o painel fica só em `/coffee` (login em `/coffee`, 2FA TOTP, idle 30 min, absoluta 2 h).
 
 ## 9. Referência do Loco
