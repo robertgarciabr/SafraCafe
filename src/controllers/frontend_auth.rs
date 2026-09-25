@@ -42,14 +42,12 @@ fn header_text(headers: &HeaderMap, name: &str) -> Option<String> {
         .map(|v| String::from_utf8_lossy(v.as_bytes()).into_owned())
 }
 
-/// IP de origem e de onde ele veio, SÓ para o log forense do honeypot.
-/// NUNCA usar para decisão de segurança (rate limit, bloqueio): quem acessa o
-/// servidor sem passar pela Cloudflare pode forjar `CF-Connecting-IP`.
+/// IP de origem e de onde ele veio, para o log do honeypot.
+/// O Caddy grava em `X-Forwarded-For` só o IP real do visitante (`{client_ip}`): usa o
+/// `CF-Connecting-IP` apenas quando a conexão vem de um IP da Cloudflare, então o valor não
+/// é forjável. Por isso vale o último valor; `CF-Connecting-IP` é ignorado aqui.
 fn request_origin(headers: &HeaderMap) -> (String, &'static str) {
     let non_empty = |s: String| Some(s.trim().to_string()).filter(|s| !s.is_empty());
-    if let Some(ip) = header_text(headers, "cf-connecting-ip").and_then(non_empty) {
-        return (ip, "cf-connecting-ip");
-    }
     if let Some(xff) = header_text(headers, "x-forwarded-for") {
         if let Some(last) = xff.split(',').next_back().map(str::trim) {
             if !last.is_empty() {

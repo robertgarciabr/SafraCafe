@@ -39,11 +39,11 @@ fn check_rate_limit(ip: &str, max_attempts: u32, window_secs: u64) -> bool {
     }
 }
 
-// O Caddy (unico ponto de entrada, app nao e exposto diretamente) sempre
-// ANEXA o IP real do cliente ao final de X-Forwarded-For, sem descartar
-// valores que o proprio cliente ja tenha enviado. Por isso o ultimo valor
-// e o confiavel; usar o primeiro permite spoofing (um atacante manda um
-// X-Forwarded-For diferente a cada request e burla o rate limit por IP).
+// O Caddy (unico ponto de entrada, app nao e exposto diretamente) grava em
+// X-Forwarded-For o IP real do visitante (`header_up X-Forwarded-For {client_ip}`,
+// com trusted_proxies = ranges da Cloudflare + CF-Connecting-IP). Antes disso o
+// valor era o IP da Cloudflare, nao o do visitante. O ultimo valor e o confiavel;
+// usar o primeiro permitiria spoofing (rate limit burlado com um XFF novo a cada request).
 fn extract_client_ip(headers: &HeaderMap) -> String {
     if let Some(forwarded) = headers.get("x-forwarded-for") {
         if let Ok(val) = forwarded.to_str() {

@@ -29,8 +29,8 @@ async fn honeypot_records_full_attempt_and_still_redirects() {
 
         let mut r = req.get("/admin/wp-login.php?user=root");
         for (n, v) in [
-            hdr("cf-connecting-ip", "203.0.113.7"),
-            hdr("x-forwarded-for", "198.51.100.1, 172.70.0.9"),
+            hdr("cf-connecting-ip", "9.9.9.9"), // ignorado: só vale o X-Forwarded-For do Caddy
+            hdr("x-forwarded-for", "198.51.100.1, 203.0.113.7"),
             hdr("user-agent", "sqlmap/1.7"),
             hdr("cf-ipcountry", "RU"),
             hdr("cf-ray", "abc123-GRU"),
@@ -54,7 +54,7 @@ async fn honeypot_records_full_attempt_and_still_redirects() {
         assert_eq!(rows.len(), before + 1);
         let a = &rows[0];
         assert_eq!(a.ip, "203.0.113.7");
-        assert_eq!(a.ip_source, "cf-connecting-ip");
+        assert_eq!(a.ip_source, "x-forwarded-for");
         assert_eq!(a.method, "GET");
         assert_eq!(a.path, "/admin/wp-login.php");
         assert_eq!(a.query.as_deref(), Some("user=root"));
@@ -63,14 +63,17 @@ async fn honeypot_records_full_attempt_and_still_redirects() {
         assert_eq!(a.cf_ray.as_deref(), Some("abc123-GRU"));
         assert_eq!(a.referer.as_deref(), Some("https://exemplo.test/"));
         assert_eq!(a.accept_language.as_deref(), Some("ru-RU"));
-        assert_eq!(a.forwarded_for.as_deref(), Some("198.51.100.1, 172.70.0.9"));
+        assert_eq!(
+            a.forwarded_for.as_deref(),
+            Some("198.51.100.1, 203.0.113.7")
+        );
     })
     .await;
 }
 
 #[tokio::test]
 #[serial_test::serial]
-async fn honeypot_logs_any_method_and_falls_back_to_last_forwarded_ip() {
+async fn honeypot_logs_any_method_and_uses_last_forwarded_ip() {
     request::<App, _, _>(|req, ctx| async move {
         let (n, v) = hdr("x-forwarded-for", "198.51.100.1, 192.0.2.9");
         let res = req.post("/admin").add_header(n, v).await;
@@ -82,7 +85,7 @@ async fn honeypot_logs_any_method_and_falls_back_to_last_forwarded_ip() {
         let a = &rows[0];
         assert_eq!(a.method, "POST");
         assert_eq!(a.path, "/admin");
-        // Sem CF-Connecting-IP vale o ÚLTIMO valor do X-Forwarded-For (o primeiro é forjável).
+        // Vale o ÚLTIMO valor do X-Forwarded-For (o primeiro é forjável).
         assert_eq!(a.ip, "192.0.2.9");
         assert_eq!(a.ip_source, "x-forwarded-for");
     })
@@ -127,7 +130,7 @@ async fn coffee_dashboard_lists_honeypot_attempts_with_escaping() {
             .unwrap();
 
         // Um "invasor" com User-Agent malicioso aciona a armadilha.
-        let (n1, v1) = hdr("cf-connecting-ip", "203.0.113.77");
+        let (n1, v1) = hdr("x-forwarded-for", "203.0.113.77");
         let (n2, v2) = hdr("user-agent", "<script>alert(1)</script>");
         req.get("/admin/x")
             .add_header(n1, v1)
