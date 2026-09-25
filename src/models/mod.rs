@@ -1,4 +1,5 @@
 pub mod _entities;
+pub mod admin_access_attempts;
 pub mod admin_totp_secrets;
 pub mod buyers;
 pub mod costs;

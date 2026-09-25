@@ -17,7 +17,7 @@ use std::path::Path;
 use crate::{
     controllers, initializers,
     models::_entities::{
-        admin_totp_secrets, batch_traces, buyers, costs, farms, harvest_pickings, harvesters,
+        admin_access_attempts, admin_totp_secrets, batch_traces, buyers, costs, farms, harvest_pickings, harvesters,
         harvests, plots, price_quotes, refresh_tokens, sales, users,
     },
     tasks,
@@ -98,6 +98,7 @@ impl Hooks for App {
         truncate_table(&ctx.db, costs::Entity).await?;
         truncate_table(&ctx.db, plots::Entity).await?;
         truncate_table(&ctx.db, farms::Entity).await?;
+        truncate_table(&ctx.db, admin_access_attempts::Entity).await?;
         truncate_table(&ctx.db, admin_totp_secrets::Entity).await?;
         truncate_table(&ctx.db, refresh_tokens::Entity).await?;
         truncate_table(&ctx.db, users::Entity).await?;

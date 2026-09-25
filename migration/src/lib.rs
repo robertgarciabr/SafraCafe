@@ -19,6 +19,7 @@ mod m20260920_190000_add_index_to_price_quotes;
 mod m20260922_031000_add_user_approval_and_admin_totp;
 mod m20260922_093000_add_subscription_columns;
 mod m20260924_035006_add_user_id_to_buyers;
+mod m20260925_125123_admin_access_attempts;
 pub struct Migrator;
 
 #[async_trait::async_trait]
@@ -42,6 +43,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20260922_031000_add_user_approval_and_admin_totp::Migration),
             Box::new(m20260922_093000_add_subscription_columns::Migration),
             Box::new(m20260924_035006_add_user_id_to_buyers::Migration),
+            Box::new(m20260925_125123_admin_access_attempts::Migration),
             // inject-above (do not remove this comment)
         ]
     }
