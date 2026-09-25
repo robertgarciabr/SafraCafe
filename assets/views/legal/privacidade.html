@@ -4,12 +4,13 @@
 
 {% block content %}
 <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-  <div class="mb-8">
+  <div class="mb-8 flex items-center justify-between">
     <span class="text-3xl font-bold tracking-tighter text-brand-600">SafraCafé</span>
+    <a href="/" class="text-sm font-medium text-brand-600 underline">← Voltar ao sistema</a>
   </div>
 
   <h1 class="text-2xl font-bold text-slate-900 mb-2">Política de Privacidade</h1>
-  <p class="text-sm text-slate-500 mb-8">Última atualização: 24 de setembro de 2026.</p>
+  <p class="text-sm text-slate-500 mb-8">Última atualização: 25 de setembro de 2026.</p>
 
   <div class="prose prose-slate max-w-none space-y-6 text-slate-700 leading-relaxed">
 
@@ -38,7 +39,7 @@
       <h2 class="text-lg font-semibold text-slate-900">4. Com quem compartilhamos</h2>
       <ul class="list-disc pl-6 space-y-1">
         <li><strong>Open-Meteo</strong> (previsão do tempo): recebe apenas a coordenada geográfica da fazenda, sem seu nome ou e-mail.</li>
-        <li><strong>Servidor de e-mail próprio</strong> (Stalwart, com entrega via Gmail): processa o conteúdo dos e-mails transacionais que enviamos a você.</li>
+        <li><strong>Servidor de e-mail próprio</strong> (Stalwart) e <strong>Brevo</strong> (serviço de envio de e-mails): recebem o e-mail que enviamos a você (seu endereço e o conteúdo da mensagem) apenas para entregá-lo.</li>
         <li><strong>Cloudflare</strong>: como proxy de rede na frente do nosso servidor, processa metadados técnicos de toda requisição (endereço IP, cabeçalhos HTTP) para proteção contra ataques.</li>
       </ul>
       <p>Não vendemos nem compartilhamos seus dados com terceiros para fins de marketing.</p>
@@ -46,18 +47,17 @@
 
     <section>
       <h2 class="text-lg font-semibold text-slate-900">5. Por quanto tempo guardamos</h2>
-      <p>Seus dados ficam armazenados enquanto sua conta estiver ativa. Se você excluir sua conta, todos os dados de negócio vinculados a ela (fazendas, talhões, safras, custos, vendas, colhedores) são apagados permanentemente e de forma imediata.</p>
+      <p>Seus dados ficam armazenados enquanto sua conta estiver ativa. Quando sua conta é excluída, todos os dados de negócio vinculados a ela (fazendas, talhões, safras, custos, vendas, colhedores) são apagados permanentemente e de forma imediata.</p>
     </section>
 
     <section>
       <h2 class="text-lg font-semibold text-slate-900">6. Seus direitos</h2>
-      <p>Você pode, a qualquer momento e diretamente pelo sistema:</p>
+      <p>Você tem direito a:</p>
       <ul class="list-disc pl-6 space-y-1">
-        <li><strong>Acessar e corrigir</strong> seus dados nas próprias telas de cadastro.</li>
-        <li><strong>Exportar todos os seus dados</strong> em formato JSON, via <code class="bg-slate-100 px-1.5 py-0.5 rounded text-sm">GET /api/auth/export-data</code> (autenticado).</li>
-        <li><strong>Excluir sua conta e todos os dados vinculados</strong>, via <code class="bg-slate-100 px-1.5 py-0.5 rounded text-sm">DELETE /api/auth/account</code> (autenticado). Esta ação é irreversível.</li>
+        <li><strong>Ver e corrigir</strong> seus dados: é só abrir as telas do sistema onde você os cadastrou (cadastro, fazendas, talhões, safras, custos e vendas).</li>
+        <li><strong>Receber uma cópia</strong> de todos os seus dados, em arquivo: peça por e-mail para <a href="mailto:ronaldo@ronaldohomeserver.com" class="text-brand-600 underline">ronaldo@ronaldohomeserver.com</a>.</li>
+        <li><strong>Apagar sua conta e tudo o que está nela</strong>: peça por e-mail para o mesmo endereço. Depois de apagada, não há como recuperar.</li>
       </ul>
-      <p>Também pode solicitar qualquer um desses direitos por e-mail, caso prefira.</p>
     </section>
 
     <section>

@@ -4,12 +4,13 @@
 
 {% block content %}
 <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-  <div class="mb-8">
+  <div class="mb-8 flex items-center justify-between">
     <span class="text-3xl font-bold tracking-tighter text-brand-600">SafraCafé</span>
+    <a href="/" class="text-sm font-medium text-brand-600 underline">← Voltar ao sistema</a>
   </div>
 
   <h1 class="text-2xl font-bold text-slate-900 mb-2">Termos de Uso</h1>
-  <p class="text-sm text-slate-500 mb-8">Última atualização: 24 de setembro de 2026.</p>
+  <p class="text-sm text-slate-500 mb-8">Última atualização: 25 de setembro de 2026.</p>
 
   <div class="prose prose-slate max-w-none space-y-6 text-slate-700 leading-relaxed">
 
@@ -57,9 +58,10 @@
 
     <section>
       <h2 class="text-lg font-semibold text-slate-900">6. Encerramento de Conta</h2>
-      <p>Você pode excluir sua conta e todos os dados vinculados a qualquer momento, via
-      <code class="bg-slate-100 px-1.5 py-0.5 rounded text-sm">DELETE /api/auth/account</code>
-      (autenticado). A exclusão é permanente e imediata. Podemos suspender contas em caso de uso
+      <p>Você pode pedir a exclusão da sua conta e de todos os dados vinculados a qualquer
+      momento, por e-mail para
+      <a href="mailto:ronaldo@ronaldohomeserver.com" class="text-brand-600 underline">ronaldo@ronaldohomeserver.com</a>.
+      Depois de atendido o pedido, a exclusão é permanente e imediata. Podemos suspender contas em caso de uso
       indevido do sistema (ex.: tentativa de acesso a dados de outro produtor).</p>
     </section>
 
