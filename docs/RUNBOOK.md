@@ -282,3 +282,6 @@ O agente escreveu a senha `[SENHA-REMOVIDA]` no RUNBOOK (relato do relay Gmail, 
 
 ## Incidente 2026-09-25: valor de segredo exibido ao listar o `.agent-secrets.local`
 Para ler as chaves, o agente rodou `sed 's/=.*/=<oculto>/'` no `.agent-secrets.local`. O `sed` só mascarou linhas com `=`; um comentário do arquivo contém uma senha em texto e foi impresso na conversa. Não foi para o repositório (arquivo git-ignorado). Regra derivada, incorporada à regra de Credenciais do AGENTS.md: listar só os nomes das chaves, nunca o arquivo mascarado.
+
+## Incidente 2026-09-25: pedido ao usuário sem o endereço completo
+Para verificar o remetente no Mailinator, o agente pediu duas vezes que o usuário abrisse um inbox citando só o nome (`zz-teste-alias-<ts>`), sem o link. O usuário perguntou se devia adivinhar o endereço. Regra derivada, incorporada à regra de guiar o usuário em painéis externos do AGENTS.md: todo pedido de ação traz, na mesma mensagem, o link completo, o endereço exato e o que copiar.
