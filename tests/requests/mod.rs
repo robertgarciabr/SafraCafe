@@ -3,6 +3,7 @@ mod admin_login;
 mod admin_reject;
 mod auth;
 mod crawler;
+mod export_data;
 mod honeypot;
 mod prepare_data;
 mod privacy_notice;

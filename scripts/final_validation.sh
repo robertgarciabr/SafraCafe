@@ -145,6 +145,12 @@ TOK=$(vm "echo '{\"email\":\"$REG\",\"password\":\"SenhaTeste12345\"}' > /tmp/${
 [ -n "$TOK" ]; chk "usuário de teste entrou (login) para excluir a conta" $?
 BAD=$(vm "echo '{\"password\":\"SenhaErrada\",\"confirmation\":\"EXCLUIR\"}' > /tmp/${PREFIX}-del.json; curl -s -o /dev/null -w '%{http_code}' -X DELETE -H 'Authorization: Bearer $TOK' -H 'Content-Type: application/json' -d @/tmp/${PREFIX}-del.json https://safracafe.ronaldohomeserver.com/api/auth/account; rm -f /tmp/${PREFIX}-del.json")
 [ "$BAD" = "401" ]; chk "exclusão com senha errada é recusada (401, obtido $BAD)" $?
+EXW=$(vm "curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Authorization: Bearer $TOK' -H 'Content-Type: application/json' -d '{\"password\":\"SenhaErrada\"}' https://safracafe.ronaldohomeserver.com/api/auth/export-data")
+[ "$EXW" = "401" ]; chk "baixar meus dados com senha errada é recusado (401, obtido $EXW)" $?
+EXR=$(vm "curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Authorization: Bearer $TOK' -H 'Content-Type: application/json' -d '{\"password\":\"SenhaTeste12345\"}' https://safracafe.ronaldohomeserver.com/api/auth/export-data")
+[ "$EXR" = "200" ]; chk "baixar meus dados com a senha certa entrega (200, obtido $EXR)" $?
+EXG=$(vm "curl -s -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer $TOK' https://safracafe.ronaldohomeserver.com/api/auth/export-data")
+[ "$EXG" != "200" ]; chk "rota antiga sem senha (GET) não entrega mais (obtido $EXG)" $?
 TBF="/usr/app/data/deleted_pids.log"
 TB0=$(vm "sudo docker exec safracafe-saas-safracafe-1 sh -c 'wc -l < $TBF 2>/dev/null || echo 0'" | tr -d ' ')
 DEL=$(vm "echo '{\"password\":\"SenhaTeste12345\",\"confirmation\":\"EXCLUIR\"}' > /tmp/${PREFIX}-del.json; curl -s -o /dev/null -w '%{http_code}' -X DELETE -H 'Authorization: Bearer $TOK' -H 'Content-Type: application/json' -d @/tmp/${PREFIX}-del.json https://safracafe.ronaldohomeserver.com/api/auth/account; rm -f /tmp/${PREFIX}-del.json")

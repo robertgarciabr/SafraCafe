@@ -329,15 +329,39 @@ async fn current(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Respo
     format::json(CurrentResponse::new(&user))
 }
 
+/// Corpo de `POST /api/auth/export-data`: a senha atual do titular.
+#[derive(Debug, Deserialize)]
+pub struct ExportDataParams {
+    pub password: String,
+}
+
 /// Portabilidade de dados (LGPD art. 18, V): exporta todos os dados pessoais
-/// e de negócio do produtor autenticado em JSON.
+/// e de negócio do produtor autenticado em JSON. Exige a senha atual.
 ///
 /// # Errors
 ///
-/// When the user or their data cannot be loaded
+/// When the user or their data cannot be loaded, or the password is wrong
 #[debug_handler]
-async fn export_data(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+async fn export_data(
+    auth: auth::JWT,
+    State(ctx): State<AppContext>,
+    Json(params): Json<ExportDataParams>,
+) -> Result<Response> {
     let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
+
+    // Como na exclusão de conta: exige a senha atual, para que uma sessão aberta e esquecida não
+    // baste para levar todos os dados. Senha errada conta como tentativa falha (bloqueio de 5).
+    if user.is_locked() {
+        return bad_request(
+            "Conta bloqueada temporariamente devido a múltiplas tentativas. Tente novamente em 15 minutos.",
+        );
+    }
+    if !user.verify_password(&params.password) {
+        tracing::warn!(user_id = user.id, "Senha incorreta ao tentar baixar os dados");
+        let ativo = user.into_active_model();
+        let _ = ativo.record_failed_login(&ctx.db).await;
+        return unauthorized("Senha incorreta.");
+    }
 
     let farm_ids = user.get_farm_ids(&ctx.db).await?;
     let plot_ids = user.get_plot_ids(&ctx.db).await?;
@@ -543,7 +567,7 @@ pub fn routes() -> Routes {
         .add("/reset", post(reset))
         .add("/current", get(current))
         .add("/resend-verification-mail", post(resend_verification_email))
-        .add("/export-data", get(export_data))
+        .add("/export-data", post(export_data))
         .add("/account", axum::routing::delete(delete_account))
         .add("/account-summary", get(account_summary))
 }

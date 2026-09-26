@@ -452,8 +452,9 @@ async fn can_export_own_data() {
         assert_eq!(farm_res.status_code(), 200, "Farm creation should succeed");
 
         let export_res = request
-            .get("/api/auth/export-data")
+            .post("/api/auth/export-data")
             .add_header(auth_key, auth_value)
+            .json(&serde_json::json!({"password": "1234"}))
             .await;
 
         assert_eq!(export_res.status_code(), 200, "Export should succeed");
