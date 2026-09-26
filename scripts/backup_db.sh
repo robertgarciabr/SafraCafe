@@ -43,6 +43,8 @@ gzip -9 "${BACKUP_FILE}"
 
 # Permissões restritas
 chmod 600 "${GZ_FILE}"
+# O painel admin (usuário 10001 do container do app) lista, apaga e restaura estes backups
+chown 10001:10001 "${GZ_FILE}"
 
 # Remove backups com mais de RETENTION_DAYS dias
 echo "[$(date)] Aplicando política de retenção (${RETENTION_DAYS} dias)..."

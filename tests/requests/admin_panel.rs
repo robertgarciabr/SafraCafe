@@ -57,7 +57,7 @@ fn senha_mostrada(html: &str) -> String {
 async fn every_panel_page_opens_for_the_admin_and_redirects_without_session() {
     request::<App, _, _>(|req, ctx| async move {
         let (_a, cookie) = master(&req, &ctx).await;
-        for path in ["/coffee/dashboard", "/coffee/users", "/coffee/security", "/coffee/audit"] {
+        for path in ["/coffee/dashboard", "/coffee/users", "/coffee/security", "/coffee/audit", "/coffee/backups"] {
             let sem = req.get(path).await;
             assert_eq!(sem.status_code().as_u16(), 303, "{path} sem sessão");
             assert_eq!(sem.header("location").to_str().unwrap(), "/coffee");

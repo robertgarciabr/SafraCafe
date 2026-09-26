@@ -51,6 +51,10 @@ services:
     volumes:
       - app_data:/usr/app/data
       - ./config/production.yaml:/usr/app/config/production.yaml:ro
+      # backups do banco (o painel lista, cria, apaga e restaura) e do e-mail (só consulta)
+      - /home/ronal/backups/safracafe:/usr/app/backups/safracafe
+      - /home/ronal/backups/safracafe-mail:/usr/app/backups/safracafe-mail:ro
+      - /home/ronal/backups/stalwart-config:/usr/app/backups/stalwart-config:ro
     expose:
       - "8080"
     networks:

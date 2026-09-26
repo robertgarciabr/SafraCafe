@@ -3,6 +3,7 @@
 mod accounts;
 mod audit;
 mod auth;
+mod backups;
 mod security;
 mod summary;
 
@@ -117,6 +118,14 @@ impl Volta {
     }
 }
 
+/// Momento em que o app subiu (o resumo mostra há quanto tempo está no ar).
+static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
+fn uptime_text() -> String {
+    let s = STARTED.get_or_init(std::time::Instant::now).elapsed().as_secs();
+    format!("{}d {}h {}min", s / 86400, (s % 86400) / 3600, (s % 3600) / 60)
+}
+
 /// Dados que todas as páginas do painel precisam (cabeçalho, navegação e o selo de pendentes).
 async fn layout_context(ctx: &AppContext, admin: &users::Model, active: &str) -> Result<serde_json::Value> {
     let pending = users::Entity::find()
@@ -140,6 +149,7 @@ fn merge(mut base: serde_json::Value, extra: serde_json::Value) -> serde_json::V
 }
 
 pub fn routes() -> Routes {
+    let _ = STARTED.get_or_init(std::time::Instant::now);
     Routes::new()
         .prefix("/coffee")
         .add("/", get(auth::login_view))
@@ -153,6 +163,10 @@ pub fn routes() -> Routes {
         .add("/users", get(accounts::users_view))
         .add("/security", get(security::security_view))
         .add("/audit", get(audit::audit_view))
+        .add("/backups", get(backups::backups_view))
+        .add("/backups/create", post(backups::create_backup))
+        .add("/backups/delete", post(backups::delete_backup))
+        .add("/backups/restore", post(backups::restore_backup))
         .add("/users/{id}/password", post(accounts::reset_password))
         .add("/users/{id}/approve", post(accounts::approve_user))
         .add("/users/{id}/reject", post(accounts::reject_user))

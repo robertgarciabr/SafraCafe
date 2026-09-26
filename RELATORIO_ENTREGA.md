@@ -38,7 +38,7 @@ Para evitar bloqueios decorrentes da ausência do Docker no Mac Intel local (o q
    - **Ofuscação Rigorosa de Roles & Status**: Nenhum termo identificador em texto claro no banco de dados (`r_9f83a1b` para Master/Admin, `r_4c7e2d9` para Produtor, `s_7a3d1e5` para Pendente, `s_2b91c7a` para Aprovado, `s_8d4f0c3` para Rejeitado).
    - **Honeypot Ativo em `/admin`**: Redirecionamento HTTP 307 de crawlers, bots e curiosos para o clássico *"Never Gonna Give You Up"* (Rick Astley) no YouTube.
    - **Painel Administrativo `/coffee` com 2FA Obrigatório**: Autenticação em dois passos exigindo validação de credenciais mestre seguida de código dinâmico de 6 dígitos via aplicativo **Microsoft Authenticator** (TOTP RFC 6238).
-   - **Cobertura Completa de Testes**: 121 testes automatizados (22 unitários + 99 de integração: requisições, modelos e segurança IDOR/auth) com **100% de aprovação (PASS)**.
+   - **Cobertura Completa de Testes**: 130 testes automatizados (22 unitários + 108 de integração: requisições, modelos e segurança IDOR/auth) com **100% de aprovação (PASS)**.
 
 ## Mocks e Débitos Técnicos
 

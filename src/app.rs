@@ -54,6 +54,12 @@ impl Hooks for App {
         )])
     }
 
+    /// Depois das migrations e antes de servir: se uma restauração de backup acabou de ser aplicada, apaga de novo as
+    /// contas que os titulares já tinham apagado (LGPD).
+    async fn before_run(ctx: &AppContext) -> Result<()> {
+        crate::backups::finish_restore(&ctx.db, &ctx.config.database.uri).await
+    }
+
     fn routes(_ctx: &AppContext) -> AppRoutes {
         AppRoutes::with_default_routes() // controller routes below
             .add_route(controllers::dashboard::routes())

@@ -1,0 +1,12 @@
+{% extends "admin/layout.html" %}
+
+{% block page %}
+<div class="rounded-xl border border-amber-300 bg-amber-50 p-6 text-sm text-amber-900">
+  <h2 class="text-lg font-semibold">Restaurando o backup…</h2>
+  <p class="mt-2">Arquivo: <code class="font-mono">{{ name }}</code> ({{ users }} usuário(s) no backup).</p>
+  <p class="mt-1">Uma cópia de segurança do estado anterior foi guardada em <code class="font-mono">{{ safety }}</code>.</p>
+  <p class="mt-3">O sistema está reiniciando e volta em alguns segundos. Esta página abre a lista de backups sozinha; se pedir o login de novo, entre normalmente.</p>
+  <p class="mt-3"><a href="/coffee/backups" class="font-semibold underline">Abrir a lista de backups agora</a></p>
+</div>
+<script>setTimeout(function () { window.location.href = '/coffee/backups'; }, 20000);</script>
+{% endblock page %}

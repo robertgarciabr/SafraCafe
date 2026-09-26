@@ -1,4 +1,5 @@
 mod account_deletion;
+mod admin_backups;
 mod admin_login;
 mod admin_manage;
 mod admin_panel;

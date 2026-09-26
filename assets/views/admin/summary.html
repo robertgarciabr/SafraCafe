@@ -8,6 +8,13 @@
     <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Suspensos</p><p class="mt-1 text-2xl font-bold text-rose-700">{{ counts.suspended }}</p></div>
   </div>
 
+  <div class="grid grid-cols-2 gap-4 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm sm:grid-cols-4">
+    <div><p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Banco de dados</p><p class="mt-1 font-semibold text-slate-900">{{ sistema.db_size }}</p></div>
+    <div><p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Backups guardados</p><p class="mt-1 font-semibold text-slate-900">{{ sistema.backups }}</p></div>
+    <div><p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Último backup</p><p class="mt-1 font-semibold text-slate-900">{{ sistema.last_backup }}</p></div>
+    <div><p class="text-xs font-semibold uppercase tracking-wider text-slate-500">No ar há</p><p class="mt-1 font-semibold text-slate-900">{{ sistema.uptime }}</p></div>
+  </div>
+
   <!-- Seção 1: Fila de Solicitações Pendentes (Beta Fechado) -->
   <div class="bg-white shadow-sm rounded-xl border border-slate-200 overflow-hidden">
     <div class="px-5 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">

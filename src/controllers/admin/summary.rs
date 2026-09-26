@@ -78,6 +78,23 @@ pub async fn dashboard_view(
         arabica_quote: last_quote("Arabica").await?,
     };
 
+    // Sistema: tamanho do banco, backups e tempo no ar
+    let db_size = crate::backups::db_path_from_uri(&ctx.config.database.uri)
+        .and_then(|p| std::fs::metadata(p).ok())
+        .map_or_else(|| "—".to_string(), |m| crate::backups::human_size(m.len()));
+    let lista = crate::backups::list(&crate::backups::dir()).unwrap_or_default();
+    let br = chrono::FixedOffset::west_opt(3 * 3600).expect("UTC-3 válido");
+    let last_backup = lista.iter().find(|b| !b.pre_restore).map_or_else(
+        || "nenhum encontrado".to_string(),
+        |b| b.modified.with_timezone(&br).format("%d/%m/%Y %H:%M").to_string(),
+    );
+    let sistema = serde_json::json!({
+        "db_size": db_size,
+        "backups": lista.len(),
+        "last_backup": last_backup,
+        "uptime": super::uptime_text(),
+    });
+
     let base = layout_context(&ctx, &admin, "resumo").await?;
     format::render().view(
         &v,
@@ -87,6 +104,7 @@ pub async fn dashboard_view(
             serde_json::json!({
                 "pending_users": pending,
                 "counts": counts,
+                "sistema": sistema,
                 "metrics": metrics,
             }),
         ),

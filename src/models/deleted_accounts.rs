@@ -107,3 +107,34 @@ pub fn prune(path: &Path, now: DateTime<Utc>, days: i64) -> io::Result<usize> {
     fs::rename(&tmp, path)?;
     Ok(total - kept.len())
 }
+
+/// Apaga de novo (com todos os dados) as contas anotadas nos últimos `RETENTION_DAYS` dias, sem nunca tocar na
+/// conta mestre, e descarta as anotações vencidas. Devolve (contas apagadas, anotações descartadas).
+///
+/// # Errors
+///
+/// When the note file cannot be read or rewritten, or a deletion fails
+pub async fn reapply_all(db: &sea_orm::DatabaseConnection) -> loco_rs::Result<(u64, usize)> {
+    use crate::models::users;
+    let path = default_path();
+    let now = Utc::now();
+    let pids = recent(&path, now, RETENTION_DAYS)
+        .map_err(|e| loco_rs::Error::string(&format!("não foi possível ler {}: {e}", path.display())))?;
+
+    let mut removed = 0_u64;
+    for pid in &pids {
+        let Ok(user) = users::Model::find_by_pid(db, &pid.to_string()).await else {
+            continue; // já não existe: nada a fazer
+        };
+        if user.is_master() {
+            tracing::warn!(user_id = user.id, "Conta mestre ignorada na reaplicação");
+            continue;
+        }
+        user.delete_with_data(db).await?;
+        tracing::info!(user_id = user.id, "Conta apagada de novo após restauração de backup");
+        removed += 1;
+    }
+    let pruned = prune(&path, now, RETENTION_DAYS)
+        .map_err(|e| loco_rs::Error::string(&format!("não foi possível limpar {}: {e}", path.display())))?;
+    Ok((removed, pruned))
+}

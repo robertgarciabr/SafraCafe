@@ -4389,6 +4389,7 @@ dependencies = [
  "axum",
  "axum-extra",
  "chrono",
+ "flate2",
  "fluent-templates",
  "include_dir",
  "insta",

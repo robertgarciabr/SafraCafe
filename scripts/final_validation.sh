@@ -131,6 +131,18 @@ p_backups() {
   BK=$(vm 'sudo systemctl start safracafe-backup-db.service safracafe-backup-mail.service; echo $?'); [ "$BK" = "0" ]; chk "backups db+mail executaram" $?
   BI=$(vm 'cd /home/ronal/backups; bad=0; for f in $(sudo find . -name "*.tar.gz" -mmin -3); do sudo tar -tzf $f >/dev/null || bad=1; done; sudo gunzip -c $(ls -t safracafe/*.sqlite.gz | head -1) > /tmp/zz-bk.sqlite; r=$(sqlite3 /tmp/zz-bk.sqlite "pragma integrity_check;"); rm -f /tmp/zz-bk.sqlite; echo "$bad $r"')
   [ "$BI" = "0 ok" ]; chk "backups íntegros (tar + sqlite integrity_check): $BI" $?
+
+  # Restauração no boot (o mesmo caminho do botão Restaurar do painel): marca o backup mais novo, reinicia o app
+  # e confere que ele subiu com o banco íntegro e os marcadores consumidos.
+  RB=$(vm "sudo ls -t /home/ronal/backups/safracafe | grep -E '^safracafe_[0-9]{8}_[0-9]{6}[.]sqlite[.]gz\$' | head -1"); [ -n "$RB" ]; chk "há um backup do banco para o teste de restauração ($RB)" $?
+  vm "sudo docker exec safracafe-saas-safracafe-1 ls /usr/app/backups/safracafe >/dev/null"; chk "o app enxerga a pasta de backups (montada no container)" $?
+  U0=$(vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 $DBP \"select count(*) from users;\"")
+  vm "sudo docker exec safracafe-saas-safracafe-1 sh -c 'echo $RB > /usr/app/data/restore_pending; : > /usr/app/data/reapply_pending'; sudo docker restart safracafe-saas-safracafe-1 >/dev/null"
+  for _ in $(seq 1 40); do [ "$(curl -s -o /dev/null -w '%{http_code}' https://safracafe.ronaldohomeserver.com/login)" = "200" ] && break; sleep 3; done
+  MK=$(vm "sudo docker exec safracafe-saas-safracafe-1 sh -c 'ls /usr/app/data/restore_pending /usr/app/data/reapply_pending 2>/dev/null | wc -l'"); [ "$MK" = "0" ]; chk "restauração no boot: os marcadores foram consumidos" $?
+  LR=$(vm "sudo docker logs safracafe-saas-safracafe-1 2>&1 | grep -c 'restauração aplicada: $RB'"); [ "${LR:-0}" -ge 1 ]; chk "restauração no boot: o app registrou a troca do banco ($RB)" $?
+  IC=$(vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 $DBP 'pragma integrity_check;'"); [ "$IC" = "ok" ]; chk "restauração no boot: banco íntegro depois (integrity_check)" $?
+  U1=$(vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 $DBP \"select count(*) from users;\""); [ "$U1" = "$U0" ]; chk "restauração no boot: mesmo número de usuários antes e depois ($U0 -> $U1)" $?
 }
 
 p_tls_email() {
