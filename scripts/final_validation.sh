@@ -194,6 +194,18 @@ vm "sudo gzip -t '$EXF'"; chk "arquivo exportado é um gzip válido" $?
 LEAK=$(vm "sudo zcat '$EXF' | grep -c -F '$ADP' || true")
 [ "${LEAK:-1}" = "0" ]; chk "a senha do admin não aparece no arquivo exportado" $?
 
+echo "== 9. SKINS DO ROUNDCUBE (HTTP com test@; termina na skin padrão)"
+vm "cat > /tmp/${PREFIX}-skins.php" < "$ROOT/scripts/test_skins.php"
+SKN=$(vm "sudo docker cp /tmp/${PREFIX}-skins.php safracafe-mail-roundcube-1:/tmp/${PREFIX}-skins.php; rm -f /tmp/${PREFIX}-skins.php; sudo docker exec -e RU='$TUSER' -e RP='$TPW' safracafe-mail-roundcube-1 php /tmp/${PREFIX}-skins.php; echo EXIT=\$?; sudo docker exec safracafe-mail-roundcube-1 rm -f /tmp/${PREFIX}-skins.php")
+while IFS= read -r l; do
+  case "$l" in
+    "[OK]"*) ok "${l#\[OK\]    }" ;;
+    "[FALHA]"*) bad "${l#\[FALHA\] }" ;;
+    "skin final:"*) echo "  $l" ;;
+  esac
+done <<< "$SKN"
+echo "$SKN" | grep -q '^EXIT=0$'; chk "skins do Roundcube: todas carregam e test@ voltou à skin padrão" $?
+
 echo "=================================================="
 if [ "$FAILS" -eq 0 ]; then echo "🟢 VALIDAÇÃO FINAL: TUDO OK"; else echo "🔴 VALIDAÇÃO FINAL: $FAILS FALHA(S)"; fi
 exit "$FAILS"
