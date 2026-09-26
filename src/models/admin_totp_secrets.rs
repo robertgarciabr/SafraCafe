@@ -12,14 +12,3 @@ impl ActiveModelBehavior for ActiveModel {
     }
 }
 
-impl Model {
-    pub async fn find_by_user_id<C>(db: &C, user_id: i64) -> Result<Option<Model>, DbErr>
-    where
-        C: ConnectionTrait,
-    {
-        Entity::find()
-            .filter(admin_totp_secrets::Column::UserId.eq(user_id))
-            .one(db)
-            .await
-    }
-}

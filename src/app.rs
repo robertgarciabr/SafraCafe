@@ -21,7 +21,6 @@ use crate::{
         harvests, plots, price_quotes, refresh_tokens, sales, users,
     },
     tasks,
-    workers::downloader::DownloadWorker,
 };
 
 pub struct App;
@@ -78,14 +77,12 @@ impl Hooks for App {
         queue
             .register(crate::workers::fetch_quotes::Worker::build(ctx))
             .await?;
-        queue.register(DownloadWorker::build(ctx)).await?;
         Ok(())
     }
 
     #[allow(unused_variables)]
     fn register_tasks(tasks: &mut Tasks) {
         // tasks-inject (do not remove)
-        tasks.register(tasks::user_create::UserCreate);
         tasks.register(tasks::purge_pending::PurgePending);
         tasks.register(tasks::reapply_deletions::ReapplyDeletions);
     }
