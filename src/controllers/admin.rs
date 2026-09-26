@@ -175,8 +175,7 @@ pub async fn login_action(
         res.headers_mut().insert(
             header::SET_COOKIE,
             cookie.parse().map_err(|e| {
-                ModelError::Any(Box::new(std::io::Error::new(
-                    std::io::ErrorKind::Other,
+                ModelError::Any(Box::new(std::io::Error::other(
                     format!("{:?}", e),
                 )))
             })?,
@@ -199,8 +198,7 @@ pub async fn login_action(
         res.headers_mut().insert(
             header::SET_COOKIE,
             cookie.parse().map_err(|e| {
-                ModelError::Any(Box::new(std::io::Error::new(
-                    std::io::ErrorKind::Other,
+                ModelError::Any(Box::new(std::io::Error::other(
                     format!("{:?}", e),
                 )))
             })?,
@@ -241,8 +239,7 @@ pub async fn setup_2fa_view(
     };
 
     let secret = Secret::try_from_base32(&secret_base32).map_err(|e| {
-        ModelError::Any(Box::new(std::io::Error::new(
-            std::io::ErrorKind::Other,
+        ModelError::Any(Box::new(std::io::Error::other(
             format!("{:?}", e),
         )))
     })?;
@@ -257,8 +254,7 @@ pub async fn setup_2fa_view(
         .with_account_name(user.email.clone())
         .build()
         .map_err(|e| {
-            ModelError::Any(Box::new(std::io::Error::new(
-                std::io::ErrorKind::Other,
+            ModelError::Any(Box::new(std::io::Error::other(
                 format!("{:?}", e),
             )))
         })?;
@@ -296,8 +292,7 @@ pub async fn setup_2fa_confirm(
     };
 
     let secret = Secret::try_from_base32(&totp_record.secret_base32).map_err(|e| {
-        ModelError::Any(Box::new(std::io::Error::new(
-            std::io::ErrorKind::Other,
+        ModelError::Any(Box::new(std::io::Error::other(
             format!("{:?}", e),
         )))
     })?;
@@ -312,8 +307,7 @@ pub async fn setup_2fa_confirm(
         .with_account_name(user.email.clone())
         .build()
         .map_err(|e| {
-            ModelError::Any(Box::new(std::io::Error::new(
-                std::io::ErrorKind::Other,
+            ModelError::Any(Box::new(std::io::Error::other(
                 format!("{:?}", e),
             )))
         })?;
@@ -393,8 +387,7 @@ pub async fn verify_2fa_action(
     };
 
     let secret = Secret::try_from_base32(&totp_record.secret_base32).map_err(|e| {
-        ModelError::Any(Box::new(std::io::Error::new(
-            std::io::ErrorKind::Other,
+        ModelError::Any(Box::new(std::io::Error::other(
             format!("{:?}", e),
         )))
     })?;
@@ -409,8 +402,7 @@ pub async fn verify_2fa_action(
         .with_account_name(user.email.clone())
         .build()
         .map_err(|e| {
-            ModelError::Any(Box::new(std::io::Error::new(
-                std::io::ErrorKind::Other,
+            ModelError::Any(Box::new(std::io::Error::other(
                 format!("{:?}", e),
             )))
         })?;
