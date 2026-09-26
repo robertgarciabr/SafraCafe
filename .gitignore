@@ -28,3 +28,6 @@ generate_mail_guide_pdf.py
 
 # Credenciais operacionais salvas localmente pelo agente (nunca commitar)
 .agent-secrets.local
+
+# Relatório gerado (não versionar)
+Relatorio_Analise_Global_SafraCafe.pdf
