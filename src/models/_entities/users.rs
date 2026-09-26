@@ -17,13 +17,7 @@ pub struct Model {
     #[sea_orm(unique)]
     pub api_key: String,
     pub name: String,
-    pub reset_token: Option<String>,
-    pub reset_sent_at: Option<DateTimeWithTimeZone>,
-    pub email_verification_token: Option<String>,
-    pub email_verification_sent_at: Option<DateTimeWithTimeZone>,
     pub email_verified_at: Option<DateTimeWithTimeZone>,
-    pub magic_link_token: Option<String>,
-    pub magic_link_expiration: Option<DateTimeWithTimeZone>,
     #[serde(default)]
     pub failed_login_attempts: i64,
     pub locked_until: Option<DateTimeWithTimeZone>,
@@ -43,7 +37,6 @@ pub struct Model {
     #[serde(default = "default_subscription_period")]
     pub subscription_period: String,
     pub subscription_expires_at: Option<DateTimeWithTimeZone>,
-    pub customer_external_id: Option<String>,
 }
 
 fn default_subscription_plan() -> String {
