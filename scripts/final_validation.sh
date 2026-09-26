@@ -125,6 +125,19 @@ imap_ok "$TPW"; [ $? != 0 ]; chk "troca pelo Roundcube: a senha antiga deixou de
 rcpw "$NEWPW" "$NEWPW" "$TPW" >/dev/null
 imap_ok "$TPW"; chk "senha de test@ restaurada à original" $?
 
+echo "== 3c. TROCA DE SENHA: CASOS DE BORDA (somente test@; cada caso termina na senha original)"
+ADU="$(sec STALWART_ADMIN_USER)"; ADP="$(sec STALWART_ADMIN_PASSWORD)"
+vm "cat > /tmp/${PREFIX}-tts.php" < "$ROOT/scripts/test_troca_senha.php"
+TT=$(vm "sudo docker cp /tmp/${PREFIX}-tts.php safracafe-mail-roundcube-1:/tmp/${PREFIX}-tts.php; rm -f /tmp/${PREFIX}-tts.php; sudo docker exec -e RU='$TUSER' -e RP='$TPW' -e AU='$ADU' -e AP='$ADP' safracafe-mail-roundcube-1 php /tmp/${PREFIX}-tts.php; echo EXIT=\$?; sudo docker exec safracafe-mail-roundcube-1 rm -f /tmp/${PREFIX}-tts.php")
+while IFS= read -r l; do
+  case "$l" in
+    "[OK]"*) ok "${l#\[OK\]    }" ;;
+    "[FALHA]"*) bad "${l#\[FALHA\] }" ;;
+    RESTAURACAO*) bad "$l" ;;
+  esac
+done <<< "$TT"
+echo "$TT" | grep -q '^EXIT=0$'; chk "casos de borda da troca de senha: sem falhas e senha original restaurada" $?
+
 echo "== 4. CADASTRO REAL NO APP + ENTREGA + BACKUPS"
 REG="test+${PREFIX}-$TS@ronaldohomeserver.com"
 APBASE=$(aproval_uids | tr '\n' ' ')

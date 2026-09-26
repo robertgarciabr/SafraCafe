@@ -85,6 +85,15 @@ class rcube_jmap_password
             return PASSWORD_SUCCESS;
         }
 
+        // Senha recusada pela politica do Stalwart (fraca, maior que 128 caracteres...): mostra o motivo.
+        $motivo = $set['notUpdated']['singleton'] ?? [];
+        if (($motivo['type'] ?? '') === 'invalidProperties' && !empty($motivo['description'])) {
+            return [
+                'code'    => PASSWORD_CONSTRAINT_VIOLATION,
+                'message' => substr(strip_tags((string) $motivo['description']), 0, 300),
+            ];
+        }
+
         return PASSWORD_ERROR;
     }
 }
