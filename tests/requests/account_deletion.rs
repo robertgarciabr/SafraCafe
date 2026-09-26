@@ -86,6 +86,11 @@ async fn delete_with_wrong_password_is_rejected_and_counts_the_failure() {
 #[serial_test::serial]
 async fn delete_with_password_and_confirmation_removes_account_and_data() {
     request::<App, _, _>(|req, ctx| async move {
+        // arquivo de contas apagadas só deste teste
+        let tombstones =
+            std::env::temp_dir().join(format!("zz-deleted-{}.log", uuid::Uuid::new_v4()));
+        std::env::set_var("DELETED_PIDS_FILE", &tombstones);
+
         let u = prepare_data::init_user_login(&req, &ctx).await;
         let farm_id = cria_fazenda(&req, &u.token, "Fazenda Para Apagar").await;
         let (k, v) = prepare_data::auth_header(&u.token);
@@ -95,6 +100,13 @@ async fn delete_with_password_and_confirmation_removes_account_and_data() {
             .json(&json!({"password": SENHA, "confirmation": "EXCLUIR"}))
             .await;
         assert_eq!(res.status_code(), 200);
+
+        // a exclusão anota SÓ o identificador anônimo (sem nome nem e-mail)
+        let noted = std::fs::read_to_string(&tombstones).unwrap();
+        assert!(noted.contains(&u.user.pid.to_string()));
+        assert!(!noted.contains(&u.user.email));
+        assert!(!noted.contains(&u.user.name));
+        let _ = std::fs::remove_file(&tombstones);
         assert!(users::Model::find_by_email(&ctx.db, &u.user.email)
             .await
             .is_err());

@@ -3,6 +3,7 @@ pub mod admin_access_attempts;
 pub mod admin_totp_secrets;
 pub mod buyers;
 pub mod costs;
+pub mod deleted_accounts;
 pub mod farms;
 pub mod harvests;
 pub mod plots;

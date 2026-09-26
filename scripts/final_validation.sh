@@ -145,9 +145,21 @@ TOK=$(vm "echo '{\"email\":\"$REG\",\"password\":\"SenhaTeste12345\"}' > /tmp/${
 [ -n "$TOK" ]; chk "usuário de teste entrou (login) para excluir a conta" $?
 BAD=$(vm "echo '{\"password\":\"SenhaErrada\",\"confirmation\":\"EXCLUIR\"}' > /tmp/${PREFIX}-del.json; curl -s -o /dev/null -w '%{http_code}' -X DELETE -H 'Authorization: Bearer $TOK' -H 'Content-Type: application/json' -d @/tmp/${PREFIX}-del.json https://safracafe.ronaldohomeserver.com/api/auth/account; rm -f /tmp/${PREFIX}-del.json")
 [ "$BAD" = "401" ]; chk "exclusão com senha errada é recusada (401, obtido $BAD)" $?
+TBF="/usr/app/data/deleted_pids.log"
+TB0=$(vm "sudo docker exec safracafe-saas-safracafe-1 sh -c 'wc -l < $TBF 2>/dev/null || echo 0'" | tr -d ' ')
 DEL=$(vm "echo '{\"password\":\"SenhaTeste12345\",\"confirmation\":\"EXCLUIR\"}' > /tmp/${PREFIX}-del.json; curl -s -o /dev/null -w '%{http_code}' -X DELETE -H 'Authorization: Bearer $TOK' -H 'Content-Type: application/json' -d @/tmp/${PREFIX}-del.json https://safracafe.ronaldohomeserver.com/api/auth/account; rm -f /tmp/${PREFIX}-del.json")
 [ "$DEL" = "200" ]; chk "exclusão pela rota real com senha + EXCLUIR (200, obtido $DEL)" $?
 GONE=$(vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 $DBP \"select count(*) from users where email='$REG';\""); [ "$GONE" = "0" ]; chk "usuário de teste sumiu do banco pela exclusão" $?
+TB1=$(vm "sudo docker exec safracafe-saas-safracafe-1 sh -c 'wc -l < $TBF'" | tr -d ' ')
+[ "$TB1" = "$((TB0+1))" ]; chk "exclusão anotou 1 conta apagada no arquivo anônimo ($TB0 -> $TB1 linhas)" $?
+TBL=$(vm "sudo docker exec safracafe-saas-safracafe-1 tail -n 1 $TBF")
+! echo "$TBL" | grep -q "@"; chk "a anotação não tem e-mail (só identificador e data)" $?
+# limpeza: volta o arquivo ao tamanho anterior (a linha do usuário de teste era a última)
+vm "sudo docker exec safracafe-saas-safracafe-1 sh -c 'head -n $TB0 $TBF > $TBF.tmp && cat $TBF.tmp > $TBF && rm -f $TBF.tmp'"
+TB2=$(vm "sudo docker exec safracafe-saas-safracafe-1 sh -c 'wc -l < $TBF'" | tr -d ' ')
+[ "$TB2" = "$TB0" ]; chk "arquivo de contas apagadas voltou ao tamanho de antes ($TB2)" $?
+RA=$(vm "sudo docker exec safracafe-saas-safracafe-1 /usr/app/safracafe task users:reapply_deletions 2>&1 | tail -n 1")
+echo "$RA" | grep -q "reapply_deletions:"; chk "tarefa de reaplicação roda no ambiente ($RA)" $?
 ANTES=$(vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 /usr/app/data/safracafe_production.sqlite \"select count(*) from users;\"")
 vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 /usr/app/data/safracafe_production.sqlite \"delete from users where email = '$REG' and id not in (select user_id from farms where user_id is not null);\""
 DEPOIS=$(vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 /usr/app/data/safracafe_production.sqlite \"select count(*) from users;\"")

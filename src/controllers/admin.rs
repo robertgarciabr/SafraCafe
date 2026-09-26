@@ -811,7 +811,14 @@ pub async fn reject_user(
 
     // Cadastro pendente recusado = conta apagada (LGPD: sem dado guardado de quem não entrou).
     // Quem já foi aprovado não é apagado por aqui: segue o caminho antigo (marca como recusado).
+    let pending_pid = users::Entity::find_by_id(id)
+        .one(&ctx.db)
+        .await?
+        .map(|u| u.pid);
     if users::Model::delete_if_pending(&ctx.db, id).await? {
+        if let Some(pid) = pending_pid {
+            crate::models::deleted_accounts::record_now(&pid);
+        }
         tracing::info!(
             user_id = id,
             approver = admin.id,

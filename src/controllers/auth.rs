@@ -2,8 +2,7 @@ use crate::{
     mailers::auth::AuthMailer,
     models::{
         _entities::{
-            admin_totp_secrets, batch_traces, buyers, costs, farms, harvest_pickings, harvesters,
-            harvests, plots, sales, users,
+            batch_traces, buyers, costs, farms, harvesters, harvests, plots, sales, users,
         },
         refresh_tokens,
         users::{LoginParams, RegisterParams},
@@ -487,60 +486,10 @@ async fn delete_account(
     }
 
     let user_id = user.id;
-    let farm_ids = user.get_farm_ids(&ctx.db).await?;
-    let plot_ids = user.get_plot_ids(&ctx.db).await?;
-    let harvest_ids = user.get_harvest_ids(&ctx.db).await?;
-
-    let txn = ctx.db.begin().await?;
-    batch_traces::Entity::delete_many()
-        .filter(batch_traces::Column::HarvestId.is_in(harvest_ids.clone()))
-        .exec(&txn)
-        .await?;
-    harvest_pickings::Entity::delete_many()
-        .filter(harvest_pickings::Column::HarvestId.is_in(harvest_ids.clone()))
-        .exec(&txn)
-        .await?;
-    harvesters::Entity::delete_many()
-        .filter(harvesters::Column::UserId.eq(user_id))
-        .exec(&txn)
-        .await?;
-    sales::Entity::delete_many()
-        .filter(sales::Column::HarvestId.is_in(harvest_ids.clone()))
-        .exec(&txn)
-        .await?;
-    buyers::Entity::delete_many()
-        .filter(buyers::Column::UserId.eq(user_id))
-        .exec(&txn)
-        .await?;
-    harvests::Entity::delete_many()
-        .filter(harvests::Column::PlotId.is_in(plot_ids.clone()))
-        .exec(&txn)
-        .await?;
-    costs::Entity::delete_many()
-        .filter(costs::Column::FarmId.is_in(farm_ids.clone()))
-        .exec(&txn)
-        .await?;
-    plots::Entity::delete_many()
-        .filter(plots::Column::FarmId.is_in(farm_ids.clone()))
-        .exec(&txn)
-        .await?;
-    farms::Entity::delete_many()
-        .filter(farms::Column::UserId.eq(user_id))
-        .exec(&txn)
-        .await?;
-    admin_totp_secrets::Entity::delete_many()
-        .filter(admin_totp_secrets::Column::UserId.eq(user_id))
-        .exec(&txn)
-        .await?;
-    refresh_tokens::Entity::delete_many()
-        .filter(refresh_tokens::Column::UserId.eq(user_id))
-        .exec(&txn)
-        .await?;
-    users::Entity::delete_many()
-        .filter(users::Column::Id.eq(user_id))
-        .exec(&txn)
-        .await?;
-    txn.commit().await?;
+    let pid = user.pid;
+    user.delete_with_data(&ctx.db).await?;
+    // Anota (só o identificador anônimo) para uma restauração de backup não trazer a conta de volta.
+    crate::models::deleted_accounts::record_now(&pid);
 
     tracing::info!(user_id = user_id, "Conta apagada pelo próprio titular (LGPD)");
 

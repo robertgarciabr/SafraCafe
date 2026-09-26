@@ -16,4 +16,6 @@ mod sales;
 
 mod admin_access_attempts;
 
+mod deleted_accounts;
+
 mod pending_users;
