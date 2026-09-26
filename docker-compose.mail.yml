@@ -50,14 +50,10 @@ services:
       - ROUNDCUBEMAIL_SMTP_SERVER=tls://stalwart
       - ROUNDCUBEMAIL_SMTP_PORT=587
       - ROUNDCUBEMAIL_UPLOAD_MAX_FILESIZE=25M
-      - ROUNDCUBEMAIL_PLUGINS=password
     volumes:
       - roundcube_db:/var/roundcube/db
       - roundcube_config:/var/roundcube/config
       - ./roundcube/zz-internal-tls.php:/var/roundcube/config/zz-internal-tls.php:ro
-      # Troca de senha pelo webmail (JMAP, login do proprio usuario)
-      - ./roundcube/zz-password.php:/var/roundcube/config/zz-password.php:ro
-      - ./roundcube/jmap_password_driver.php:/var/www/html/plugins/password/drivers/jmap.php:ro
       # Skins extras (scripts/install_roundcube_skins.sh baixa em ./roundcube/skins/)
       - ./roundcube/skins/elastic2022:/var/www/html/skins/elastic2022:ro
       - ./roundcube/skins/larry:/var/www/html/skins/larry:ro
