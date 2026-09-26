@@ -91,7 +91,7 @@ async fn can_login_after_approval(#[case] test_name: &str, #[case] password: &st
 
         let user = users::Model::find_by_email(&ctx.db, email).await.unwrap();
         let active = user.into_active_model();
-        active.approve(&ctx.db, 1).await.unwrap();
+        super::prepare_data::approve_accepting_terms(active, &ctx.db).await;
 
         //verify user request
         let response = request
@@ -160,7 +160,7 @@ async fn can_login_without_verify() {
 
         let user = users::Model::find_by_email(&ctx.db, email).await.unwrap();
         let active = user.into_active_model();
-        active.approve(&ctx.db, 1).await.unwrap();
+        super::prepare_data::approve_accepting_terms(active, &ctx.db).await;
 
         //verify user request
         let login_response = request

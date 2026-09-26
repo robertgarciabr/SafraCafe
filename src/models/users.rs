@@ -15,6 +15,10 @@ pub const STATUS_PENDING: &str = "s_7a3d1e5";
 pub const STATUS_APPROVED: &str = "s_2b91c7a";
 pub const STATUS_REJECTED: &str = "s_8d4f0c3";
 
+/// Versão dos textos (Política de Privacidade + Termos de Uso) que todo produtor precisa ter aceito.
+/// AO ALTERAR QUALQUER UM DOS DOIS TEXTOS, TROQUE ESTE VALOR: todos os produtores aceitam de novo no próximo login.
+pub const LEGAL_VERSION: &str = "2026-09-26";
+
 #[derive(Debug, Deserialize, Serialize)]
 pub struct LoginParams {
     pub email: String,
@@ -379,6 +383,12 @@ impl Model {
     #[must_use]
     pub fn is_master(&self) -> bool {
         self.role == ROLE_MASTER
+    }
+
+    /// Produtor que ainda não aceitou a versão atual da Política e dos Termos. O admin mestre é isento.
+    #[must_use]
+    pub fn needs_terms(&self) -> bool {
+        !self.is_master() && self.terms_version.as_deref() != Some(LEGAL_VERSION)
     }
 
     /// Verifica se o usuário está formalmente aprovado para acessar o sistema

@@ -9,4 +9,5 @@ mod prepare_data;
 mod privacy_notice;
 pub mod security_auth;
 pub mod security_idor;
+mod terms_acceptance;
 mod uncovered_routes;

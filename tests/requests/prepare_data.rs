@@ -1,7 +1,7 @@
 use axum::http::{HeaderName, HeaderValue};
 use loco_rs::{app::AppContext, TestServer};
 use safracafe::{models::users, views::auth::LoginResponse};
-use sea_orm::IntoActiveModel;
+use sea_orm::{ActiveModelTrait, IntoActiveModel, Set};
 
 const USER_EMAIL: &str = "test@loco.com";
 const USER_PASSWORD: &str = "1234";
@@ -28,7 +28,7 @@ pub async fn init_user_login(request: &TestServer, ctx: &AppContext) -> LoggedIn
         .unwrap();
 
     let active = user.into_active_model();
-    active.approve(&ctx.db, 1).await.unwrap();
+    approve_accepting_terms(active, &ctx.db).await;
 
     let response = request
         .post("/api/auth/login")
@@ -52,4 +52,16 @@ pub fn auth_header(token: &str) -> (HeaderName, HeaderValue) {
     let auth_header_value = HeaderValue::from_str(&format!("Bearer {}", token)).unwrap();
 
     (HeaderName::from_static("authorization"), auth_header_value)
+}
+
+/// Aprova o produtor e registra o aceite da Política e dos Termos (para os testes que só precisam de um produtor logado).
+pub async fn approve_accepting_terms(
+    active: users::ActiveModel,
+    db: &sea_orm::DatabaseConnection,
+) -> users::Model {
+    let user = active.approve(db, 1).await.unwrap();
+    let mut a = user.into_active_model();
+    a.terms_accepted_at = Set(Some(chrono::Utc::now().into()));
+    a.terms_version = Set(Some(users::LEGAL_VERSION.to_string()));
+    a.update(db).await.unwrap()
 }

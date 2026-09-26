@@ -69,3 +69,12 @@ impl CurrentResponse {
         }
     }
 }
+
+/// Resposta do login (HTTP 428) quando o produtor ainda precisa aceitar a Política de Privacidade e os Termos de Uso.
+/// O `consent_token` NÃO é um token de acesso: só serve para aceitar ou recusar.
+#[derive(Debug, Deserialize, Serialize)]
+pub struct TermsRequiredResponse {
+    pub terms_required: bool,
+    pub consent_token: String,
+    pub legal_version: String,
+}

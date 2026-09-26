@@ -31,6 +31,8 @@ async fn create_test_user(
     let mut active = user.into_active_model();
     active.email_verified_at = Set(Some(chrono::Utc::now().into()));
     active.approval_status = Set(safracafe::models::users::STATUS_APPROVED.to_string());
+    active.terms_accepted_at = Set(Some(chrono::Utc::now().into()));
+    active.terms_version = Set(Some(safracafe::models::users::LEGAL_VERSION.to_string()));
     active.update(&ctx.db).await.unwrap()
 }
 
@@ -227,7 +229,7 @@ async fn test_registration_creates_pending_user_and_blocks_unapproved_login() {
 
         // 4. Admin aprova o usuário
         let active = user.into_active_model();
-        active.approve(&ctx.db, 1).await.unwrap();
+        super::prepare_data::approve_accepting_terms(active, &ctx.db).await;
 
         // 5. Agora o login DEVE ter sucesso (200 OK)
         let login_after_approve = req

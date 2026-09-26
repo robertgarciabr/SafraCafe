@@ -25,7 +25,7 @@ async fn create_and_login_user(
 
     let mut active_user = user.into_active_model();
     active_user.email_verified_at = Set(Some(chrono::Utc::now().into()));
-    let user = active_user.approve(&ctx.db, 1).await.unwrap();
+    let user = prepare_data::approve_accepting_terms(active_user, &ctx.db).await;
 
     let response = request
         .post("/api/auth/login")

@@ -7,8 +7,9 @@ use crate::{
         refresh_tokens,
         users::{LoginParams, RegisterParams},
     },
-    views::auth::{CurrentResponse, LoginResponse, RefreshResponse},
+    views::auth::{CurrentResponse, LoginResponse, RefreshResponse, TermsRequiredResponse},
 };
+use sha2::{Digest, Sha256};
 use axum::http::HeaderMap;
 use loco_rs::{controller::ErrorDetail, environment::Environment, prelude::*};
 use sea_orm::PaginatorTrait;
@@ -151,6 +152,27 @@ async fn login(
     let user_active = user.into_active_model();
     let user = user_active.record_successful_login(&ctx.db).await?;
 
+    // 3.1 Produtor que ainda não aceitou a versão atual da Política e dos Termos: NÃO recebe JWT,
+    // só um token de aceite (curto, chave própria) para aceitar ou recusar. O admin mestre é isento.
+    if user.needs_terms() {
+        let jwt_secret = ctx.config.get_jwt_config()?;
+        let consent_token = consent_jwt(&jwt_secret.secret, &user)?;
+        return Ok((
+            axum::http::StatusCode::PRECONDITION_REQUIRED,
+            Json(TermsRequiredResponse {
+                terms_required: true,
+                consent_token,
+                legal_version: crate::models::users::LEGAL_VERSION.to_string(),
+            }),
+        )
+            .into_response());
+    }
+
+    issue_session(&ctx, &user).await
+}
+
+/// Emite o JWT de acesso e o refresh token (usado no login e depois do aceite dos termos).
+async fn issue_session(ctx: &AppContext, user: &users::Model) -> Result<Response> {
     let jwt_secret = ctx.config.get_jwt_config()?;
 
     let token = user
@@ -164,11 +186,87 @@ async fn login(
     let (_model, refresh_token) = refresh_tokens::Model::create_for_user(&ctx.db, user.id).await?;
 
     format::json(LoginResponse::with_refresh(
-        &user,
+        user,
         &token,
         &refresh_token,
         jwt_secret.expiration,
     ))
+}
+
+const CONSENT_TTL_SECS: u64 = 600;
+
+/// Chave própria do token de aceite: derivada do segredo do JWT, mas DIFERENTE dele, para que esse token
+/// nunca seja aceito como token de acesso pelo extrator `auth::JWT`.
+fn consent_secret(jwt_secret: &str) -> String {
+    format!("{:x}", Sha256::digest(format!("{jwt_secret}|terms").as_bytes()))
+}
+
+fn consent_jwt(jwt_secret: &str, user: &users::Model) -> Result<String> {
+    loco_rs::auth::jwt::JWT::new(&consent_secret(jwt_secret))
+        .generate_token(CONSENT_TTL_SECS, user.pid.to_string(), serde_json::Map::new())
+        .map_err(|e| Error::Any(Box::new(e)))
+}
+
+/// Produtor aprovado (não mestre) dono de um token de aceite válido.
+async fn consent_user(ctx: &AppContext, token: &str) -> Option<users::Model> {
+    let jwt = ctx.config.get_jwt_config().ok()?;
+    let claims = loco_rs::auth::jwt::JWT::new(&consent_secret(&jwt.secret))
+        .validate(token)
+        .ok()?;
+    let user = users::Model::find_by_pid(&ctx.db, &claims.claims.pid).await.ok()?;
+    (!user.is_master() && user.is_approved()).then_some(user)
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ConsentParams {
+    pub consent_token: String,
+    #[serde(default)]
+    pub confirmation: String,
+}
+
+/// POST /api/auth/accept-terms: registra o aceite (data e versão) e emite a sessão normal.
+#[debug_handler]
+async fn accept_terms(
+    State(ctx): State<AppContext>,
+    Json(params): Json<ConsentParams>,
+) -> Result<Response> {
+    let Some(user) = consent_user(&ctx, &params.consent_token).await else {
+        return unauthorized("Sessão de aceite inválida ou expirada. Entre novamente.");
+    };
+    let mut ativo = user.into_active_model();
+    ativo.terms_accepted_at = ActiveValue::Set(Some(chrono::Utc::now().into()));
+    ativo.terms_version = ActiveValue::Set(Some(crate::models::users::LEGAL_VERSION.to_string()));
+    let user = ativo.update(&ctx.db).await?;
+    tracing::info!(
+        user_id = user.id,
+        version = crate::models::users::LEGAL_VERSION,
+        "Política de Privacidade e Termos de Uso aceitos"
+    );
+    issue_session(&ctx, &user).await
+}
+
+/// POST /api/auth/decline-terms: quem não aceita não acessa; com a confirmação, o pré-cadastro e todos os
+/// dados dele são apagados (mesma exclusão em cascata da conta, com a anotação anônima).
+#[debug_handler]
+async fn decline_terms(
+    State(ctx): State<AppContext>,
+    Json(params): Json<ConsentParams>,
+) -> Result<Response> {
+    let Some(user) = consent_user(&ctx, &params.consent_token).await else {
+        return unauthorized("Sessão de aceite inválida ou expirada. Entre novamente.");
+    };
+    if params.confirmation.trim() != DELETE_CONFIRMATION_WORD {
+        return bad_request("Para apagar o pré-cadastro e os dados, confirme a exclusão.");
+    }
+    let user_id = user.id;
+    let pid = user.pid;
+    user.delete_with_data(&ctx.db).await?;
+    crate::models::deleted_accounts::record_now(&pid);
+    tracing::info!(user_id = user_id, "Pré-cadastro apagado: o produtor não aceitou a Política e os Termos");
+    format::json(serde_json::json!({
+        "status": "success",
+        "message": "Pré-cadastro e dados apagados. Sem o aceite não é possível acessar o sistema."
+    }))
 }
 
 /// Rotação de Refresh Token (Refresh Token Rotation)
@@ -186,6 +284,11 @@ async fn refresh(
     let Some(user) = users::Entity::find_by_id(user_id).one(&ctx.db).await? else {
         return unauthorized("Usuário não encontrado.");
     };
+
+    // Sem o aceite da versão atual da Política e dos Termos não há sessão: entra de novo pelo login.
+    if user.needs_terms() {
+        return unauthorized("Aceite a Política de Privacidade e os Termos de Uso para continuar.");
+    }
 
     let jwt_secret = ctx.config.get_jwt_config()?;
     let access_token = user
@@ -446,6 +549,8 @@ pub fn routes() -> Routes {
         .add("/register", post(register))
         .add("/login", post(login))
         .add("/refresh", post(refresh))
+        .add("/accept-terms", post(accept_terms))
+        .add("/decline-terms", post(decline_terms))
         .add("/logout", post(logout))
         .add("/current", get(current))
         .add("/export-data", post(export_data))

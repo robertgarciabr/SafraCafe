@@ -37,6 +37,8 @@ pub struct Model {
     #[serde(default = "default_subscription_period")]
     pub subscription_period: String,
     pub subscription_expires_at: Option<DateTimeWithTimeZone>,
+    pub terms_accepted_at: Option<DateTimeWithTimeZone>,
+    pub terms_version: Option<String>,
 }
 
 fn default_subscription_plan() -> String {

@@ -47,6 +47,32 @@
         </div>
       </form>
       <div id="error-msg" class="mt-4 text-sm text-red-600 hidden text-center"></div>
+
+      <div id="painel-aceite" class="hidden space-y-4">
+        <h3 class="text-lg font-semibold text-slate-900">Antes de entrar</h3>
+        <p class="text-sm text-slate-600">Para acessar o SafraCafé é preciso ler a Política de Privacidade e os Termos de Uso.</p>
+        <div>
+          <p class="text-sm font-semibold text-slate-900">Política de Privacidade</p>
+          <div id="txt-politica" class="mt-1 max-h-40 overflow-y-auto rounded-md border border-slate-200 p-3 text-xs text-slate-700">Carregando…</div>
+        </div>
+        <div>
+          <p class="text-sm font-semibold text-slate-900">Termos de Uso</p>
+          <div id="txt-termos" class="mt-1 max-h-40 overflow-y-auto rounded-md border border-slate-200 p-3 text-xs text-slate-700">Carregando…</div>
+        </div>
+        <label class="flex items-start gap-2 text-sm text-slate-900">
+          <input id="aceito" type="checkbox" class="mt-1 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-600">
+          <span>Li e estou ciente da Política de Privacidade e aceito os Termos de Uso.</span>
+        </label>
+        <button id="btn-aceitar" type="button" disabled class="flex w-full justify-center rounded-md bg-brand-600 px-3 py-1.5 text-sm font-semibold leading-6 text-white shadow-sm hover:bg-brand-500 disabled:opacity-50 disabled:cursor-not-allowed">Aceitar e entrar</button>
+        <button id="btn-nao-aceito" type="button" class="flex w-full justify-center rounded-md px-3 py-1.5 text-sm font-semibold leading-6 text-slate-600 ring-1 ring-slate-300 hover:bg-slate-50">Não aceito</button>
+      </div>
+
+      <div id="painel-recusa" class="hidden space-y-4">
+        <h3 class="text-lg font-semibold text-red-700">Sem o aceite não é possível acessar o sistema</h3>
+        <p class="text-sm text-slate-700">Se você confirmar, o seu pré-cadastro e todos os dados relativos a ele serão apagados do sistema. Isso não pode ser desfeito.</p>
+        <button id="btn-confirmar-exclusao" type="button" class="flex w-full justify-center rounded-md bg-red-600 px-3 py-1.5 text-sm font-semibold leading-6 text-white shadow-sm hover:bg-red-500">Confirmar a exclusão do pré-cadastro e dos dados</button>
+        <button id="btn-voltar-aceite" type="button" class="flex w-full justify-center rounded-md px-3 py-1.5 text-sm font-semibold leading-6 text-slate-600 ring-1 ring-slate-300 hover:bg-slate-50">Voltar</button>
+      </div>
     </div>
 
     <p class="mt-10 text-center text-sm text-slate-500">
@@ -57,33 +83,116 @@
 </div>
 
 <script>
+(function () {
+let consentToken = null;
+const erroMsg = document.getElementById('error-msg');
+
+function mostrarErro(msg) {
+    erroMsg.innerText = msg;
+    erroMsg.classList.remove('hidden');
+    erroMsg.classList.add('block');
+}
+
+function guardarSessaoEEntrar(data) {
+    const rememberMe = document.getElementById('remember-me').checked;
+    localStorage.setItem('auth_token', data.token);
+    if (data.refresh_token) {
+        localStorage.setItem('refresh_token', data.refresh_token);
+    }
+    // Cookie com 15 minutos de expiração (900s)
+    if (rememberMe) {
+        document.cookie = `auth_token=${data.token}; path=/; max-age=900; SameSite=Lax`;
+    } else {
+        document.cookie = `auth_token=${data.token}; path=/; SameSite=Lax`;
+    }
+    window.location.href = '/';
+}
+
+// Mostra o texto das páginas públicas /privacidade e /termos (mesma origem), sem duplicar o conteúdo.
+async function carregarTexto(url, idAlvo) {
+    const alvo = document.getElementById(idAlvo);
+    try {
+        const html = await (await fetch(url)).text();
+        const bloco = new DOMParser().parseFromString(html, 'text/html').querySelector('div.prose');
+        if (!bloco) { throw new Error('sem texto'); }
+        alvo.replaceChildren(document.importNode(bloco, true));
+    } catch (e) {
+        alvo.innerText = 'Não foi possível carregar o texto aqui. Abra ' + url + ' em outra aba para ler.';
+    }
+}
+
+function abrirAceite(token) {
+    consentToken = token;
+    erroMsg.classList.add('hidden');
+    document.getElementById('login-form').classList.add('hidden');
+    document.getElementById('painel-recusa').classList.add('hidden');
+    document.getElementById('painel-aceite').classList.remove('hidden');
+    carregarTexto('/privacidade', 'txt-politica');
+    carregarTexto('/termos', 'txt-termos');
+}
+
+document.getElementById('aceito').addEventListener('change', function() {
+    document.getElementById('btn-aceitar').disabled = !this.checked;
+});
+
+document.getElementById('btn-aceitar').addEventListener('click', async function() {
+    try {
+        const r = await fetch('/api/auth/accept-terms', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ consent_token: consentToken })
+        });
+        if (r.ok) { guardarSessaoEEntrar(await r.json()); return; }
+        mostrarErro('Não foi possível registrar o aceite. Entre novamente.');
+    } catch (e) {
+        mostrarErro('Falha na comunicação com o servidor.');
+    }
+});
+
+document.getElementById('btn-nao-aceito').addEventListener('click', function() {
+    document.getElementById('painel-aceite').classList.add('hidden');
+    document.getElementById('painel-recusa').classList.remove('hidden');
+});
+
+document.getElementById('btn-voltar-aceite').addEventListener('click', function() {
+    document.getElementById('painel-recusa').classList.add('hidden');
+    document.getElementById('painel-aceite').classList.remove('hidden');
+});
+
+document.getElementById('btn-confirmar-exclusao').addEventListener('click', async function() {
+    try {
+        const r = await fetch('/api/auth/decline-terms', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ consent_token: consentToken, confirmation: 'EXCLUIR' })
+        });
+        if (r.ok) { window.location.href = '/login?conta_excluida=1'; return; }
+        mostrarErro('Não foi possível apagar agora. Entre novamente e tente de novo.');
+    } catch (e) {
+        mostrarErro('Falha na comunicação com o servidor.');
+    }
+});
+
 document.getElementById('login-form').addEventListener('submit', async function(e) {
     e.preventDefault();
     const email = document.getElementById('email').value;
     const password = document.getElementById('password').value;
-    const errorMsg = document.getElementById('error-msg');
-    
+
     try {
         const response = await fetch('/api/auth/login', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ email, password })
         });
-        
+
+        if (response.status === 428) {
+            // Primeiro login (ou textos novos): só entra depois de ler e aceitar a Política e os Termos.
+            const dados = await response.json();
+            abrirAceite(dados.consent_token);
+            return;
+        }
         if (response.ok) {
-            const data = await response.json();
-            const rememberMe = document.getElementById('remember-me').checked;
-            localStorage.setItem('auth_token', data.token);
-            if (data.refresh_token) {
-                localStorage.setItem('refresh_token', data.refresh_token);
-            }
-            // Cookie com 15 minutos de expiração (900s)
-            if (rememberMe) {
-                document.cookie = `auth_token=${data.token}; path=/; max-age=900; SameSite=Lax`;
-            } else {
-                document.cookie = `auth_token=${data.token}; path=/; SameSite=Lax`;
-            }
-            window.location.href = '/';
+            guardarSessaoEEntrar(await response.json());
         } else {
             const errorData = await response.json().catch(() => ({}));
             let msg = errorData.description || errorData.message || errorData.error;
@@ -92,15 +201,12 @@ document.getElementById('login-form').addEventListener('submit', async function(
             } else if (!msg) {
                 msg = "E-mail ou senha incorretos.";
             }
-            errorMsg.innerText = msg;
-            errorMsg.classList.remove('hidden');
-            errorMsg.classList.add('block');
+            mostrarErro(msg);
         }
     } catch (e) {
-        errorMsg.innerText = "Falha na comunicação com o servidor.";
-        errorMsg.classList.remove('hidden');
-        errorMsg.classList.add('block');
+        mostrarErro("Falha na comunicação com o servidor.");
     }
 });
+})();
 </script>
 {% endblock %}
