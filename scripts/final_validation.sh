@@ -115,6 +115,9 @@ REG="test+${PREFIX}-$TS@ronaldohomeserver.com"
 APBASE=$(aproval_uids | tr '\n' ' ')
 CODE=$(vm "echo '{\"name\":\"Zz Teste\",\"email\":\"$REG\",\"password\":\"SenhaTeste12345\"}' > /tmp/${PREFIX}.json; curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d @/tmp/${PREFIX}.json https://safracafe.ronaldohomeserver.com/api/auth/register")
 [ "$CODE" = "200" ]; chk "POST /api/auth/register = 200 (obtido $CODE)" $?
+REG2="test+${PREFIX}-old-$TS@ronaldohomeserver.com"
+CODE2=$(vm "echo '{\"name\":\"Zz Teste Antigo\",\"email\":\"$REG2\",\"password\":\"SenhaTeste12345\"}' > /tmp/${PREFIX}-old.json; curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d @/tmp/${PREFIX}-old.json https://safracafe.ronaldohomeserver.com/api/auth/register; rm -f /tmp/${PREFIX}-old.json")
+[ "$CODE2" = "200" ]; chk "segundo cadastro de teste (será envelhecido) = 200 (obtido $CODE2)" $?
 sleep 20
 NR=$(imap_uids | wc -w); [ "$NR" -ge 2 ]; chk "e-mail de boas-vindas chegou na caixa test@ (total zz-teste: $NR)" $?
 ME=$(vm 'sudo docker logs --since 5m safracafe-saas-safracafe-1 2>&1 | grep -ci "mailer error"'); [ "$ME" = "0" ]; chk "0 'mailer error' no app" $?
@@ -128,11 +131,15 @@ imap_clean
 NU2=$(imap_uids | wc -w); [ "$NU2" = "0" ]; chk "0 mensagens ${PREFIX} restantes na caixa test@" $?
 NEWU=$(aproval_new_uids | tr '\n' ' '); NA=$(echo $NEWU | wc -w)
 [ "$NA" -ge 1 ]; chk "aviso de cadastro desta rodada chegou em aproval@ ($NA novo)" $?
-[ "$NA" = "1" ]; chk "exatamente 1 aviso novo em aproval@ (com mais, nada é apagado)" $?
-[ "$NA" = "1" ] && aproval_clean "$NEWU"
+[ "$NA" = "2" ]; chk "exatamente 2 avisos novos em aproval@ (um por cadastro de teste; com mais, nada é apagado)" $?
+[ "$NA" = "2" ] && aproval_clean "$NEWU"
 NA2=$(aproval_new_uids | wc -w); [ "$NA2" = "0" ]; chk "0 avisos de teste restantes em aproval@" $?
 # Exclusão pela rota real do botão "Excluir minha conta": aprova o usuário de teste (e-mail exato), entra e apaga com senha + EXCLUIR
 DBP="/usr/app/data/safracafe_production.sqlite"
+vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 $DBP \"update users set created_at=datetime('now','-40 days') where email='$REG2';\""
+PG=$(vm "bash /home/ronal/SafraCafe/scripts/purge_pending.sh 30 2>&1 | tail -1"); echo "  $PG"
+G2=$(vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 $DBP \"select count(*) from users where email='$REG2';\""); [ "$G2" = "0" ]; chk "limpeza de pendentes: cadastro de teste com 40 dias foi apagado" $?
+G1=$(vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 $DBP \"select count(*) from users where email='$REG';\""); [ "$G1" = "1" ]; chk "limpeza de pendentes: cadastro recente continua" $?
 vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 $DBP \"update users set approval_status='s_2b91c7a' where email='$REG';\""
 TOK=$(vm "echo '{\"email\":\"$REG\",\"password\":\"SenhaTeste12345\"}' > /tmp/${PREFIX}-login.json; curl -s -H 'Content-Type: application/json' -d @/tmp/${PREFIX}-login.json https://safracafe.ronaldohomeserver.com/api/auth/login | sed -n 's/.*\"token\":\"\([^\"]*\)\".*/\1/p'; rm -f /tmp/${PREFIX}-login.json")
 [ -n "$TOK" ]; chk "usuário de teste entrou (login) para excluir a conta" $?
