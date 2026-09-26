@@ -30,16 +30,6 @@ pub async fn init_user_login(request: &TestServer, ctx: &AppContext) -> LoggedIn
     let active = user.into_active_model();
     active.approve(&ctx.db, 1).await.unwrap();
 
-    let user = users::Model::find_by_email(&ctx.db, USER_EMAIL)
-        .await
-        .unwrap();
-
-    let verify_payload = serde_json::json!({
-        "token": user.email_verification_token,
-    });
-
-    request.post("/api/auth/verify").json(&verify_payload).await;
-
     let response = request
         .post("/api/auth/login")
         .json(&serde_json::json!({

@@ -88,6 +88,7 @@ Operação de VM, Docker, Cloudflare, Stalwart e deploy, mais o histórico do pr
 - **Prova (2026-09-25)**: `test@` → Mailinator com `delivery.delivered`, `hostname = smtp-relay.brevo.com`, `code = 250`; remetente visto no Mailinator: `test@ronaldohomeserver.com`. Revogar as senhas de app do Gmail é opcional (decisão do usuário).
 
 ## 4. Validação final e caixas
+- `scripts/fechamento.sh` (só leitura): checagem obrigatória ANTES de dizer "feito" (git limpo e enviado, sem avisos de código sem uso, sem referências a itens removidos (`scripts/fechamento_obsoletos.txt`), deploy registrado, VM sem resíduo, dívidas abertas desta seção). Ao remover funcionalidade, acrescentar o que a identifica em `fechamento_obsoletos.txt`.
 - `scripts/final_validation.sh` (roda no Git Bash do operador; usa `.agent-secrets.local` e SSH). Ordem: reboot → containers/systemd/timers/OOM → smoke interno + saúde (RAM, PSI, swap, disco) → TLS 465/587/993 → e-mail `test@`→`test@` (587 + IMAPS) → cadastro real `test+zz-teste-<ts>@ronaldohomeserver.com` + sem e-mail ao cadastrante + 0 `mailer error` → relay via Brevo nos logs → backups (db+mail) com integridade → limpeza (UID exato na `test@` e do aviso de teste em `aproval@`, e-mail exato no banco) → smoke externo → limpeza do log `/admin` (`user_agent` `zz-teste-*`, que o smoke externo usa). Exit code = nº de falhas. Último resultado (2026-09-25): 🟢 TUDO OK; smoke interno 27/27, externo 33/34 (só a :25 do ISP).
 - Aviso de novo cadastro: `REGISTRATION_NOTICE_EMAIL` em `src/mailers/auth.rs` = `aproval@ronaldohomeserver.com` (era `ronaldo@`; commit `cf6dfb8`). Caixa `test@` criada por ordem do usuário para uso exclusivo do script; login IMAPS, SMTP 587 e ida e volta validados.
 
@@ -152,6 +153,10 @@ src/models/*.rs       # lógica dos models
 src/workers/  src/tasks/  src/mailers/  migration/  config/*.yaml (LOCO_ENV)  tests/
 ```
 Comandos: `cargo loco start|doctor|routes`, `cargo loco db migrate`, `cargo loco task <name>`. Docs: https://loco.rs/AGENTS.md, https://loco.rs/llms-full.txt, https://loco.rs/docs.
+
+## Dívidas técnicas abertas
+- Colunas `email_verification_*`, `reset_*` e `magic_link_*` da tabela `users` sem uso (apagar exige recriar a tabela; decisão do usuário).
+- Política de Privacidade e Termos escritos por agentes, sem revisão de advogado.
 
 ## 10. Lições técnicas do agente (sem ordem do usuário)
 Regras que o agente escreveu, movidas do AGENTS.md em 2026-09-25. Valem como conhecimento de infra (ler este arquivo antes de qualquer ação de infra é obrigatório).

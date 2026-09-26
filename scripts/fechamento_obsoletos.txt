@@ -1,0 +1,18 @@
+# Padrões (regex) de coisas JÁ REMOVIDAS do SaaS. Se aparecerem em src, tests, assets, config, scripts,
+# docs (exceto RUNBOOK, que guarda o histórico) ou README/AGENTS, scripts/fechamento.sh acusa sobra.
+# Ao remover uma funcionalidade, acrescentar aqui o que a identifica.
+send_welcome
+forgot_password
+AuthMailer::forgot
+/api/auth/forgot
+/api/auth/reset
+resend-verification-mail
+resend_verification_email
+find_by_verification_token
+find_by_reset_token
+set_email_verification_sent
+set_forgot_password_sent
+reset_password\(
+/api/auth/verify
+RESET_TOKEN_EXPIRATION_MIN
+Cadastros recusados são apagados
