@@ -54,6 +54,12 @@ services:
       - roundcube_db:/var/roundcube/db
       - roundcube_config:/var/roundcube/config
       - ./roundcube/zz-internal-tls.php:/var/roundcube/config/zz-internal-tls.php:ro
+      # Skins extras (scripts/install_roundcube_skins.sh baixa em ./roundcube/skins/)
+      - ./roundcube/skins/elastic2022:/var/www/html/skins/elastic2022:ro
+      - ./roundcube/skins/larry:/var/www/html/skins/larry:ro
+      - ./roundcube/skins/classic:/var/www/html/skins/classic:ro
+      - ./roundcube/skins/stretchedelastic:/var/www/html/skins/stretchedelastic:ro
+      - ./roundcube/skins/workbench:/var/www/html/skins/workbench:ro
     depends_on:
       - stalwart
     expose:
