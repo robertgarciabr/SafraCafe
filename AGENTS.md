@@ -31,7 +31,7 @@ App **Loco** (loco.rs): Rust, Sea-ORM, jobs, scheduler, mailers, storage, cache 
 - **CAIXA EXCLUSIVA DO SCRIPT DE VALIDAÇÃO: `test@ronaldohomeserver.com`**: Teste que envia, recebe ou apaga e-mail usa SOMENTE essa caixa (credenciais em `.agent-secrets.local`, chaves `STALWART_TEST_*`), nunca o Gmail pessoal do usuário. O aviso do cadastro de teste que cai em `aproval@` também é apagado pelo script (só o UID novo desde antes do cadastro, e só se for exatamente 1; o aviso não leva dados do cadastrante).
 - **PROIBIDO SAIR DO ESCOPO DO PROMPT**: Proibido sair do escopo do prompt. Pedido de "todas/tudo" = todas/tudo: não filtrar por critério do agente ("úteis", "recomendo só X"); o que é útil para o agente não decide pelo usuário.
 - **DIZER O FATO COMPLETO E DIRETO, SEM RODEIO**: Ao descrever arquivo, componente ou situação, o fato principal vem na primeira frase (ex.: "o `SafraCafe.md` é uma versão reduzida do `AGENTS.md`"), sem frase indireta que omita o essencial. Respostas SEMPRE CURTAS, no máximo 3 linhas (ordem do usuário). Usar só nomes comuns e descritivos: nunca inventar apelido para regra, script ou processo, nem afirmar que um termo é do usuário sem provar.
-- **NUNCA ABRIR O NAVEGADOR NA IDE DO USUÁRIO**: Ele não tem por que visualizar (o navegador é para uso do agente) e tirar print da tela é desnecessário (ordem do usuário).
+- **NUNCA ABRIR O NAVEGADOR NA IDE DO USUÁRIO**: Quando usar um navegador, não abrir na IDE do usuário: o agente usa print para analisar, então exibir o navegador num frame da IDE dele é inútil (ordem do usuário).
 - **Premissa KISS (Keep It Simple, Stupid) Sempre**: Trabalhar sempre com a premissa KISS.
 
 ## Regras Operacionais (Infra)
