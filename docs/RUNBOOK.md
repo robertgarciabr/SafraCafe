@@ -2,7 +2,7 @@
 
 Operação de VM, Docker, Cloudflare, Stalwart e deploy, mais o histórico do projeto (incidentes, lições, status, descrições). As **regras** ficam em [`AGENTS.md`](../AGENTS.md).
 
-## 1. Infraestrutura em produção
+## 1. Infraestrutura (ambiente único, de testes/homologação)
 
 ### GCP
 - VM `homeserver` (Debian 12 minimal headless), `e2-small` (2 vCPU compartilhadas, 2 GB RAM, 30 GB SSD), zona `southamerica-east1-a`, IP estático `35.199.88.67` (`homeserver-static-ip`), Docker Engine + Compose v2.
@@ -14,7 +14,7 @@ Operação de VM, Docker, Cloudflare, Stalwart e deploy, mais o histórico do pr
 
 ### DNS e Cloudflare
 - Registrador Google Cloud Domains (`ronaldohomeserver.com`); DNS autoritativo Google Cloud DNS (`ronaldohomeserver-zone`) espelhado na Cloudflare; NS `ns-cloud-a1..a4.googledomains.com.`
-- A → `35.199.88.67`: `safracafe`, `cafe`, `webmail`, `mailadmin`, `mail`. `mail` é DNS-only (MX exige; a Cloudflare não faz proxy da 25); `mailadmin` é proxied.
+- A → `35.199.88.67`: `safracafe`, `cafe`, `webmail`, `mailadmin`, `mail`. `mail` é DNS-only (MX exige; a Cloudflare não faz proxy da 25); `mailadmin` é proxied. `mail` é só o nome técnico do correio (MX, IMAP, SMTP); HTTPS nele falha por desenho.
 - Correio: MX `mail.ronaldohomeserver.com` (10); SPF `"v=spf1 mx -all"`; DMARC `p=reject; rua=mailto:postmaster@ronaldohomeserver.com`; DKIM do Stalwart `v1-rsa-20260924` e `v1-ed25519-20260924`; CNAME `autoconfig`, `autodiscover`, `mta-sts`, `ua-auto-config` → `mail`; TXT `_mta-sts`, `_smtp._tls`, `_ua-auto-config` (publicados pelo `dnsManagement` Automatic do Stalwart). Brevo: TXT `brevo-code` e CNAME `brevo1/2._domainkey` (seção 3).
 - Cloudflare: SSL `Full`, Always HTTPS, TLS mínimo 1.2. Token escopado (DNS Edit + Rulesets Edit) não lê Zone Settings; a Global Key lê. Credenciais em `.agent-secrets.local`.
 - Origin Rules (`action: route`, `origin.port`, plano Free): `webmail|mailadmin|mail` → porta 9443; domínio raiz → 8443 em regra SEPARADA. 9443 não é porta oficial da Cloudflare (443, 2053, 2083, 2087, 2096, 8443): ao pôr o 4º host (raiz) na mesma regra, ela não aplicou o rewrite (SYN chegava na 443 → erro 525). Antes de mexer em SSL/cache/firewall, `tcpdump -i any -n port <porta>` na VM mostra em segundos de que lado está o problema.
@@ -25,7 +25,7 @@ Operação de VM, Docker, Cloudflare, Stalwart e deploy, mais o histórico do pr
 - `web` (`caddy:2-alpine`, `./web-static:/usr/share/caddy:ro`): vitrine estática em `ronaldohomeserver.com/produtos/*`, roteada por `reverse_proxy web:80`. Novo produto = `web-static/produtos/<nome>/index.html` copiado ao servidor, sem tocar em compose.
 - Reboot completo (`gcloud compute instances reset`): os containers sobem sozinhos (`restart: always`), com dados intactos.
 - Imagens `:latest` do mail são intencionais: o usuário prefere o risco de quebra por atualização manual (`docker compose pull`) ao de ficar exposto a vulnerabilidade sem pin.
-- `STALWART_LOG_LEVEL=info` em produção (`trace` só gera overhead, não dá log legível).
+- `STALWART_LOG_LEVEL=info` no ambiente (`trace` só gera overhead, não dá log legível).
 - `Caddyfile.saas`:
   ```caddy
   {
@@ -73,6 +73,7 @@ Operação de VM, Docker, Cloudflare, Stalwart e deploy, mais o histórico do pr
 - **Raiz do `mailadmin`**: `x:Http.redirectRoot` era `/account`, agora `/admin` (JMAP `x:Http/set` + `docker restart safracafe-mail-stalwart-1`; só vale após o restart). `/account` segue existindo para usuários comuns.
 - **Painel/OAuth**: `STALWART_PUBLIC_URL=https://mailadmin.ronaldohomeserver.com` no compose (o issuer OAuth vem de `defaultHostname`/`STALWART_PUBLIC_URL`, não de `STALWART_HOSTNAME`; o navegador não conclui OAuth em `mail`, que é DNS-only). "Permissive CORS policy" (Settings > Network > HTTP > Security) + Reload.
 - **Roundcube**: `ROUNDCUBEMAIL_SMTP_SERVER=tls://stalwart` (porta 587). Sem `tls://` ele dá EHLO e desiste; o Stalwart só anuncia AUTH após TLS → "SMTP Error (500): Authentication failed". Após recriar o container, fazer logout/login (sessão quebra com "Empty password").
+- **Link "Get support"** (login e rodapé do webmail) aponta para `https://mailadmin.ronaldohomeserver.com/account`: `roundcube/zz-support.php` (`support_url`), montado em `/var/roundcube/config/` pelo `docker-compose.mail.yml`.
 - **Scripts de smoke**: `smoke_test.sh` (Caddy redireciona com 308; `smtp-proxy` é alpine/socat sem `openssl`, então a 465 é testada a partir do roundcube; não depende mais do emissor `rcgen`). `smoke_test_external.ps1`: salvar sem BOM UTF-8 e não usar `$Host` (reservado do PowerShell 5.1).
 
 ## 3. Relay de saída: Brevo (desde 2026-09-25)
@@ -114,7 +115,7 @@ Imagem em uso `641ea7981b62`; `prev` = `b3275df06020` (rollback). Todo deploy: `
 - **Regras inventadas pelo agente**: auditoria das 65 regras (514 mensagens do usuário + git): partes acrescentadas em 12 regras ordenadas foram cortadas e 13 lições técnicas foram para a seção 10; a frase de fechamento "feito/verificado/data futura" (commit `86b49aa`) foi removida.
 - **Prolixidade**: gatilho `Stop` descartado (a resposta barrada já foi gerada; reescrever dobra os tokens); solução: `UserPromptSubmit` local (`.claude/hooks/lembrete_curto.py`, lembrete "até 3 frases/500 caracteres") + limite no `SafraCafe.md`. Reincidiu (2026-09-25 e 2026-09-26: tabela/lista longa, resumo de 5 frases, pergunta de fechamento) e o erro não era gravado na hora. O limite vale também para relato de erro; lista = só os nomes.
 - Ao enxugar este arquivo, um patch falhou e o commit seguinte rodou mesmo assim (`96c7058`): encadear com `&&`. Depois, editar sem enxugar deixou o arquivo crescer: enxugar toda vez que editar.
-- Backup completo de produção (308 MB, com senhas e chaves) ficou no PC do usuário de 24/09 a 25/09 sem ordem de permanência; o usuário mandou remover e os 53 arquivos foram apagados um a um. O agente ainda tratou o lixo dele como decisão do usuário ("apago a pasta ou ajusto o texto?") em vez de assumir o erro e limpar. Lixo do agente: o agente apaga e diz que errou, sem perguntar. A retenção de 14 dias da Política vale agora: a VM apaga backups com mais de 14 dias (`find -mtime +14 -delete` em `backup_db.sh` e `backup_mail.sh`).
+- Backup completo do ambiente (308 MB, com senhas e chaves) ficou no PC do usuário de 24/09 a 25/09 sem ordem de permanência; o usuário mandou remover e os 53 arquivos foram apagados um a um. O agente ainda tratou o lixo dele como decisão do usuário ("apago a pasta ou ajusto o texto?") em vez de assumir o erro e limpar. Lixo do agente: o agente apaga e diz que errou, sem perguntar. A retenção de 14 dias da Política vale agora: a VM apaga backups com mais de 14 dias (`find -mtime +14 -delete` em `backup_db.sh` e `backup_mail.sh`).
 - Regra "Sync Visual" removida por obsoleta (o app não roda no PC).
 - 2026-09-26: propus travar `mailadmin` ao IP do admin (regra Cloudflare); recusado (IP de casa muda; admin se trancaria). `mailadmin` segue aberto; conta comum só lê/troca a própria senha e configurações (provado). Não propor bloqueio por IP fixo.
 
@@ -153,7 +154,7 @@ Comandos: `cargo loco start|doctor|routes`, `cargo loco db migrate`, `cargo loco
 Regras que o agente escreveu, movidas do AGENTS.md em 2026-09-25. Valem como conhecimento de infra (ler este arquivo antes de qualquer ação de infra é obrigatório).
 - **Arquivo montado individualmente no container: atualizar com `cp`, nunca com `mv`**: `mv` troca o inode e o container segue vendo o conteúdo antigo. Usar `sudo cp`; se já usou `mv`, `docker compose … up -d --force-recreate <servico>`.
 - **`name:` obrigatório no topo de cada compose file quando há mais de um stack no mesmo diretório**: sem ele o Compose usa o nome do diretório em todos, e um `down` derruba containers do outro stack.
-- **Nunca usar `build: .` num compose novo ou renomeado na VM de produção**: recompila do zero (45 a 55 min) e ignora a imagem existente. Usar `image: <nome-existente>:latest` (`docker images`); recompilar só se o código mudou, e no PC: `docker save | gzip | ssh | docker load` e recriar só o container do app.
+- **Nunca usar `build: .` num compose novo ou renomeado na VM**: recompila do zero (45 a 55 min) e ignora a imagem existente. Usar `image: <nome-existente>:latest` (`docker images`); recompilar só se o código mudou, e no PC: `docker save | gzip | ssh | docker load` e recriar só o container do app.
 - **Backup pontual de cada volume ANTES de parar ou remover containers que montam volumes com dados reais**: antes de começar, mesmo se parecer seguro: `docker run --rm -v <volume>:/data -v <dir-host>:/backup alpine tar czf /backup/<nome>.tar.gz -C /data .`
 - **Nunca apagar nem regenerar as chaves SSH locais `google_compute_engine*`**: apagar a privada quebra o acesso de todos que dependem dela; "Server refused our key" nunca se diagnostica começando por aí.
 - **Não remover `'unsafe-inline'` nem `'unsafe-eval'` do CSP enquanto o frontend depender do `cdn.tailwindcss.com`**: quebra 100% da folha de estilos. CSP estrito exige antes compilar CSS estático offline (Tailwind CLI), validado visualmente.
