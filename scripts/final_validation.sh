@@ -143,6 +143,12 @@ G1=$(vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 $DBP \"select count
 vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 $DBP \"update users set approval_status='s_2b91c7a' where email='$REG';\""
 TOK=$(vm "echo '{\"email\":\"$REG\",\"password\":\"SenhaTeste12345\"}' > /tmp/${PREFIX}-login.json; curl -s -H 'Content-Type: application/json' -d @/tmp/${PREFIX}-login.json https://safracafe.ronaldohomeserver.com/api/auth/login | sed -n 's/.*\"token\":\"\([^\"]*\)\".*/\1/p'; rm -f /tmp/${PREFIX}-login.json")
 [ -n "$TOK" ]; chk "usuário de teste entrou (login) para excluir a conta" $?
+# fluxos de negócio reais (fazenda, talhão, colheita, custo, venda, relatórios, agronomia, páginas); só dados deste usuário
+FLOWS=$(vm "TOK='$TOK' bash -s" < "$ROOT/scripts/business_flows.sh")
+while IFS='|' read -r st msg; do
+  case "$st" in PASS) ok "$msg" ;; FAIL) bad "$msg" ;; esac
+done <<< "$FLOWS"
+[ "$(echo "$FLOWS" | grep -c '^PASS|')" -ge 30 ]; chk "fluxos de negócio reais executaram (mínimo de verificações)" $?
 BAD=$(vm "echo '{\"password\":\"SenhaErrada\",\"confirmation\":\"EXCLUIR\"}' > /tmp/${PREFIX}-del.json; curl -s -o /dev/null -w '%{http_code}' -X DELETE -H 'Authorization: Bearer $TOK' -H 'Content-Type: application/json' -d @/tmp/${PREFIX}-del.json https://safracafe.ronaldohomeserver.com/api/auth/account; rm -f /tmp/${PREFIX}-del.json")
 [ "$BAD" = "401" ]; chk "exclusão com senha errada é recusada (401, obtido $BAD)" $?
 EXW=$(vm "curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Authorization: Bearer $TOK' -H 'Content-Type: application/json' -d '{\"password\":\"SenhaErrada\"}' https://safracafe.ronaldohomeserver.com/api/auth/export-data")
