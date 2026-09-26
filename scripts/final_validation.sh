@@ -13,7 +13,7 @@
 # .agent-secrets.local, STALWART_TEST_*). Nunca ronaldo/admin/rogerio ou Gmail.
 # Nota: o aviso de novo cadastro vai para aproval@ (comportamento real do app); o script apaga SÓ
 # o aviso de teste (o UID novo desde antes do cadastro; só se for exatamente 1), por UID. O resto é intocado.
-# Sai com código != 0 se qualquer verificação falhar.
+# Sai com código != 0 se qualquer verificação falhar. Cole a saída inteira.
 # Uso: bash scripts/final_validation.sh
 # =============================================================================
 set -uo pipefail
