@@ -1,5 +1,6 @@
 mod account_deletion;
 mod admin_login;
+mod admin_manage;
 mod admin_reject;
 mod auth;
 mod crawler;

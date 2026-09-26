@@ -873,6 +873,61 @@ pub async fn unlock_user(
     Ok(Redirect::to("/coffee/dashboard").into_response())
 }
 
+/// Corpo das ações destrutivas do painel: a palavra de confirmação (o backend a exige, não só a tela).
+#[derive(Deserialize)]
+pub struct ConfirmParams {
+    #[serde(default)]
+    pub confirmation: String,
+}
+
+/// POST /coffee/users/{id}/delete
+/// Exclui de vez o usuário (aprovado, suspenso ou recusado) e todos os dados dele, com a anotação anônima
+/// de conta apagada (uma restauração de backup não a traz de volta). A conta mestre nunca é excluída.
+pub async fn delete_user(
+    State(ctx): State<AppContext>,
+    Path(id): Path<i64>,
+    headers: axum::http::HeaderMap,
+    Form(params): Form<ConfirmParams>,
+) -> Result<Response> {
+    let Some(admin) = get_authenticated_admin(&ctx, &headers).await else {
+        return Ok(Redirect::to("/coffee").into_response());
+    };
+    if params.confirmation.trim() != "EXCLUIR" {
+        return Ok(Redirect::to("/coffee/dashboard").into_response());
+    }
+    if let Some(user) = users::Entity::find_by_id(id).one(&ctx.db).await? {
+        if user.is_master() {
+            tracing::warn!(user_id = id, operator = admin.id, "Tentativa de excluir a conta mestre pelo painel: recusada");
+        } else {
+            let pid = user.pid;
+            user.delete_with_data(&ctx.db).await?;
+            crate::models::deleted_accounts::record_now(&pid);
+            tracing::warn!(user_id = id, operator = admin.id, "Usuário excluído pelo admin, com todos os dados");
+        }
+    }
+    Ok(Redirect::to("/coffee/dashboard").into_response())
+}
+
+/// POST /coffee/honeypot/clear
+/// Apaga TODO o log de tentativas de acesso a /admin (a armadilha).
+pub async fn clear_honeypot(
+    State(ctx): State<AppContext>,
+    headers: axum::http::HeaderMap,
+    Form(params): Form<ConfirmParams>,
+) -> Result<Response> {
+    let Some(admin) = get_authenticated_admin(&ctx, &headers).await else {
+        return Ok(Redirect::to("/coffee").into_response());
+    };
+    if params.confirmation.trim() != "LIMPAR" {
+        return Ok(Redirect::to("/coffee/dashboard").into_response());
+    }
+    let res = crate::models::_entities::admin_access_attempts::Entity::delete_many()
+        .exec(&ctx.db)
+        .await?;
+    tracing::warn!(operator = admin.id, apagadas = res.rows_affected, "Log do honeypot /admin apagado pelo admin");
+    Ok(Redirect::to("/coffee/dashboard").into_response())
+}
+
 /// POST /coffee/users/{id}/plan
 #[derive(Deserialize)]
 pub struct PlanUpdateParams {
@@ -933,5 +988,7 @@ pub fn routes() -> Routes {
         .add("/users/{id}/suspend", post(suspend_user))
         .add("/users/{id}/unlock", post(unlock_user))
         .add("/users/{id}/plan", post(update_user_plan))
+        .add("/users/{id}/delete", post(delete_user))
+        .add("/honeypot/clear", post(clear_honeypot))
         .add("/logout", get(logout))
 }
