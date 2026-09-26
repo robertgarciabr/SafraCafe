@@ -234,6 +234,39 @@ impl Model {
         Ok(user)
     }
 
+    /// Recusa um cadastro PENDENTE apagando a conta: quem não chegou a entrar não deixa dado
+    /// guardado (LGPD, minimização). Só apaga se o status for pendente; devolve `false` se o
+    /// usuário não existe ou já foi aprovado/suspenso (esses têm dados e nunca são apagados aqui).
+    ///
+    /// # Errors
+    ///
+    /// When the database delete fails
+    pub async fn delete_if_pending(db: &DatabaseConnection, id: i64) -> ModelResult<bool> {
+        let res = users::Entity::delete_many()
+            .filter(users::Column::Id.eq(id))
+            .filter(users::Column::ApprovalStatus.eq(STATUS_PENDING))
+            .exec(db)
+            .await?;
+        Ok(res.rows_affected > 0)
+    }
+
+    /// Apaga os cadastros PENDENTES criados há mais de `days` dias e devolve quantos. Aprovados e
+    /// suspensos nunca entram.
+    ///
+    /// # Errors
+    ///
+    /// When the database delete fails
+    pub async fn purge_pending_older_than(db: &DatabaseConnection, days: i64) -> ModelResult<u64> {
+        let limit: chrono::DateTime<chrono::FixedOffset> =
+            (Local::now() - Duration::days(days)).into();
+        let res = users::Entity::delete_many()
+            .filter(users::Column::ApprovalStatus.eq(STATUS_PENDING))
+            .filter(users::Column::CreatedAt.lt(limit))
+            .exec(db)
+            .await?;
+        Ok(res.rows_affected)
+    }
+
     /// Creates a JWT with token version claim
     ///
     /// # Errors

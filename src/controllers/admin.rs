@@ -809,8 +809,15 @@ pub async fn reject_user(
         return Ok(Redirect::to("/coffee").into_response());
     };
 
-    let user = users::Entity::find_by_id(id).one(&ctx.db).await?;
-    if let Some(user) = user {
+    // Cadastro pendente recusado = conta apagada (LGPD: sem dado guardado de quem não entrou).
+    // Quem já foi aprovado não é apagado por aqui: segue o caminho antigo (marca como recusado).
+    if users::Model::delete_if_pending(&ctx.db, id).await? {
+        tracing::info!(
+            user_id = id,
+            approver = admin.id,
+            "Cadastro pendente recusado e apagado pelo admin"
+        );
+    } else if let Some(user) = users::Entity::find_by_id(id).one(&ctx.db).await? {
         let active = user.into_active_model();
         active.reject(&ctx.db, admin.id).await?;
         tracing::info!(

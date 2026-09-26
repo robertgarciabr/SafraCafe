@@ -1,0 +1,8 @@
+[Unit]
+Description=SafraCafe - apaga cadastros pendentes ha mais de 30 dias
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /home/ronal/SafraCafe/scripts/purge_pending.sh 30

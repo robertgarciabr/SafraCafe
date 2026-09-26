@@ -15,3 +15,5 @@ mod price_quotes;
 mod sales;
 
 mod admin_access_attempts;
+
+mod pending_users;
