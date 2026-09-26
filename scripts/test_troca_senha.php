@@ -183,7 +183,7 @@ $casos = [
     ['tabulacao', "Aa1\tBb2-tab-xx", 'either', null, false, null],
     ['byte nulo', "Aa1\0Bb2-nulo-xx", 'either', null, false, null],
     ['so espacos (8)', '        ', 'either', null, false, null],
-    ['8 caracteres exatos (forte)', 'q7#Zk!9v', 'change', null, true, null],
+    ['8 caracteres aleatorios (fraca pela politica do Stalwart)', 'q7#Zk!9v', 'reject', null, false, null, 'weak'],
     ['7 caracteres (curta)', 'Aa1-xY9', 'reject', null, false, null],
     ['nova vazia', '', 'reject', null, false, null],
     ['confirmacao diferente', 'Aa1-Valida-xx', 'reject', 'Aa1-Outra-xxxx', false, null],
