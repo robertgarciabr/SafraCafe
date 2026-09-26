@@ -12,7 +12,7 @@
 # REGRA: e-mails de teste usam SOMENTE test@ronaldohomeserver.com (credenciais em
 # .agent-secrets.local, STALWART_TEST_*). Nunca ronaldo/admin/rogerio ou Gmail.
 # Nota: o aviso de novo cadastro vai para aproval@ (comportamento real do app); o script apaga SÓ
-# os avisos de teste (corpo com test+zz-teste-), por UID, um a um. O resto de aproval@ é intocado.
+# o aviso de teste (o UID novo desde antes do cadastro; só se for exatamente 1), por UID. O resto é intocado.
 # Sai com código != 0 se qualquer verificação falhar. Cole a saída inteira.
 # Uso: bash scripts/final_validation.sh
 # =============================================================================
@@ -54,16 +54,21 @@ done
 EOF
 }
 
-# aproval@ (caixa real do operador): SÓ avisos de cadastro de teste (corpo com test+zz-teste-), achados por
-# busca, apagados por UID, um a um. Nunca em lote, nunca outra mensagem.
+# aproval@ (caixa real do operador): SÓ o aviso de cadastro de teste, achado por UID novo, apagado por UID.
+# Nunca em lote, nunca outra mensagem.
 aproval_uids() {
   vm "U='$APUSER' P='$APPW' bash -s" <<EOF
-curl -sk imaps://localhost:993/INBOX -u "\$U:\$P" -X "UID SEARCH BODY test+$PREFIX-" | tr -d '\r' | sed -n 's/^\* SEARCH//p'
+curl -sk imaps://localhost:993/INBOX -u "\$U:\$P" -X "UID SEARCH ALL" | tr -d '\r' | sed -n 's/^\* SEARCH//p'
 EOF
+}
+# O aviso não leva mais dados do cadastrante (LGPD), então o de teste é o UID novo desde APBASE.
+# Só apaga se houver EXATAMENTE 1 UID novo; com mais de 1 pode haver cadastro real e nada é apagado.
+aproval_new_uids() {
+  for id in $(aproval_uids); do case " $APBASE " in *" $id "*) ;; *) echo "$id";; esac; done
 }
 aproval_clean() {
   vm "U='$APUSER' P='$APPW' bash -s" <<EOF
-for id in \$(curl -sk imaps://localhost:993/INBOX -u "\$U:\$P" -X "UID SEARCH BODY test+$PREFIX-" | tr -d '\r' | sed -n 's/^\* SEARCH//p'); do
+for id in $1; do
   curl -sk imaps://localhost:993/INBOX -u "\$U:\$P" -X "UID STORE \$id +FLAGS (\\\\Deleted)" >/dev/null
   curl -sk imaps://localhost:993/INBOX -u "\$U:\$P" -X "UID EXPUNGE \$id" >/dev/null
 done
@@ -107,6 +112,7 @@ BADLOGIN=$(vm "curl -sk imaps://localhost:993/ -u '$TUSER:senha-errada' -o /dev/
 
 echo "== 4. CADASTRO REAL NO APP + ENTREGA + BACKUPS"
 REG="test+${PREFIX}-$TS@ronaldohomeserver.com"
+APBASE=$(aproval_uids | tr '\n' ' ')
 CODE=$(vm "echo '{\"name\":\"Zz Teste\",\"email\":\"$REG\",\"password\":\"SenhaTeste12345\"}' > /tmp/${PREFIX}.json; curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d @/tmp/${PREFIX}.json https://safracafe.ronaldohomeserver.com/api/auth/register")
 [ "$CODE" = "200" ]; chk "POST /api/auth/register = 200 (obtido $CODE)" $?
 sleep 20
@@ -120,9 +126,11 @@ BI=$(vm 'cd /home/ronal/backups; bad=0; for f in $(sudo find . -name "*.tar.gz" 
 echo "== 5. LIMPEZA DOS RESIDUOS (somente prefixo ${PREFIX}, por e-mail/UID exato)"
 imap_clean
 NU2=$(imap_uids | wc -w); [ "$NU2" = "0" ]; chk "0 mensagens ${PREFIX} restantes na caixa test@" $?
-NA=$(aproval_uids | wc -w); [ "$NA" -ge 1 ]; chk "aviso de cadastro desta rodada chegou em aproval@ ($NA)" $?
-aproval_clean
-NA2=$(aproval_uids | wc -w); [ "$NA2" = "0" ]; chk "0 avisos de teste restantes em aproval@" $?
+NEWU=$(aproval_new_uids | tr '\n' ' '); NA=$(echo $NEWU | wc -w)
+[ "$NA" -ge 1 ]; chk "aviso de cadastro desta rodada chegou em aproval@ ($NA novo)" $?
+[ "$NA" = "1" ]; chk "exatamente 1 aviso novo em aproval@ (com mais, nada é apagado)" $?
+[ "$NA" = "1" ] && aproval_clean "$NEWU"
+NA2=$(aproval_new_uids | wc -w); [ "$NA2" = "0" ]; chk "0 avisos de teste restantes em aproval@" $?
 # Exclusão pela rota real do botão "Excluir minha conta": aprova o usuário de teste (e-mail exato), entra e apaga com senha + EXCLUIR
 DBP="/usr/app/data/safracafe_production.sqlite"
 vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 $DBP \"update users set approval_status='s_2b91c7a' where email='$REG';\""
