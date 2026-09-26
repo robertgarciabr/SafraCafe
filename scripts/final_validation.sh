@@ -184,6 +184,16 @@ LG=$(vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 $DB \"select count(
 vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 $DB \"delete from admin_access_attempts where user_agent like '${PREFIX}-%';\""
 LG2=$(vm "sudo docker exec safracafe-saas-safracafe-1 sqlite3 $DB \"select count(*) from admin_access_attempts where user_agent like '${PREFIX}-%';\""); [ "$LG2" = "0" ]; chk "0 linhas ${PREFIX} restantes no log /admin" $?
 
+echo "== 8. CÓPIA LEGÍVEL DA CONFIGURAÇÃO DO STALWART (sem segredos)"
+ADU="$(sec STALWART_ADMIN_USER)"; ADP="$(sec STALWART_ADMIN_PASSWORD)"
+EXPO=$( { head -n1 "$ROOT/scripts/export_stalwart_config.sh" | tr -d '\r'; printf '%s\n%s\n' "$ADU" "$ADP"; tail -n +2 "$ROOT/scripts/export_stalwart_config.sh" | tr -d '\r'; } | vm 'bash -s' 2>&1 | tail -n 1)
+echo "  $EXPO"
+echo "$EXPO" | grep -q "^export: "; chk "export da configuração do Stalwart gerado" $?
+EXF=$(echo "$EXPO" | sed -n 's/.*-> //p')
+vm "sudo gzip -t '$EXF'"; chk "arquivo exportado é um gzip válido" $?
+LEAK=$(vm "sudo zcat '$EXF' | grep -c -F '$ADP' || true")
+[ "${LEAK:-1}" = "0" ]; chk "a senha do admin não aparece no arquivo exportado" $?
+
 echo "=================================================="
 if [ "$FAILS" -eq 0 ]; then echo "🟢 VALIDAÇÃO FINAL: TUDO OK"; else echo "🔴 VALIDAÇÃO FINAL: $FAILS FALHA(S)"; fi
 exit "$FAILS"
