@@ -102,7 +102,7 @@ async fn admin_suspend_unlock_and_plan_work_for_master_and_are_refused_without_s
         for path in ["suspend", "unlock", "plan"] {
             let res = req
                 .post(&format!("/coffee/users/{}/{path}", target.id))
-                .form(&json!({"plan": "premium"}))
+                .form(&json!({"plan": "safra_pro"}))
                 .await;
             assert_eq!(res.status_code().as_u16(), 303, "{path}");
             assert_eq!(res.header("location").to_str().unwrap(), "/coffee", "{path}");
@@ -143,13 +143,13 @@ async fn admin_suspend_unlock_and_plan_work_for_master_and_are_refused_without_s
         let res = req
             .post(&format!("/coffee/users/{}/plan", target.id))
             .add_header(header::COOKIE, session)
-            .form(&json!({"plan": "premium"}))
+            .form(&json!({"plan": "safra_pro"}))
             .await;
         assert_eq!(res.status_code().as_u16(), 303);
         let after = users::Model::find_by_email(&ctx.db, "alvo-admin@test.com")
             .await
             .unwrap();
-        assert_eq!(after.subscription_plan, "premium");
+        assert_eq!(after.subscription_plan, "safra_pro");
     })
     .await;
 }

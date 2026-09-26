@@ -22,6 +22,7 @@ mod m20260924_035006_add_user_id_to_buyers;
 mod m20260925_125123_admin_access_attempts;
 mod m20260926_120000_drop_unused_user_columns;
 mod m20260926_190000_add_terms_acceptance_to_users;
+mod m20260926_200000_create_admin_audit_log;
 pub struct Migrator;
 
 #[async_trait::async_trait]
@@ -48,6 +49,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20260925_125123_admin_access_attempts::Migration),
             Box::new(m20260926_120000_drop_unused_user_columns::Migration),
             Box::new(m20260926_190000_add_terms_acceptance_to_users::Migration),
+            Box::new(m20260926_200000_create_admin_audit_log::Migration),
             // inject-above (do not remove this comment)
         ]
     }

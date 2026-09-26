@@ -1,0 +1,119 @@
+{% extends "admin/layout.html" %}
+
+{% block page %}
+{% if flash %}
+<div class="rounded-md p-4 text-sm ring-1 {% if flash.kind == 'ok' %}bg-emerald-50 text-emerald-800 ring-emerald-200{% else %}bg-rose-50 text-rose-800 ring-rose-200{% endif %}">
+  <p class="font-semibold">{{ flash.title }}</p>
+  <p class="mt-1">{{ flash.message }}</p>
+  {% if flash.secret %}
+    <p class="mt-2"><code class="select-all rounded bg-white px-2 py-1 font-mono text-base text-slate-900 ring-1 ring-slate-300">{{ flash.secret }}</code></p>
+  {% endif %}
+</div>
+{% endif %}
+
+<form method="GET" action="/coffee/users" class="flex flex-wrap items-end gap-3" hx-disable>
+  <div>
+    <label for="q" class="block text-xs font-medium text-slate-600">Buscar</label>
+    <input id="q" name="q" value="{{ filter_q }}" placeholder="nome ou e-mail" class="mt-1 block w-64 rounded-md border-0 py-1.5 text-sm text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300">
+  </div>
+  <div>
+    <label for="status" class="block text-xs font-medium text-slate-600">Status</label>
+    <select id="status" name="status" class="mt-1 block rounded-md border-0 py-1.5 text-sm text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300">
+      <option value="">Todos</option>
+      <option value="pending" {% if filter_status == "pending" %}selected{% endif %}>Pendentes</option>
+      <option value="approved" {% if filter_status == "approved" %}selected{% endif %}>Ativos</option>
+      <option value="suspended" {% if filter_status == "suspended" %}selected{% endif %}>Suspensos</option>
+    </select>
+  </div>
+  <button type="submit" class="rounded-md bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-500">Filtrar</button>
+  <a href="/coffee/users" class="rounded-md px-3 py-1.5 text-sm font-semibold text-slate-600 ring-1 ring-slate-300 hover:bg-slate-50">Limpar</a>
+  <span class="text-xs text-slate-500">{{ users | length }} de {{ total }} usuário(s)</span>
+</form>
+
+<div class="bg-white shadow-sm rounded-xl border border-slate-200 overflow-x-auto">
+  {% if users | length == 0 %}
+    <div class="p-8 text-center text-sm text-slate-500">Nenhum usuário encontrado com esse filtro.</div>
+  {% else %}
+  <table class="min-w-full divide-y divide-slate-200">
+    <thead class="bg-slate-50 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">
+      <tr>
+        <th scope="col" class="py-3 pl-4 pr-3">Usuário</th>
+        <th scope="col" class="px-3 py-3">Status</th>
+        <th scope="col" class="px-3 py-3">Plano</th>
+        <th scope="col" class="px-3 py-3">Propriedades</th>
+        <th scope="col" class="px-3 py-3">Aceite dos termos</th>
+        <th scope="col" class="px-3 py-3">Última atividade</th>
+        <th scope="col" class="py-3 pl-3 pr-4 text-right">Ações</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-200 bg-white text-sm">
+      {% for u in users %}
+      <tr class="align-top hover:bg-slate-50 transition-colors">
+        <td class="py-3 pl-4 pr-3">
+          <div class="font-medium text-slate-900">{{ u.name }}</div>
+          <div class="text-xs text-slate-500">{{ u.email }}</div>
+          <div class="text-xs text-slate-400">{{ u.role }} · cadastro em {{ u.created_at }}</div>
+        </td>
+        <td class="px-3 py-3 whitespace-nowrap">
+          {% if u.status == "approved" %}
+            <span class="inline-flex rounded-md bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20">● {{ u.status_label }}</span>
+          {% elif u.status == "pending" %}
+            <span class="inline-flex rounded-md bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-600/20">◔ {{ u.status_label }}</span>
+          {% else %}
+            <span class="inline-flex rounded-md bg-rose-50 px-2 py-1 text-xs font-medium text-rose-700 ring-1 ring-inset ring-rose-600/20">✕ {{ u.status_label }}</span>
+          {% endif %}
+          {% if u.is_locked %}<div class="mt-1 text-xs font-semibold text-rose-700">🔒 bloqueado ({{ u.failed_login_attempts }} falhas)</div>{% endif %}
+        </td>
+        <td class="px-3 py-3 whitespace-nowrap">
+          {% if u.is_master %}
+            <span class="text-xs text-slate-400">—</span>
+          {% else %}
+          <form method="POST" action="/coffee/users/{{ u.id }}/plan?volta=usuarios" hx-disable>
+            <select name="plan" onchange="this.form.submit()" class="rounded-md border-0 py-1 pl-2 pr-6 text-xs text-slate-700 ring-1 ring-inset ring-slate-300">
+              <option value="free_tier" {% if u.plan == "free_tier" %}selected{% endif %}>Trial gratuito</option>
+              <option value="safra_pro" {% if u.plan == "safra_pro" %}selected{% endif %}>Safra Pro</option>
+              <option value="safra_enterprise" {% if u.plan == "safra_enterprise" %}selected{% endif %}>Enterprise</option>
+            </select>
+          </form>
+          {% endif %}
+        </td>
+        <td class="px-3 py-3 text-xs text-slate-500">{{ u.farms_summary }} ({{ u.total_area_ha }} ha)</td>
+        <td class="px-3 py-3 text-xs text-slate-600 whitespace-nowrap">{{ u.terms }}</td>
+        <td class="px-3 py-3 text-xs text-slate-500 whitespace-nowrap">{{ u.last_activity }}</td>
+        <td class="py-3 pl-3 pr-4 text-right">
+          {% if u.is_master %}
+            <span class="text-xs text-slate-400">conta protegida</span>
+          {% else %}
+          <div class="flex flex-wrap justify-end gap-1.5">
+            {% if u.status == "pending" %}
+              <form method="POST" action="/coffee/users/{{ u.id }}/approve?volta=usuarios" hx-disable><button type="submit" class="rounded bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-500">Liberar</button></form>
+              <form method="POST" action="/coffee/users/{{ u.id }}/reject?volta=usuarios" hx-disable onsubmit="return confirm('Rejeitar e apagar este cadastro pendente?');"><button type="submit" class="rounded bg-rose-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-rose-500">Rejeitar</button></form>
+            {% elif u.status == "approved" %}
+              <form method="POST" action="/coffee/users/{{ u.id }}/suspend?volta=usuarios" hx-disable onsubmit="return confirm('Suspender o acesso deste usuário agora?');"><button type="submit" class="rounded bg-slate-100 px-2.5 py-1 text-xs font-semibold text-rose-700 ring-1 ring-inset ring-rose-300 hover:bg-rose-50">Suspender</button></form>
+            {% else %}
+              <form method="POST" action="/coffee/users/{{ u.id }}/approve?volta=usuarios" hx-disable><button type="submit" class="rounded bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-500">Reativar</button></form>
+            {% endif %}
+            {% if u.is_locked or u.failed_login_attempts > 0 %}
+              <form method="POST" action="/coffee/users/{{ u.id }}/unlock?volta=usuarios" hx-disable><button type="submit" class="rounded bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50">Desbloquear</button></form>
+            {% endif %}
+            <details class="text-left">
+              <summary class="cursor-pointer rounded bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300">Senha</summary>
+              <form method="POST" action="/coffee/users/{{ u.id }}/password" hx-disable class="mt-2 flex flex-col gap-1" onsubmit="return confirm('Redefinir a senha deste usuário? As sessões dele serão encerradas.');">
+                <input name="new_password" type="text" autocomplete="off" placeholder="vazio = gerar uma" minlength="8" maxlength="128" class="w-44 rounded-md border-0 py-1 text-xs ring-1 ring-inset ring-slate-300">
+                <button type="submit" class="rounded bg-slate-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-slate-600">Redefinir senha</button>
+              </form>
+            </details>
+            <form method="POST" action="/coffee/users/{{ u.id }}/delete?volta=usuarios" hx-disable onsubmit="return confirm('Excluir este usuário e TODOS os dados dele? Isso não pode ser desfeito.');">
+              <input type="hidden" name="confirmation" value="EXCLUIR">
+              <button type="submit" class="rounded bg-rose-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-rose-600">Excluir</button>
+            </form>
+          </div>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</div>
+{% endblock page %}

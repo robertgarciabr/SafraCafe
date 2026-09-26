@@ -110,7 +110,7 @@ async fn honeypot_clips_huge_headers_without_breaking_utf8() {
 
 #[tokio::test]
 #[serial_test::serial]
-async fn coffee_dashboard_lists_honeypot_attempts_with_escaping() {
+async fn coffee_security_page_lists_honeypot_attempts_with_escaping() {
     request::<App, _, _>(|req, ctx| async move {
         // Admin mestre aprovado com sessão válida.
         let email = "painel-honeypot@test.com";
@@ -138,7 +138,7 @@ async fn coffee_dashboard_lists_honeypot_attempts_with_escaping() {
             .await;
 
         let res = req
-            .get("/coffee/dashboard")
+            .get("/coffee/security")
             .add_header(
                 header::COOKIE,
                 HeaderValue::from_str(&format!("coffee_auth_session={token}")).unwrap(),

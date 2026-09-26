@@ -1,15 +1,17 @@
 //! Painel administrativo (`/coffee`): sessão com 2FA, usuários, segurança e resumo.
 
 mod accounts;
+mod audit;
 mod auth;
 mod security;
 mod summary;
 
 use axum::http::header;
 use loco_rs::prelude::*;
-use sea_orm::{ActiveModelTrait, ActiveValue};
+use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter};
 use serde::Deserialize;
-use crate::models::_entities::users;
+
+use crate::models::{_entities::users, users::STATUS_PENDING};
 
 const COFFEE_COOKIE: &str = "coffee_auth_session";
 const COFFEE_PENDING_COOKIE: &str = "coffee_2fa_pending";
@@ -98,6 +100,45 @@ pub struct ConfirmParams {
     pub confirmation: String,
 }
 
+/// Para onde o painel volta depois de uma ação (`?volta=usuarios|seguranca`; o padrão é o resumo).
+#[derive(Debug, Default, Deserialize)]
+pub struct Volta {
+    #[serde(default)]
+    pub volta: String,
+}
+
+impl Volta {
+    pub fn destino(&self) -> &'static str {
+        match self.volta.as_str() {
+            "usuarios" => "/coffee/users",
+            "seguranca" => "/coffee/security",
+            _ => "/coffee/dashboard",
+        }
+    }
+}
+
+/// Dados que todas as páginas do painel precisam (cabeçalho, navegação e o selo de pendentes).
+async fn layout_context(ctx: &AppContext, admin: &users::Model, active: &str) -> Result<serde_json::Value> {
+    let pending = users::Entity::find()
+        .filter(users::Column::ApprovalStatus.eq(STATUS_PENDING))
+        .count(&ctx.db)
+        .await?;
+    Ok(serde_json::json!({
+        "admin_name": admin.name,
+        "admin_email": admin.email,
+        "active": active,
+        "pending_count": pending,
+    }))
+}
+
+/// Junta os campos de `extra` ao objeto `base`.
+fn merge(mut base: serde_json::Value, extra: serde_json::Value) -> serde_json::Value {
+    if let (Some(b), serde_json::Value::Object(e)) = (base.as_object_mut(), extra) {
+        b.extend(e);
+    }
+    base
+}
+
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/coffee")
@@ -109,6 +150,10 @@ pub fn routes() -> Routes {
         .add("/verify-2fa", get(auth::verify_2fa_view))
         .add("/verify-2fa", post(auth::verify_2fa_action))
         .add("/dashboard", get(summary::dashboard_view))
+        .add("/users", get(accounts::users_view))
+        .add("/security", get(security::security_view))
+        .add("/audit", get(audit::audit_view))
+        .add("/users/{id}/password", post(accounts::reset_password))
         .add("/users/{id}/approve", post(accounts::approve_user))
         .add("/users/{id}/reject", post(accounts::reject_user))
         .add("/users/{id}/suspend", post(accounts::suspend_user))

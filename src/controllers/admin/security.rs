@@ -2,14 +2,15 @@ use axum::{
     extract::{Form, State},
     response::{IntoResponse, Redirect, Response},
 };
+use loco_rs::controller::views::engine::TeraView;
 use loco_rs::prelude::*;
 use sea_orm::EntityTrait;
 use serde::Serialize;
-use crate::models::admin_access_attempts::{self as attempts, looks_automated};
 
-use super::{
-    get_authenticated_admin, ConfirmParams,
-};
+use super::{get_authenticated_admin, layout_context, merge, ConfirmParams};
+use crate::models::_entities::users;
+use crate::models::admin_access_attempts::{self as attempts, looks_automated};
+use crate::models::admin_audit_log;
 
 #[derive(Serialize)]
 pub struct SecurityIncidentView {
@@ -159,11 +160,63 @@ pub async fn clear_honeypot(
         return Ok(Redirect::to("/coffee").into_response());
     };
     if params.confirmation.trim() != "LIMPAR" {
-        return Ok(Redirect::to("/coffee/dashboard").into_response());
+        return Ok(Redirect::to("/coffee/security").into_response());
     }
     let res = crate::models::_entities::admin_access_attempts::Entity::delete_many()
         .exec(&ctx.db)
         .await?;
     tracing::warn!(operator = admin.id, apagadas = res.rows_affected, "Log do honeypot /admin apagado pelo admin");
-    Ok(Redirect::to("/coffee/dashboard").into_response())
+    admin_audit_log::Model::record(
+        &ctx.db,
+        admin.id,
+        "honeypot_clear",
+        None,
+        Some(format!("{} registro(s) apagado(s)", res.rows_affected)),
+    )
+    .await;
+    Ok(Redirect::to("/coffee/security").into_response())
+}
+
+/// GET /coffee/security: contas bloqueadas ou com tentativas de senha falhas, e o log do honeypot.
+pub async fn security_view(
+    ViewEngine(v): ViewEngine<TeraView>,
+    State(ctx): State<AppContext>,
+    headers: axum::http::HeaderMap,
+) -> Result<Response> {
+    let Some(admin) = get_authenticated_admin(&ctx, &headers).await else {
+        return Ok(Redirect::to("/coffee").into_response());
+    };
+    let now = chrono::Utc::now();
+    let incidents: Vec<SecurityIncidentView> = users::Entity::find()
+        .all(&ctx.db)
+        .await?
+        .into_iter()
+        .filter_map(|u| {
+            let is_locked = u.locked_until.map(|l| l > now).unwrap_or(false);
+            (u.failed_login_attempts > 0 || is_locked).then(|| SecurityIncidentView {
+                id: u.id,
+                name: u.name,
+                email: u.email,
+                failed_attempts: u.failed_login_attempts,
+                is_locked,
+                locked_until: u
+                    .locked_until
+                    .map(|l| l.format("%d/%m/%Y %H:%M").to_string())
+                    .unwrap_or_else(|| "-".into()),
+            })
+        })
+        .collect();
+    let rows = attempts::Model::all_newest_first(&ctx.db).await?;
+    let base = layout_context(&ctx, &admin, "seguranca").await?;
+    format::render().view(
+        &v,
+        "admin/security.html",
+        merge(
+            base,
+            serde_json::json!({
+                "security_incidents": incidents,
+                "honeypot": honeypot_context(&rows),
+            }),
+        ),
+    )
 }

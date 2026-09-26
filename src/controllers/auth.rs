@@ -285,6 +285,11 @@ async fn refresh(
         return unauthorized("Usuário não encontrado.");
     };
 
+    // Conta suspensa ou recusada não renova a sessão (só o admin mestre é isento da aprovação).
+    if !user.is_master() && !user.is_approved() {
+        return unauthorized("Acesso não autorizado para esta conta.");
+    }
+
     // Sem o aceite da versão atual da Política e dos Termos não há sessão: entra de novo pelo login.
     if user.needs_terms() {
         return unauthorized("Aceite a Política de Privacidade e os Termos de Uso para continuar.");

@@ -166,15 +166,18 @@ async fn clearing_the_honeypot_log_needs_session_and_confirmation() {
 
 #[tokio::test]
 #[serial_test::serial]
-async fn the_dashboard_shows_the_delete_and_clear_buttons() {
+async fn the_panel_pages_show_the_delete_and_clear_buttons() {
     request::<App, _, _>(|req, ctx| async move {
         prepare_data::init_user_login(&req, &ctx).await;
         let (_admin, cookie) = master(&req, &ctx).await;
-        let res = req.get("/coffee/dashboard").add_header(header::COOKIE, cookie).await;
+
+        let res = req.get("/coffee/security").add_header(header::COOKIE, cookie.clone()).await;
         assert_eq!(res.status_code().as_u16(), 200);
-        let html = res.text();
-        assert!(html.contains("Limpar log do honeypot"));
-        assert!(html.contains("/delete"), "botão Excluir usuário ausente");
+        assert!(res.text().contains("Limpar log do honeypot"));
+
+        let res = req.get("/coffee/users").add_header(header::COOKIE, cookie).await;
+        assert_eq!(res.status_code().as_u16(), 200);
+        assert!(res.text().contains("/delete"), "botão Excluir usuário ausente");
     })
     .await;
 }

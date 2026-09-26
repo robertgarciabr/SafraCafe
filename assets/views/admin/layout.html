@@ -1,0 +1,31 @@
+{% extends "layouts/base.html" %}
+
+{% block title %}Painel administrativo - SafraCafé{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+  <div class="md:flex md:items-center md:justify-between border-b border-slate-200 pb-4">
+    <div class="min-w-0 flex-1">
+      <div class="flex items-center gap-2">
+        <span class="inline-flex items-center rounded-md bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20">● 2FA ativo</span>
+        <span class="inline-flex items-center rounded-md bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-600/20">Painel restrito /coffee</span>
+      </div>
+      <h1 class="mt-2 text-2xl font-bold leading-7 text-slate-900 sm:text-3xl sm:tracking-tight">Painel administrativo</h1>
+      <p class="mt-1 text-sm text-slate-500">Operador: <strong class="text-slate-700">{{ admin_name }}</strong> ({{ admin_email }})</p>
+    </div>
+    <div class="mt-4 md:ml-4 md:mt-0">
+      <a href="/coffee/logout" class="inline-flex items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-rose-700 shadow-sm ring-1 ring-inset ring-rose-300 hover:bg-rose-50 transition-colors">Encerrar sessão</a>
+    </div>
+  </div>
+
+  <nav class="flex flex-wrap gap-2" aria-label="Seções do painel">
+    <a href="/coffee/dashboard" class="rounded-md px-3 py-1.5 text-sm font-semibold {% if active == 'resumo' %}bg-brand-600 text-white{% else %}bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50{% endif %}">Resumo</a>
+    <a href="/coffee/users" class="rounded-md px-3 py-1.5 text-sm font-semibold {% if active == 'usuarios' %}bg-brand-600 text-white{% else %}bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50{% endif %}">Usuários{% if pending_count > 0 %} <span class="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">{{ pending_count }}</span>{% endif %}</a>
+    <a href="/coffee/security" class="rounded-md px-3 py-1.5 text-sm font-semibold {% if active == 'seguranca' %}bg-brand-600 text-white{% else %}bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50{% endif %}">Segurança</a>
+    <a href="/coffee/backups" class="rounded-md px-3 py-1.5 text-sm font-semibold {% if active == 'backups' %}bg-brand-600 text-white{% else %}bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50{% endif %}">Backups</a>
+    <a href="/coffee/audit" class="rounded-md px-3 py-1.5 text-sm font-semibold {% if active == 'auditoria' %}bg-brand-600 text-white{% else %}bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50{% endif %}">Auditoria</a>
+  </nav>
+
+  {% block page %}{% endblock page %}
+</div>
+{% endblock content %}
