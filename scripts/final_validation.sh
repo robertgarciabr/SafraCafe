@@ -110,6 +110,21 @@ sleep 6
 NU=$(imap_uids | wc -w); [ "$NU" -ge 1 ]; chk "e-mail chegou na caixa test@ (IMAPS): $NU mensagem(ns)" $?
 BADLOGIN=$(vm "curl -sk imaps://localhost:993/ -u '$TUSER:senha-errada' -o /dev/null -w '%{http_code}'"); [ "$BADLOGIN" != "200" ]; chk "login com senha errada é rejeitado" $?
 
+echo "== 3b. TROCA DE SENHA PELO ROUNDCUBE (somente test@; termina na senha original)"
+NEWPW="ZzTeste-${TS}-Aa1"
+rcpw() { # login-senha atual-digitada nova
+  vm "sudo docker exec -i -e RU='$TUSER' -e RL='$1' -e RC='$2' -e RN='$3' safracafe-mail-roundcube-1 php" < "$ROOT/scripts/rc_change_password.php"
+}
+imap_ok() { vm "curl -sk imaps://localhost:993/INBOX -u '$TUSER:$1' -X NOOP >/dev/null 2>&1"; }
+TELA=$(rcpw "$TPW" "senha-errada-$TS" "$NEWPW")
+imap_ok "$NEWPW"; [ $? != 0 ]; chk "senha atual errada na tela de senha: troca recusada (${TELA:-sem resposta})" $?
+imap_ok "$TPW"; chk "senha original continua valendo após a tentativa recusada" $?
+rcpw "$TPW" "$TPW" "$NEWPW" >/dev/null
+imap_ok "$NEWPW"; chk "troca pelo Roundcube: a senha nova vale (IMAP)" $?
+imap_ok "$TPW"; [ $? != 0 ]; chk "troca pelo Roundcube: a senha antiga deixou de valer" $?
+rcpw "$NEWPW" "$NEWPW" "$TPW" >/dev/null
+imap_ok "$TPW"; chk "senha de test@ restaurada à original" $?
+
 echo "== 4. CADASTRO REAL NO APP + ENTREGA + BACKUPS"
 REG="test+${PREFIX}-$TS@ronaldohomeserver.com"
 APBASE=$(aproval_uids | tr '\n' ' ')
