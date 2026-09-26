@@ -111,7 +111,7 @@ O ambiente de produção oficial está ativo em: **`https://safracafe.ronaldohom
 
 ##### Executando Testes Automatizados
 ```bash
-# Executa a suíte completa de 71 testes automatizados (unitários, integração e segurança)
+# Executa a suíte completa de 96 testes automatizados (unitários, integração e segurança)
 cargo test
 ```
 
