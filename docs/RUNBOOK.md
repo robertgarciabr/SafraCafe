@@ -111,6 +111,7 @@ Imagem em uso `641ea7981b62`; `prev` = `b3275df06020` (rollback). Todo deploy: `
 - Ao enxugar este arquivo, um patch falhou e o commit seguinte rodou mesmo assim (`96c7058`): encadear com `&&`. Depois, editar sem enxugar deixou o arquivo crescer: enxugar toda vez que editar.
 - Backup completo de produção (308 MB, com senhas e chaves) ficou no PC do usuário de 24/09 a 25/09 sem ordem de permanência; o usuário mandou remover e os 53 arquivos foram apagados um a um. O agente ainda tratou o lixo dele como decisão do usuário ("apago a pasta ou ajusto o texto?") em vez de assumir o erro e limpar. Lixo do agente: o agente apaga e diz que errou, sem perguntar. A retenção de 14 dias da Política vale agora: a VM apaga backups com mais de 14 dias (`find -mtime +14 -delete` em `backup_db.sh` e `backup_mail.sh`).
 - Regra "Sync Visual" removida por obsoleta (o app não roda no PC).
+- 2026-09-26: propus travar `mailadmin` ao IP do admin (regra Cloudflare); o usuário recusou: IP de casa muda e o admin se trancaria. Decisão: `mailadmin` continua aberto; uma conta comum só lê/troca a própria senha e configurações (provado). Não propor bloqueio por IP fixo do admin.
 
 ## 7. Segurança: notas
 - **Magic-link removido** (era mock do gerador do Loco, nunca lançado; cadastro real usa fila de aprovação manual): rota, controller, mailer, model e testes removidos em `b971c6b`. Pedir de volta = decisão de produto nova.
