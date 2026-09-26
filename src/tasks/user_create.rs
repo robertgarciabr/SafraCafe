@@ -1,7 +1,6 @@
 use loco_rs::prelude::*;
 
 use crate::{
-    mailers::auth::AuthMailer,
     models::{_entities::users, users::RegisterParams},
 };
 
@@ -53,32 +52,6 @@ impl Task for UserCreate {
                 return Err(Error::string(&format!("Failed to create user. err: {err}")));
             }
         };
-
-        // Set email verification sent (same as register controller)
-        let user = user
-            .into_active_model()
-            .set_email_verification_sent(&app_context.db)
-            .await
-            .map_err(|err| {
-                tracing::error!(
-                    message = err.to_string(),
-                    user_email = &register_params.email,
-                    "could not set email verification"
-                );
-                Error::string("Failed to set email verification")
-            })?;
-
-        // Send welcome email (same as register controller)
-        AuthMailer::send_welcome(app_context, &user)
-            .await
-            .map_err(|err| {
-                tracing::error!(
-                    message = err.to_string(),
-                    user_email = &register_params.email,
-                    "could not send welcome email"
-                );
-                Error::string("Failed to send welcome email")
-            })?;
 
         tracing::info!(
             message = "User creation task completed successfully",

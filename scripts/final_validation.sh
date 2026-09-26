@@ -119,7 +119,7 @@ REG2="test+${PREFIX}-old-$TS@ronaldohomeserver.com"
 CODE2=$(vm "echo '{\"name\":\"Zz Teste Antigo\",\"email\":\"$REG2\",\"password\":\"SenhaTeste12345\"}' > /tmp/${PREFIX}-old.json; curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d @/tmp/${PREFIX}-old.json https://safracafe.ronaldohomeserver.com/api/auth/register; rm -f /tmp/${PREFIX}-old.json")
 [ "$CODE2" = "200" ]; chk "segundo cadastro de teste (será envelhecido) = 200 (obtido $CODE2)" $?
 sleep 20
-NR=$(imap_uids | wc -w); [ "$NR" -ge 2 ]; chk "e-mail de boas-vindas chegou na caixa test@ (total zz-teste: $NR)" $?
+NR=$(imap_uids | wc -w); [ "$NR" = "1" ]; chk "cadastro não envia e-mail ao cadastrante (só a mensagem do teste de ida e volta em test@: $NR)" $?
 ME=$(vm 'sudo docker logs --since 5m safracafe-saas-safracafe-1 2>&1 | grep -ci "mailer error"'); [ "$ME" = "0" ]; chk "0 'mailer error' no app" $?
 RL=$(vm 'sudo docker exec safracafe-mail-stalwart-1 sh -c "cat /var/lib/stalwart/logs/stalwart.* 2>/dev/null" | grep -a delivery.delivered | grep -ac smtp-relay.brevo.com'); [ "${RL:-0}" -ge 1 ]; chk "relay de saída: já houve entrega real via smtp-relay.brevo.com (Brevo) nos logs ($RL)" $?
 BK=$(vm 'sudo systemctl start safracafe-backup-db.service safracafe-backup-mail.service; echo $?'); [ "$BK" = "0" ]; chk "backups db+mail executaram" $?

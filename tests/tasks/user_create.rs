@@ -25,7 +25,7 @@ async fn test_can_run_user_create() {
     );
 
     let deliveries = boot.app_context.mailer.unwrap().deliveries();
-    assert_eq!(deliveries.count, 1, "Exactly one email should be sent");
+    assert_eq!(deliveries.count, 0, "No email should be sent");
 
     let user = users::Model::find_by_email(&boot.app_context.db, email).await;
     assert!(user.is_ok());
