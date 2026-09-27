@@ -40,4 +40,10 @@
     </div>
   </div>
 </div>
+<script>
+document.body.addEventListener('htmx:load', function () {
+  var campo = document.getElementById('code');
+  if (campo) { campo.focus(); }
+});
+</script>
 {% endblock %}
