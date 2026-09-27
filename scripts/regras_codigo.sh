@@ -114,5 +114,34 @@ for mem in AGENTS.md docs/RUNBOOK.md; do
   [ -n "$DUP" ] && bad "título de regra duplicado em $mem (gravou sem varrer antes): $(echo "$DUP" | head -3 | tr '\n' ' ')"
 done
 
+# Regressão de "limpeza imediata": nenhum container de teste (nome com "teste" ou "-local")
+# do agente deve sobrar rodando. No Git Bash (onde este script roda) o docker nativo não
+# existe no PATH; nesta VM o docker mora no WSL. Checa os dois, nunca só um (senão a
+# checagem vira um "passa de graça" silencioso — foi exatamente o furo achado ao testar).
+DOCKER_PS=""
+if command -v docker >/dev/null 2>&1; then
+  DOCKER_PS="$(docker ps --format '{{.Names}}' 2>/dev/null || true)"
+elif command -v wsl.exe >/dev/null 2>&1; then
+  DOCKER_PS="$(wsl.exe -d Ubuntu -- docker ps --format '{{.Names}}' 2>/dev/null || true)"
+fi
+if [ -z "$DOCKER_PS" ] && ! command -v docker >/dev/null 2>&1 && ! command -v wsl.exe >/dev/null 2>&1; then
+  bad "não consegui checar containers (nem docker nem wsl.exe no PATH) — checagem de limpeza pulada, não confiar no exit 0 pra essa regra"
+fi
+SOBRA=$(echo "$DOCKER_PS" | grep -iE 'teste|-local' || true)
+[ -n "$SOBRA" ] && bad "container de teste ainda rodando (limpeza não foi imediata): $(echo "$SOBRA" | tr '\n' ' ')"
+
+# "Mostrar texto literal gravado": não dá para checar por arquivo se o agente COLOU o texto
+# na resposta (isso não fica salvo em nenhum arquivo — é comportamento da conversa, não
+# estado do repo). Mitigação real: sempre que este script roda depois de uma gravação, ele
+# IMPRIME o diff exato de AGENTS.md/RUNBOOK.md, forçando o texto literal a aparecer na saída
+# que o agente já é obrigado a mostrar (não depende de o agente lembrar de colar à parte).
+if git rev-parse HEAD >/dev/null 2>&1; then
+  DIFF_MEM=$(git diff --unified=0 -- AGENTS.md docs/RUNBOOK.md 2>/dev/null | grep -E '^\+[^+]' || true)
+  if [ -n "$DIFF_MEM" ]; then
+    echo "--- texto literal alterado em AGENTS.md/RUNBOOK.md (não commitado ainda) ---"
+    echo "$DIFF_MEM"
+  fi
+fi
+
 [ "$FALHAS" = "0" ] && echo "regras de código: nenhuma violação"
 exit "$FALHAS"
