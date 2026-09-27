@@ -159,7 +159,7 @@ Comandos: `cargo loco start|doctor|routes`, `cargo loco db migrate`, `cargo loco
 
 ## 10. Lições técnicas do agente (sem ordem do usuário)
 Regras que o agente escreveu, movidas do AGENTS.md em 2026-09-25. Valem como conhecimento de infra (ler este arquivo antes de qualquer ação de infra é obrigatório).
-- **Foco no código 2FA (Edge macOS): bug do SO (27/09)**: 2 fixes no app falharam. Retângulos azuis + PDF voltando à página 1 (Sequoia, após instalar Swift Quit) batem com "Phantom Focus", bug sem fix da Apple, ligado a Full Keyboard Access. Fora do alcance.
+- **Foco no código 2FA (Edge macOS) RESOLVIDO 27/09: era bug do macOS**: 2 fixes no app não resolveram; causa real "Phantom Focus" (Sequoia), fix desligando Full Keyboard Access (Acessibilidade → Teclado, confirmado). Nada no código foi a causa.
 - **WSL/Docker Desktop suspende entre chamadas `wsl.exe` separadas, matando containers**: usar `sleep N` em `run_in_background` segurando a distro; encerrar ao terminar.
 - **Arquivo montado individualmente no container: atualizar com `cp`, nunca com `mv`**: `mv` troca o inode e o container segue vendo o conteúdo antigo. Usar `sudo cp`; se já usou `mv`, `docker compose … up -d --force-recreate <servico>`.
 - **`name:` obrigatório no topo de cada compose file quando há mais de um stack no mesmo diretório**: sem ele o Compose usa o nome do diretório em todos, e um `down` derruba containers do outro stack.
