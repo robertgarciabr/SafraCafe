@@ -67,5 +67,42 @@ if [ -f .agent-secrets.local ]; then
   done < .agent-secrets.local
 fi
 
+# Regressão do bug de hoje: NUNCA autocomplete="one-time-code" nas telas de 2FA
+# (liga o recurso de OTP-por-SMS do Chromium/Edge, que rouba o foco de volta)
+grep -rnE '^\s*<[a-z]+[^/]*autocomplete="one-time-code"' assets/views >/dev/null 2>&1 && bad "autocomplete=one-time-code em assets/views (rouba foco no Edge, ver AGENTS.md/RUNBOOK)"
+
+# hx-boost no body: todo <form method=...> precisa de hx-disable ou hx-post (senão vira GET silencioso)
+for f in assets/views/**/*.html; do
+  [ -f "$f" ] || continue
+  while IFS= read -r linha; do
+    echo "$linha" | grep -q 'hx-disable\|hx-post=' && continue
+    bad "form sem hx-disable/hx-post em $f: $(echo "$linha" | head -c 80)"
+  done < <(grep -nE '<form[^>]*\bmethod=' "$f" 2>/dev/null)
+done
+
+# App::truncate: filhas com FK para users ANTES de "users" (senão 401 fantasma nos testes de auth)
+if [ -f src/app.rs ]; then
+  ORDEM=$(grep -n 'truncate_table' src/app.rs | sed -E 's/.*truncate_table[^"]*"([a-z_]+)".*/\1/')
+  POS_USERS=$(echo "$ORDEM" | grep -n '^users$' | head -1 | cut -d: -f1)
+  if [ -n "$POS_USERS" ]; then
+    TOTAL=$(echo "$ORDEM" | wc -l)
+    [ "$POS_USERS" = "$TOTAL" ] || bad "App::truncate: 'users' não é a última tabela truncada em src/app.rs (deve vir depois das filhas)"
+  fi
+fi
+
+# Nunca .github/ no repo (GitHub Actions/CI de terceiros proibido)
+[ -d .github ] && bad ".github/ existe no repo (CI de terceiros proibido pelo AGENTS.md)"
+
+# Navbar oculta em /login e /register: mecanismo central em base.html (por prefixo de URL)
+if [ -f assets/views/layouts/base.html ]; then
+  grep -q "path.startsWith('/login')" assets/views/layouts/base.html || bad "base.html não oculta navbar em /login"
+  grep -q "path.startsWith('/register')" assets/views/layouts/base.html || bad "base.html não oculta navbar em /register"
+fi
+
+# Commit mais recente sem Co-Authored-By (só com ordem expressa, não é o padrão)
+if git rev-parse HEAD >/dev/null 2>&1; then
+  git log -1 --format=%B | grep -qi "Co-Authored-By" && bad "commit HEAD tem Co-Authored-By (só com ordem expressa do usuário)"
+fi
+
 [ "$FALHAS" = "0" ] && echo "regras de código: nenhuma violação"
 exit "$FALHAS"
