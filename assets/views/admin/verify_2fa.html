@@ -17,7 +17,7 @@
           <label for="code" class="block text-center text-sm font-medium text-slate-700">Código de 6 dígitos</label>
           <div class="mt-2">
             <input id="code" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required autofocus
-              autocomplete="one-time-code" autocorrect="off" autocapitalize="off" spellcheck="false"
+              autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
               data-1p-ignore data-lpignore="true" data-bwignore="true" data-form-type="other"
               class="block w-full text-center tracking-widest text-3xl font-mono rounded-md border-0 py-2.5 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-slate-900 px-3">
           </div>
@@ -33,11 +33,15 @@
   </div>
 </div>
 <script>
-// Chromium (Edge incluso) ignora de propósito autocomplete="off" em campo que ele classifica como
-// sensível: declarar o token certo do padrão WHATWG (autocomplete="one-time-code", específico para
-// código de uso único) tira a ambiguidade que fazia o navegador ficar tentando "adivinhar" o campo.
-// Os atributos data-*-ignore são o padrão reconhecido pelos próprios gerenciadores de senha
-// (1Password, LastPass, Bitwarden, Dashlane) para não mexerem no campo.
+// NUNCA usar autocomplete="one-time-code" aqui: é o valor que liga o recurso nativo do
+// Chromium/Edge de autopreencher OTP vindo de SMS de um celular vinculado (Phone Link no Edge,
+// "Autofill from Messages" no Chrome). Esse recurso consulta o telefone de forma assíncrona
+// e, ao concluir (ou desistir), rouba o foco do campo de volta — reproduzido no Edge macOS
+// (bug documentado: MicrosoftEdge/WebView2Feedback#5144, campo perde foco sozinho por causa da
+// heurística de OTP). Sem esse token não há recurso a religar, então o foco fica quieto.
+// autocomplete="off" sozinho não afeta isso (Chromium o ignora em campo sensível, mas sem dado
+// salvo para um código de 6 dígitos não há sugestão pra aparecer). Os atributos data-*-ignore
+// seguem servindo pros gerenciadores de senha de terceiros (1Password, LastPass, Bitwarden, Dashlane).
 document.body.addEventListener('htmx:load', function () {
   var campo = document.getElementById('code');
   if (campo) { campo.focus(); }
