@@ -27,7 +27,6 @@ REG="test+${PREFIX}-$TS@ronaldohomeserver.com"
 REG2="test+${PREFIX}-old-$TS@ronaldohomeserver.com"
 REG3="test+${PREFIX}-recusa-$TS@ronaldohomeserver.com"
 APBASE=$(aproval_uids | tr '\n' ' ')
-TB00=$(qa_get "/qa/deleted-pids/tail" | sed -n 's/.*"total_linhas":\([0-9]*\).*/\1/p')
 
 CODE=$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d "{\"name\":\"Zz Teste\",\"email\":\"$REG\",\"password\":\"SenhaTeste12345\"}" "$BASE_URL/api/auth/register")
 [ "$CODE" = "200" ]; chk "POST /api/auth/register = 200 (obtido $CODE)" $?
@@ -45,8 +44,8 @@ NA2=$(aproval_new_uids | wc -w); [ "$NA2" = "0" ]; chk "0 avisos de teste restan
 
 qa_post "/qa/users/age" "{\"email\":\"$REG2\",\"days\":40}" >/dev/null
 PG=$(qa_post "/qa/tasks/purge-pending" "{\"days\":30}"); echo "  $PG"
-G2=$(qa_get "/qa/users/count?email=$REG2" | sed -n 's/.*"count":\([0-9]*\).*/\1/p'); [ "$G2" = "0" ]; chk "purga: cadastro com 40 dias foi apagado" $?
-G1=$(qa_get "/qa/users/count?email=$REG" | sed -n 's/.*"count":\([0-9]*\).*/\1/p'); [ "$G1" = "1" ]; chk "purga: cadastro recente continua" $?
+G2=$(qa_get "/qa/users/count?email=$(urlenc_email "$REG2")" | sed -n 's/.*"count":\([0-9]*\).*/\1/p'); [ "$G2" = "0" ]; chk "purga: cadastro com 40 dias foi apagado" $?
+G1=$(qa_get "/qa/users/count?email=$(urlenc_email "$REG")" | sed -n 's/.*"count":\([0-9]*\).*/\1/p'); [ "$G1" = "1" ]; chk "purga: cadastro recente continua" $?
 
 qa_post "/qa/users/approve" "{\"email\":\"$REG\"}" >/dev/null
 qa_post "/qa/users/approve" "{\"email\":\"$REG3\"}" >/dev/null
@@ -63,9 +62,9 @@ C3=$(login_resp "$REG" | tail -n 1); [ "$C3" = "200" ]; chk "depois do aceite o 
 
 R4=$(login_resp "$REG3"); CT3=$(echo "$R4" | head -n -1 | sed -n 's/.*"consent_token":"\([^"]*\)".*/\1/p')
 D0=$(consent_post /api/auth/decline-terms "{\"consent_token\":\"$CT3\"}" | tail -n 1); [ "$D0" = "400" ]; chk "recusar sem confirmar é barrado (400, obtido $D0)" $?
-S3=$(qa_get "/qa/users/count?email=$REG3" | sed -n 's/.*"count":\([0-9]*\).*/\1/p'); [ "$S3" = "1" ]; chk "sem a confirmação o pré-cadastro continua" $?
+S3=$(qa_get "/qa/users/count?email=$(urlenc_email "$REG3")" | sed -n 's/.*"count":\([0-9]*\).*/\1/p'); [ "$S3" = "1" ]; chk "sem a confirmação o pré-cadastro continua" $?
 D1=$(consent_post /api/auth/decline-terms "{\"consent_token\":\"$CT3\",\"confirmation\":\"EXCLUIR\"}" | tail -n 1); [ "$D1" = "200" ]; chk "recusar e confirmar apaga o pré-cadastro (200, obtido $D1)" $?
-S4=$(qa_get "/qa/users/count?email=$REG3" | sed -n 's/.*"count":\([0-9]*\).*/\1/p'); [ "$S4" = "0" ]; chk "o pré-cadastro recusado sumiu do banco" $?
+S4=$(qa_get "/qa/users/count?email=$(urlenc_email "$REG3")" | sed -n 's/.*"count":\([0-9]*\).*/\1/p'); [ "$S4" = "0" ]; chk "o pré-cadastro recusado sumiu do banco" $?
 
 FLOWS=$(TOK="$TOK" BASE_URL="$BASE_URL" bash "$ROOT/scripts/business_flows.sh")
 while IFS='|' read -r st msg; do case "$st" in PASS) ok "$msg" ;; FAIL) bad "$msg" ;; esac; done <<< "$FLOWS"
@@ -83,9 +82,9 @@ EXG=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOK" "$B
 TB0=$(qa_get "/qa/deleted-pids/tail" | sed -n 's/.*"total_linhas":\([0-9]*\).*/\1/p')
 DEL=$(curl -s -o /dev/null -w '%{http_code}' -X DELETE -H "Authorization: Bearer $TOK" -H 'Content-Type: application/json' -d '{"password":"SenhaTeste12345","confirmation":"EXCLUIR"}' "$BASE_URL/api/auth/account")
 [ "$DEL" = "200" ]; chk "exclusão pela rota real com senha + EXCLUIR (200, obtido $DEL)" $?
-GONE=$(qa_get "/qa/users/count?email=$REG" | sed -n 's/.*"count":\([0-9]*\).*/\1/p'); [ "$GONE" = "0" ]; chk "usuário de teste sumiu do banco pela exclusão" $?
+GONE=$(qa_get "/qa/users/count?email=$(urlenc_email "$REG")" | sed -n 's/.*"count":\([0-9]*\).*/\1/p'); [ "$GONE" = "0" ]; chk "usuário de teste sumiu do banco pela exclusão" $?
 TB1=$(qa_get "/qa/deleted-pids/tail" | sed -n 's/.*"total_linhas":\([0-9]*\).*/\1/p')
-[ "$TB1" = "$((TB00+1))" ]; chk "exclusão anotou 1 conta apagada no arquivo anônimo ($TB00 -> $TB1 linhas)" $?
+[ "$TB1" = "$((TB0+1))" ]; chk "exclusão anotou 1 conta apagada no arquivo anônimo ($TB0 -> $TB1 linhas)" $?
 TBL=$(qa_get "/qa/deleted-pids/tail" | sed -n 's/.*"ultima_linha":"\([^"]*\)".*/\1/p')
 ! echo "$TBL" | grep -q "@"; chk "a anotação não tem e-mail (só identificador e data)" $?
 RA=$(qa_post "/qa/tasks/reapply-deletions" ""); echo "  $RA"

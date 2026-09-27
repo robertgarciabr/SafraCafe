@@ -16,6 +16,10 @@ ok()  { echo "  ✅ $1"; }
 bad() { echo "  ❌ $1"; FAILS=$((FAILS+1)); }
 chk() { if [ "$2" = "0" ]; then ok "$1"; else bad "$1"; fi; }
 
+# "+" no e-mail (test+zz-teste-...) vira espaço em query string sem escapar: sempre passar o e-mail por
+# aqui antes de montar a URL de um GET.
+urlenc_email() { printf '%s' "$1" | sed 's/+/%2B/g'; }
+
 # GET/POST em /qa/* (LEITURA quando GET, ALTERA quando POST — sempre teste, nunca dado real)
 qa_get()  { curl -s -H "X-Qa-Token: $QA_TOKEN" "$BASE_URL$1"; }
 qa_post() { curl -s -H "X-Qa-Token: $QA_TOKEN" -H "Content-Type: application/json" -d "$2" "$BASE_URL$1"; }
