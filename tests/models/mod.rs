@@ -19,3 +19,5 @@ mod admin_access_attempts;
 mod deleted_accounts;
 
 mod pending_users;
+
+mod backup_settings;

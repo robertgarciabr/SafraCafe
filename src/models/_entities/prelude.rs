@@ -3,6 +3,7 @@
 pub use super::admin_access_attempts::Entity as AdminAccessAttempts;
 pub use super::admin_audit_log::Entity as AdminAuditLog;
 pub use super::admin_totp_secrets::Entity as AdminTotpSecrets;
+pub use super::backup_settings::Entity as BackupSettings;
 pub use super::batch_traces::Entity as BatchTraces;
 pub use super::buyers::Entity as Buyers;
 pub use super::costs::Entity as Costs;

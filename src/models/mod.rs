@@ -12,3 +12,4 @@ pub mod price_quotes;
 pub mod refresh_tokens;
 pub mod sales;
 pub mod users;
+pub mod backup_settings;

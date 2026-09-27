@@ -5,6 +5,7 @@ pub mod prelude;
 pub mod admin_access_attempts;
 pub mod admin_audit_log;
 pub mod admin_totp_secrets;
+pub mod backup_settings;
 pub mod batch_traces;
 pub mod buyers;
 pub mod costs;
