@@ -99,10 +99,20 @@ if [ -f assets/views/layouts/base.html ]; then
   grep -q "path.startsWith('/register')" assets/views/layouts/base.html || bad "base.html não oculta navbar em /register"
 fi
 
-# Commit mais recente sem Co-Authored-By (só com ordem expressa, não é o padrão)
+# Commit mais recente sem Co-Authored-By como TRAILER real (só com ordem expressa)
+# — só conta se a linha começa com "Co-Authored-By:", não se o texto só cita a palavra.
 if git rev-parse HEAD >/dev/null 2>&1; then
-  git log -1 --format=%B | grep -qi "Co-Authored-By" && bad "commit HEAD tem Co-Authored-By (só com ordem expressa do usuário)"
+  git log -1 --format=%B | grep -qiE '^Co-Authored-By:' && bad "commit HEAD tem trailer Co-Authored-By (só com ordem expressa do usuário)"
 fi
+
+# Regressão da varredura-antes-de-gravar: nenhum TÍTULO DE REGRA (**Nome** no início da
+# linha, formato "- **Nome**: ...") duplicado em AGENTS.md/RUNBOOK.md — datas de changelog
+# ("**2026-09-25**") não contam, só cabeçalhos de regra/lição.
+for mem in AGENTS.md docs/RUNBOOK.md; do
+  [ -f "$mem" ] || continue
+  DUP=$(grep -oE '^- \*\*[^*]+\*\*' "$mem" | grep -vE '^\- \*\*[0-9]{4}-[0-9]{2}-[0-9]{2}\*\*' | sort | uniq -d)
+  [ -n "$DUP" ] && bad "título de regra duplicado em $mem (gravou sem varrer antes): $(echo "$DUP" | head -3 | tr '\n' ' ')"
+done
 
 [ "$FALHAS" = "0" ] && echo "regras de código: nenhuma violação"
 exit "$FALHAS"
