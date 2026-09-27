@@ -92,7 +92,7 @@ Operação de VM, Docker, Cloudflare, Stalwart e deploy, mais o histórico do pr
 - Aviso de novo cadastro: `REGISTRATION_NOTICE_EMAIL` em `src/mailers/auth.rs` = `aproval@ronaldohomeserver.com` (era `ronaldo@`; commit `cf6dfb8`). Caixa `test@` criada por ordem do usuário para uso exclusivo do script; login IMAPS, SMTP 587 e ida e volta validados.
 
 ## 5. Deploys
-Imagem em uso `a7665e0ca695` (`3a11830`, 27/09: filtros de auditoria por data/usuário/tipo); `prev` = `b8f81bf66eac`. Todo deploy: `cargo test` verde, `final_validation.sh <nível do que mudou>` 🟢 e, com migration, backup do banco antes.
+Imagem em uso `be84664abd36` (`a965e6e`, 27/09: 2FA foca a caixa do código em navegação boosted); `prev` = `a7665e0ca695`. Todo deploy: `cargo test` verde, `final_validation.sh <nível do que mudou>` 🟢 e, com migration, backup do banco antes.
 - **2026-09-24** `cf6dfb8`: aviso de cadastro → `aproval@`. Não verificado: envio real do aviso (exigiria cadastro real). O erro `Token not found in any of the configured JWT locations` no log é o spider (401 esperado).
 - **2026-09-25** `94575a1`: páginas legais com direitos do titular em linguagem simples (cópia dos dados e exclusão da conta por e-mail; não há botão na tela), Brevo no lugar de "via Gmail", link "← Voltar ao sistema" (`/`). (Os botões vieram no deploy `53a259e`.)
 - **2026-09-25** `42f1194`: login do painel em `GET/POST /coffee` (antes 404); `/coffee/login` e sessão inválida redirecionam (303) para `/coffee`. Testes em `tests/requests/admin_login.rs`.
