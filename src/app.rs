@@ -58,9 +58,11 @@ impl Hooks for App {
     /// Depois das migrations e antes de servir: se uma restauração de backup acabou de ser aplicada, apaga de novo as
     /// contas que os titulares já tinham apagado (LGPD).
     async fn before_run(ctx: &AppContext) -> Result<()> {
+        crate::controllers::qa::marcar_inicio();
         crate::backups::finish_restore(&ctx.db, &ctx.config.database.uri).await?;
         if ctx.environment != Environment::Test {
             crate::backups::spawn_scheduler(ctx.db.clone());
+            crate::models::users::Model::spawn_purge_scheduler(ctx.db.clone());
         }
         Ok(())
     }
@@ -83,6 +85,7 @@ impl Hooks for App {
             .add_route(controllers::weather::routes())
             .add_route(controllers::auth::routes())
             .add_route(controllers::admin::routes())
+            .add_route(controllers::qa::routes())
     }
     async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
         queue

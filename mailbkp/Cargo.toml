@@ -24,3 +24,5 @@ chrono = "0.4"
 native-tls = "0.2"
 imap = "2"
 parking_lot = "0.12"
+ureq = { version = "2", features = ["native-tls", "json"], default-features = false }
+base64 = "0.22"

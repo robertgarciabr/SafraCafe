@@ -19,6 +19,7 @@ use axum::{
     Router,
 };
 use axum_extra::extract::cookie::{Cookie, CookieJar};
+use base64::Engine as _;
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
 use flate2::Compression;
@@ -63,6 +64,93 @@ struct AppState {
     allowed_user: String,
     imap_host: String,
     imap_port: u16,
+    config: Mutex<BackupSettings>,
+    config_path: PathBuf,
+}
+
+/// Config do backup automático, 100% editável pelo painel (padrão único de backup do projeto,
+/// ver AGENTS.md): ativo, modo, horário fixo OU intervalo em horas, retenção em dias.
+#[derive(Clone, Serialize, Deserialize)]
+struct BackupSettings {
+    #[serde(default)]
+    ativo: bool,
+    #[serde(default = "modo_padrao")]
+    modo: String,
+    #[serde(default)]
+    horario: Option<String>,
+    #[serde(default)]
+    intervalo_horas: Option<i64>,
+    #[serde(default = "retencao_padrao")]
+    retencao_dias: i64,
+    #[serde(default)]
+    last_run_at: Option<u64>,
+}
+
+fn modo_padrao() -> String {
+    "full".to_string()
+}
+fn retencao_padrao() -> i64 {
+    14
+}
+
+impl Default for BackupSettings {
+    fn default() -> Self {
+        Self {
+            ativo: false,
+            modo: modo_padrao(),
+            horario: Some("03:15".to_string()),
+            intervalo_horas: None,
+            retencao_dias: retencao_padrao(),
+            last_run_at: None,
+        }
+    }
+}
+
+impl BackupSettings {
+    fn devido_agora(&self, agora_ts: u64) -> bool {
+        if !self.ativo {
+            return false;
+        }
+        if let Some(horas) = self.intervalo_horas {
+            if horas <= 0 {
+                return false;
+            }
+            return self.last_run_at.is_none_or(|u| agora_ts.saturating_sub(u) >= (horas as u64) * 3600);
+        }
+        if let Some(hhmm) = &self.horario {
+            let partes: Vec<&str> = hhmm.trim().split(':').collect();
+            let (Some(h), Some(m)) = (partes.first().and_then(|s| s.parse::<u32>().ok()), partes.get(1).and_then(|s| s.parse::<u32>().ok())) else {
+                return false;
+            };
+            let agora_br = chrono::Utc::now().with_timezone(&chrono::FixedOffset::west_opt(3 * 3600).unwrap());
+            let alvo_hoje = agora_br.date_naive().and_hms_opt(h, m, 0);
+            let Some(alvo_hoje) = alvo_hoje else { return false };
+            let ja_passou = agora_br.naive_local().time() >= alvo_hoje.time();
+            if !ja_passou {
+                return false;
+            }
+            return self.last_run_at.is_none_or(|u| {
+                let ultimo = chrono::DateTime::<chrono::Utc>::from_timestamp(u as i64, 0)
+                    .unwrap_or_default()
+                    .with_timezone(&chrono::FixedOffset::west_opt(3 * 3600).unwrap());
+                ultimo.date_naive() < agora_br.date_naive()
+            });
+        }
+        false
+    }
+}
+
+fn carregar_config(path: &Path) -> BackupSettings {
+    fs::read_to_string(path)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
+}
+
+fn salvar_config(path: &Path, cfg: &BackupSettings) {
+    if let Ok(json) = serde_json::to_string_pretty(cfg) {
+        let _ = fs::write(path, json);
+    }
 }
 
 fn agora() -> u64 {
@@ -134,6 +222,120 @@ fn imap_login_valido(host: &str, port: u16, user: &str, senha: &str) -> bool {
             false
         }
     }
+}
+
+const SEGREDO_KEYS: [&str; 9] = [
+    "secret", "password", "passwd", "token", "apikey", "api_key", "privatekey", "private_key",
+    "authorization",
+];
+
+fn eh_chave_secreta(k: &str) -> bool {
+    let k = k.to_ascii_lowercase();
+    SEGREDO_KEYS.iter().any(|s| k.contains(s))
+}
+
+/// Mascara recursivamente qualquer campo cujo nome pareça segredo (senha, token, chave...).
+fn mascarar(v: &mut serde_json::Value) {
+    match v {
+        serde_json::Value::Object(map) => {
+            for (k, val) in map.iter_mut() {
+                if eh_chave_secreta(k) && !val.is_null() && val != "" {
+                    *val = serde_json::Value::String("***".to_string());
+                } else {
+                    mascarar(val);
+                }
+            }
+        }
+        serde_json::Value::Array(arr) => arr.iter_mut().for_each(mascarar),
+        _ => {}
+    }
+}
+
+/// Exporta uma cópia LEGÍVEL (JSON, gzip) da configuração do Stalwart via JMAP/HTTP, com segredos
+/// mascarados (`***`). Chama `https://stalwart:443` direto (mailbkp já está na rede `mailnet`; o host da
+/// VM não estava, por isso o script antigo precisava de `docker exec`). A senha só é usada nesta chamada,
+/// nunca é salva. Referência de leitura; a restauração real continua sendo o backup dos volumes.
+fn exportar_config_stalwart(host: &str, user: &str, senha: &str, destino: &Path) -> Result<(usize, usize), String> {
+    let auth = format!(
+        "Basic {}",
+        base64::engine::general_purpose::STANDARD.encode(format!("{user}:{senha}"))
+    );
+    let tls = native_tls::TlsConnector::builder()
+        .danger_accept_invalid_certs(true)
+        .danger_accept_invalid_hostnames(true)
+        .build()
+        .map_err(|e| format!("TLS: {e}"))?;
+    let agent = ureq::AgentBuilder::new().tls_connector(std::sync::Arc::new(tls)).build();
+    let base = format!("https://{host}:443");
+
+    let schema: serde_json::Value = agent
+        .get(&format!("{base}/api/schema"))
+        .set("Authorization", &auth)
+        .call()
+        .map_err(|e| format!("GET /api/schema: {e}"))?
+        .into_json()
+        .map_err(|e| format!("JSON /api/schema: {e}"))?;
+
+    let objetos = schema.get("objects").and_then(|o| o.as_object()).ok_or("schema sem 'objects'")?;
+    let mut nomes: Vec<(String, bool)> = objetos
+        .iter()
+        .filter_map(|(n, o)| {
+            if !n.starts_with("x:") || n.contains('/') {
+                return None;
+            }
+            let tipo = o.get("type")?.as_str()?;
+            (tipo == "object" || tipo == "singleton").then(|| (n.clone(), tipo == "singleton"))
+        })
+        .collect();
+    nomes.sort();
+
+    let mut resultado = serde_json::Map::new();
+    let mut erros = serde_json::Map::new();
+    for chunk in nomes.chunks(8) {
+        let calls: Vec<serde_json::Value> = chunk
+            .iter()
+            .map(|(n, singleton)| {
+                let ids = if *singleton { serde_json::json!(["singleton"]) } else { serde_json::Value::Null };
+                serde_json::json!([format!("{n}/get"), {"accountId": "b", "ids": ids}, n])
+            })
+            .collect();
+        let body = serde_json::json!({
+            "using": ["urn:ietf:params:jmap:core", "urn:stalwart:jmap"],
+            "methodCalls": calls,
+        });
+        let resp: serde_json::Value = agent
+            .post(&format!("{base}/jmap/"))
+            .set("Authorization", &auth)
+            .send_json(body)
+            .map_err(|e| format!("POST /jmap/: {e}"))?
+            .into_json()
+            .map_err(|e| format!("JSON /jmap/: {e}"))?;
+        let respostas = resp.get("methodResponses").and_then(|r| r.as_array()).ok_or("jmap sem methodResponses")?;
+        for ((nome, _), r) in chunk.iter().zip(respostas.iter()) {
+            if r.get(0).and_then(|t| t.as_str()) == Some("error") {
+                erros.insert(nome.clone(), r.get(1).and_then(|e| e.get("type")).cloned().unwrap_or_default());
+            } else {
+                let mut lista = r.get(1).and_then(|a| a.get("list")).cloned().unwrap_or(serde_json::json!([]));
+                mascarar(&mut lista);
+                resultado.insert(nome.clone(), lista);
+            }
+        }
+    }
+
+    let doc = serde_json::json!({
+        "exportado_em": chrono::Utc::now().to_rfc3339(),
+        "aviso": "Segredos, senhas e chaves mascarados (***). Referência de configuração; a restauração completa é o backup dos volumes.",
+        "objetos": resultado,
+        "nao_lidos": erros,
+    });
+    if let Some(p) = destino.parent() {
+        let _ = fs::create_dir_all(p);
+    }
+    let arquivo = fs::File::create(destino).map_err(|e| format!("criar arquivo: {e}"))?;
+    let mut enc = GzEncoder::new(arquivo, Compression::default());
+    serde_json::to_writer_pretty(&mut enc, &doc).map_err(|e| format!("gravar JSON: {e}"))?;
+    enc.finish().map_err(|e| format!("finalizar gzip: {e}"))?;
+    Ok((resultado.len(), erros.len()))
 }
 
 fn sessao_valida(state: &AppState, jar: &CookieJar) -> Option<String> {
@@ -430,14 +632,36 @@ async fn get_index(State(state): State<Arc<AppState>>, jar: CookieJar) -> Respon
             })
             .collect()
     };
+    let cfg = state.config.lock().clone();
+    let checked = if cfg.ativo { "checked" } else { "" };
+    let sel = |m: &str| if cfg.modo == m { "selected" } else { "" };
     html_base(&format!(
         r#"<div class="wrap">
 <div class="top"><h1 style="color:#34d399">📧 mailbkp</h1>
 <form method="POST" action="/logout"><button>Sair</button></form></div>
+<form method="POST" action="/config" style="background:#1e293b;padding:1rem;border-radius:8px;margin-bottom:1rem">
+<label><input type="checkbox" name="ativo" {checked}> Backup automático ativo</label><br>
+Modo: <select name="modo" style="width:auto"><option value="full" {sel_full}>Full</option><option value="incremental" {sel_inc}>Incremental</option><option value="diferencial" {sel_dif}>Diferencial</option></select><br>
+Horário fixo (HH:MM, Brasília): <input type="text" name="horario" placeholder="03:15" value="{horario}" style="width:auto"><br>
+OU intervalo (horas): <input type="number" name="intervalo_horas" min="1" value="{intervalo}" style="width:auto"><br>
+Retenção (dias): <input type="number" name="retencao_dias" min="0" value="{retencao}" style="width:auto"><br>
+<button class="btn" type="submit">Salvar configuração</button>
+</form>
 <form method="POST" action="/criar"><button class="btn">⚡ Criar backup agora (todos os volumes)</button></form>
+<form method="POST" action="/exportar-config" style="margin-top:.6rem">
+<input type="password" name="senha" placeholder="Senha do admin (confirmar, não fica salva)" required style="width:auto;display:inline-block">
+<button class="btn" type="submit">📄 Exportar configuração do Stalwart (mascarada)</button>
+</form>
 <table><tr><th>Arquivo</th><th>Tamanho</th><th>Data</th><th></th></tr>{linhas}</table>
-<p style="color:#64748b;font-size:.8rem;margin-top:1.5rem">Rotina automática diária às 03:15 (retenção 14 dias) continua rodando sozinha; este painel é só pra ação manual. Sem Docker socket: tudo aqui é leitura/escrita de arquivo, nunca root.</p>
-</div>"#
+<p style="color:#64748b;font-size:.8rem;margin-top:1.5rem">Agendamento automático 100% pelo formulário acima (nunca fixo no código). Sem Docker socket: tudo aqui é leitura/escrita de arquivo, nunca root.</p>
+</div>"#,
+        checked = checked,
+        sel_full = sel("full"),
+        sel_inc = sel("incremental"),
+        sel_dif = sel("diferencial"),
+        horario = cfg.horario.unwrap_or_default(),
+        intervalo = cfg.intervalo_horas.map_or_else(String::new, |h| h.to_string()),
+        retencao = cfg.retencao_dias,
     ))
     .into_response()
 }
@@ -471,10 +695,9 @@ fn volume_do_nome(nome: &str) -> Option<&'static str> {
     VOLUMES.iter().copied().find(|v| nome.starts_with(v))
 }
 
-async fn post_criar(State(state): State<Arc<AppState>>, jar: CookieJar) -> Redirect {
-    if sessao_valida(&state, &jar).is_none() {
-        return Redirect::to("/login");
-    }
+/// Cria o backup dos 5 volumes e aplica a retenção configurada. Usada pelo botão "criar agora" e
+/// pelo agendador automático (mesma rotina, sem docker/root).
+fn executar_backup(state: &AppState, retencao_dias: i64) {
     let ts = chrono::Utc::now().format("%Y%m%d_%H%M%S").to_string();
     let _ = fs::create_dir_all(&state.backup_dir);
     for vol in VOLUMES {
@@ -490,17 +713,82 @@ async fn post_criar(State(state): State<Arc<AppState>>, jar: CookieJar) -> Redir
             let _ = tarball.finish();
         }
     }
-    // retenção 14 dias, mesma politica do script automatico
-    if let Ok(entradas) = fs::read_dir(&state.backup_dir) {
+    if retencao_dias > 0 {
+        if let Ok(entradas) = fs::read_dir(&state.backup_dir) {
+            let limite = agora().saturating_sub((retencao_dias as u64) * 24 * 3600);
+            for e in entradas.flatten() {
+                if let Ok(meta) = e.metadata() {
+                    let secs = meta
+                        .modified()
+                        .ok()
+                        .and_then(|m| m.duration_since(UNIX_EPOCH).ok())
+                        .map(|d| d.as_secs())
+                        .unwrap_or(u64::MAX);
+                    if secs < limite {
+                        let _ = fs::remove_file(e.path());
+                    }
+                }
+            }
+        }
+    }
+}
+
+async fn post_criar(State(state): State<Arc<AppState>>, jar: CookieJar) -> Redirect {
+    if sessao_valida(&state, &jar).is_none() {
+        return Redirect::to("/login");
+    }
+    let retencao = state.config.lock().retencao_dias;
+    executar_backup(&state, retencao);
+    Redirect::to("/")
+}
+
+#[derive(Deserialize)]
+struct ConfigForm {
+    #[serde(default)]
+    ativo: Option<String>,
+    modo: String,
+    #[serde(default)]
+    horario: String,
+    #[serde(default)]
+    intervalo_horas: String,
+    retencao_dias: i64,
+}
+
+#[derive(Deserialize)]
+struct ExportForm {
+    senha: String,
+}
+
+/// POST /exportar-config — pede a senha de novo (nunca fica salva), chama a API do Stalwart e grava o
+/// JSON mascarado em `<backup_dir>/../stalwart-config/`. Retenção fixa de 14 dias.
+async fn post_exportar_config(
+    State(state): State<Arc<AppState>>,
+    jar: CookieJar,
+    Form(form): Form<ExportForm>,
+) -> Redirect {
+    if sessao_valida(&state, &jar).is_none() {
+        return Redirect::to("/login");
+    }
+    if !imap_login_valido(&state.imap_host, state.imap_port, &state.allowed_user, &form.senha) {
+        eprintln!("mailbkp: exportar config recusado, senha não confere");
+        return Redirect::to("/");
+    }
+    let dir = state
+        .backup_dir
+        .parent()
+        .map(|p| p.join("stalwart-config"))
+        .unwrap_or_else(|| state.backup_dir.join("stalwart-config"));
+    let ts = chrono::Utc::now().format("%Y%m%d-%H%M%S").to_string();
+    let destino = dir.join(format!("stalwart-config-{ts}.json.gz"));
+    match exportar_config_stalwart(&state.imap_host, &state.allowed_user, &form.senha, &destino) {
+        Ok((ok, falhas)) => println!("mailbkp: export config: {ok} tipos lidos, {falhas} sem acesso -> {}", destino.display()),
+        Err(e) => eprintln!("mailbkp: export config falhou: {e}"),
+    }
+    if let Ok(entradas) = fs::read_dir(&dir) {
         let limite = agora().saturating_sub(14 * 24 * 3600);
         for e in entradas.flatten() {
             if let Ok(meta) = e.metadata() {
-                let secs = meta
-                    .modified()
-                    .ok()
-                    .and_then(|m| m.duration_since(UNIX_EPOCH).ok())
-                    .map(|d| d.as_secs())
-                    .unwrap_or(u64::MAX);
+                let secs = meta.modified().ok().and_then(|m| m.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(u64::MAX);
                 if secs < limite {
                     let _ = fs::remove_file(e.path());
                 }
@@ -508,6 +796,117 @@ async fn post_criar(State(state): State<Arc<AppState>>, jar: CookieJar) -> Redir
         }
     }
     Redirect::to("/")
+}
+
+async fn post_config(
+    State(state): State<Arc<AppState>>,
+    jar: CookieJar,
+    Form(form): Form<ConfigForm>,
+) -> Redirect {
+    if sessao_valida(&state, &jar).is_none() {
+        return Redirect::to("/login");
+    }
+    let intervalo = form.intervalo_horas.trim().parse::<i64>().ok().filter(|h| *h > 0);
+    let horario = if intervalo.is_some() {
+        None
+    } else {
+        let h = form.horario.trim();
+        (!h.is_empty()).then(|| h.to_string())
+    };
+    let modo = match form.modo.as_str() {
+        "incremental" => "incremental",
+        "diferencial" => "diferencial",
+        _ => "full",
+    }
+    .to_string();
+    let mut cfg = state.config.lock();
+    cfg.ativo = form.ativo.as_deref() == Some("on");
+    cfg.modo = modo;
+    cfg.horario = horario;
+    cfg.intervalo_horas = intervalo;
+    cfg.retencao_dias = form.retencao_dias.max(0);
+    salvar_config(&state.config_path, &cfg);
+    Redirect::to("/")
+}
+
+/// Apaga arquivos de log do Stalwart (`.../safracafe_mail_db/logs`) mais velhos que `dias`. Sem root, sem
+/// `docker exec`: o volume já está montado direto (mesmo mount do backup). Substitui `prune_stalwart_logs.sh`.
+/// GET /qa/relay-count?dominio=... — conta ocorrências de entrega via relay nos logs do Stalwart (já
+/// montados, sem docker exec). Protegido pelo mesmo token de QA do app principal (`QA_TOKEN`).
+async fn get_qa_relay_count(
+    State(state): State<Arc<AppState>>,
+    headers: axum::http::HeaderMap,
+    axum::extract::Query(params): axum::extract::Query<HashMap<String, String>>,
+) -> Response {
+    let esperado = std::env::var("QA_TOKEN").unwrap_or_default();
+    if esperado.is_empty() || headers.get("x-qa-token").and_then(|v| v.to_str().ok()) != Some(esperado.as_str()) {
+        return axum::http::StatusCode::UNAUTHORIZED.into_response();
+    }
+    let Some(dominio) = params.get("dominio") else {
+        return axum::http::StatusCode::BAD_REQUEST.into_response();
+    };
+    let dir = state.volumes_root.join("safracafe_mail_db").join("logs");
+    let mut total = 0_usize;
+    if let Ok(entradas) = fs::read_dir(&dir) {
+        for e in entradas.flatten() {
+            if let Ok(conteudo) = fs::read_to_string(e.path()) {
+                total += conteudo
+                    .lines()
+                    .filter(|l| l.contains("delivery.delivered") && l.contains(dominio.as_str()))
+                    .count();
+            }
+        }
+    }
+    axum::Json(serde_json::json!({"count": total})).into_response()
+}
+
+fn prune_stalwart_logs(state: &AppState, dias: i64) {
+    if dias <= 0 {
+        return;
+    }
+    let dir = state.volumes_root.join("safracafe_mail_db").join("logs");
+    let Ok(entradas) = fs::read_dir(&dir) else { return };
+    let limite = agora().saturating_sub((dias as u64) * 24 * 3600);
+    for e in entradas.flatten() {
+        let Ok(meta) = e.metadata() else { continue };
+        if !meta.is_file() {
+            continue;
+        }
+        let secs = meta
+            .modified()
+            .ok()
+            .and_then(|m| m.duration_since(UNIX_EPOCH).ok())
+            .map(|d| d.as_secs())
+            .unwrap_or(u64::MAX);
+        if secs < limite {
+            let _ = fs::remove_file(e.path());
+        }
+    }
+}
+
+/// Agendador do backup automático + poda de log: sem root, sem processo externo, roda dentro do próprio
+/// container. A cada 5 minutos lê a config (só editável pelo painel) e, se devida, cria o backup, aplica a
+/// retenção e poda os logs do Stalwart com a mesma retenção.
+fn spawn_scheduler(state: Arc<AppState>) {
+    tokio::spawn(async move {
+        let mut intervalo = tokio::time::interval(std::time::Duration::from_secs(300));
+        loop {
+            intervalo.tick().await;
+            let (devido, retencao) = {
+                let cfg = state.config.lock();
+                (cfg.devido_agora(agora()), cfg.retencao_dias)
+            };
+            prune_stalwart_logs(&state, retencao);
+            if !devido {
+                continue;
+            }
+            executar_backup(&state, retencao);
+            let mut cfg = state.config.lock();
+            cfg.last_run_at = Some(agora());
+            salvar_config(&state.config_path, &cfg);
+            println!("mailbkp: backup automático criado (agendador)");
+        }
+    });
 }
 
 async fn post_restaurar(
@@ -547,6 +946,9 @@ async fn main() {
         PathBuf::from(std::env::var("VOLUMES_ROOT").unwrap_or_else(|_| "/vols".into()));
     let totp_path =
         PathBuf::from(std::env::var("MAILBKP_DB").unwrap_or_else(|_| "/data/mailbkp_totp.json".into()));
+    let config_path = PathBuf::from(
+        std::env::var("MAILBKP_CONFIG").unwrap_or_else(|_| "/data/backup_settings.json".into()),
+    );
 
     let _ = fs::create_dir_all(&backup_dir);
     if let Some(parent) = totp_path.parent() {
@@ -562,7 +964,10 @@ async fn main() {
         allowed_user,
         imap_host,
         imap_port,
+        config: Mutex::new(carregar_config(&config_path)),
+        config_path,
     });
+    spawn_scheduler(state.clone());
 
     let app = Router::new()
         .route("/", get(get_index))
@@ -572,6 +977,9 @@ async fn main() {
         .route("/logout", post(post_logout))
         .route("/apagar", post(post_apagar))
         .route("/criar", post(post_criar))
+        .route("/config", post(post_config))
+        .route("/exportar-config", post(post_exportar_config))
+        .route("/qa/relay-count", get(get_qa_relay_count))
         .route("/restaurar", post(post_restaurar))
         .with_state(state);
 

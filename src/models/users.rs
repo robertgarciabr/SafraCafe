@@ -285,6 +285,36 @@ impl Model {
         Ok(res.rows_affected)
     }
 
+    /// Agendador da purga LGPD (`purge_pending_older_than`, 30 dias): sem root, sem processo externo,
+    /// roda dentro do próprio app (era `purge_pending.sh` + timer systemd via `sudo docker exec`, apagado
+    /// por ACESSO ROOT NUNCA). Dispara 1x por dia às 03:45 (Brasília); chamado uma vez no boot (`before_run`).
+    pub fn spawn_purge_scheduler(db: sea_orm::DatabaseConnection) {
+        const HORARIO: &str = "03:45";
+        const DIAS: i64 = 30;
+        tokio::spawn(async move {
+            let mut ultimo_dia: Option<chrono::NaiveDate> = None;
+            let mut intervalo = tokio::time::interval(std::time::Duration::from_secs(300));
+            loop {
+                intervalo.tick().await;
+                let br = chrono::FixedOffset::west_opt(3 * 3600).expect("UTC-3 válida");
+                let agora = chrono::Utc::now().with_timezone(&br);
+                let Ok(alvo) = chrono::NaiveTime::parse_from_str(HORARIO, "%H:%M") else {
+                    continue;
+                };
+                let ja_passou = agora.time() >= alvo;
+                let ja_rodou_hoje = ultimo_dia == Some(agora.date_naive());
+                if !ja_passou || ja_rodou_hoje {
+                    continue;
+                }
+                match Self::purge_pending_older_than(&db, DIAS).await {
+                    Ok(n) => tracing::info!(apagados = n, dias = DIAS, "Purga LGPD automática (agendador)"),
+                    Err(e) => tracing::error!(erro = %e, "Purga LGPD automática: falha"),
+                }
+                ultimo_dia = Some(agora.date_naive());
+            }
+        });
+    }
+
     /// Creates a JWT with token version claim
     ///
     /// # Errors

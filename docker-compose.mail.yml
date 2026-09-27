@@ -113,6 +113,7 @@ services:
       - STALWART_ADMIN_USER=admin@ronaldohomeserver.com
       - BACKUP_DIR=/backups
       - VOLUMES_ROOT=/vols
+      - QA_TOKEN=${QA_TOKEN}
     volumes:
       - /home/ronal/backups/safracafe-mail:/backups
       - mail_db:/vols/safracafe_mail_db
