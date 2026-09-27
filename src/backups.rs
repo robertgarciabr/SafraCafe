@@ -36,7 +36,9 @@ pub fn dir() -> PathBuf {
 
 fn name_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"^safracafe_\d{8}_\d{6}(_pre-restore)?\.sqlite\.gz$").expect("regex válida"))
+    RE.get_or_init(|| {
+        Regex::new(r"^safracafe_\d{8}_\d{6}(_pre-restore)?\.sqlite\.gz$").expect("regex válida")
+    })
 }
 
 /// Só estes nomes são aceitos (barra qualquer caminho ou nome inventado).
@@ -72,8 +74,15 @@ pub fn list(dir: &Path) -> io::Result<Vec<BackupFile>> {
             continue;
         }
         let Ok(meta) = entry.metadata() else { continue };
-        let modified = meta.modified().map_or_else(|_| Utc::now(), DateTime::<Utc>::from);
-        out.push(BackupFile { pre_restore: name.contains("_pre-restore"), size: meta.len(), modified, name });
+        let modified = meta
+            .modified()
+            .map_or_else(|_| Utc::now(), DateTime::<Utc>::from);
+        out.push(BackupFile {
+            pre_restore: name.contains("_pre-restore"),
+            size: meta.len(),
+            modified,
+            name,
+        });
     }
     out.sort_by(|a, b| b.modified.cmp(&a.modified).then(b.name.cmp(&a.name)));
     Ok(out)
@@ -92,7 +101,9 @@ pub fn human_size(bytes: u64) -> String {
 /// Caminho do arquivo do banco a partir da URI (`sqlite:///abs/x.sqlite?mode=rwc`, `sqlite://rel.sqlite`).
 #[must_use]
 pub fn db_path_from_uri(uri: &str) -> Option<PathBuf> {
-    let rest = uri.strip_prefix("sqlite://").or_else(|| uri.strip_prefix("sqlite:"))?;
+    let rest = uri
+        .strip_prefix("sqlite://")
+        .or_else(|| uri.strip_prefix("sqlite:"))?;
     let path = rest.split('?').next()?;
     if path.is_empty() || path.contains(":memory:") {
         return None;
@@ -133,6 +144,27 @@ pub fn delete_all(dir: &Path) -> Result<(u64, Option<String>), String> {
     Ok((apagados, erro))
 }
 
+/// Apaga backups (nunca `_pre-restore`) mais velhos que `dias`. Retenção configurável pelo painel
+/// (`backup_settings.retencao_dias`), chamada logo após cada backup automático.
+///
+/// # Errors
+///
+/// When the directory cannot be listed
+pub fn apply_retention(dir: &Path, dias: i64) -> Result<u64, String> {
+    if dias <= 0 {
+        return Ok(0);
+    }
+    let limite = Utc::now() - chrono::Duration::days(dias);
+    let arquivos = list(dir).map_err(|e| format!("não foi possível listar a pasta: {e}"))?;
+    let mut apagados = 0_u64;
+    for b in arquivos.into_iter().filter(|b| !b.pre_restore && b.modified < limite) {
+        if delete(dir, &b.name).is_ok() {
+            apagados += 1;
+        }
+    }
+    Ok(apagados)
+}
+
 fn gzip(src: &Path, dst: &Path) -> io::Result<()> {
     let mut entrada = fs::File::open(src)?;
     let mut enc = GzEncoder::new(fs::File::create(dst)?, Compression::new(6));
@@ -154,14 +186,18 @@ fn gunzip_to(src: &Path, dst: &Path) -> io::Result<()> {
 ///
 /// Directory, `VACUUM INTO` or compression failure
 pub async fn create(db: &DatabaseConnection, dir: &Path, suffix: &str) -> Result<String, String> {
-    fs::create_dir_all(dir).map_err(|e| format!("não foi possível criar a pasta de backups: {e}"))?;
+    fs::create_dir_all(dir)
+        .map_err(|e| format!("não foi possível criar a pasta de backups: {e}"))?;
     let base = format!("safracafe_{}{}", Utc::now().format("%Y%m%d_%H%M%S"), suffix);
     let tmp = dir.join(format!("{base}.sqlite.tmp"));
     let gz = dir.join(format!("{base}.sqlite.gz"));
     if gz.exists() {
         return Err("já existe um backup neste segundo; tente de novo".into());
     }
-    let sql = format!("VACUUM INTO '{}'", tmp.display().to_string().replace('\'', "''"));
+    let sql = format!(
+        "VACUUM INTO '{}'",
+        tmp.display().to_string().replace('\'', "''")
+    );
     db.execute_unprepared(&sql)
         .await
         .map_err(|e| format!("falha ao copiar o banco: {e}"))?;
@@ -181,12 +217,20 @@ pub async fn check(gz: &Path, work: &Path) -> Result<i64, String> {
     fs::create_dir_all(work).map_err(|e| format!("pasta de trabalho: {e}"))?;
     let tmp = work.join(format!("restore_check_{}.sqlite", std::process::id()));
     gunzip_to(gz, &tmp).map_err(|e| format!("não foi possível descompactar o backup: {e}"))?;
-    let url = format!("sqlite:{}?mode=ro", tmp.display().to_string().replace('\\', "/"));
+    let url = format!(
+        "sqlite:{}?mode=ro",
+        tmp.display().to_string().replace('\\', "/")
+    );
 
     let resultado: Result<i64, String> = async {
-        let conn = Database::connect(&url).await.map_err(|e| format!("o arquivo não abre como banco: {e}"))?;
+        let conn = Database::connect(&url)
+            .await
+            .map_err(|e| format!("o arquivo não abre como banco: {e}"))?;
         let integ = conn
-            .query_one_raw(Statement::from_string(DbBackend::Sqlite, "PRAGMA integrity_check"))
+            .query_one_raw(Statement::from_string(
+                DbBackend::Sqlite,
+                "PRAGMA integrity_check",
+            ))
             .await
             .map_err(|e| format!("integrity_check falhou: {e}"))?
             .and_then(|r| r.try_get_by_index::<String>(0).ok())
@@ -195,7 +239,10 @@ pub async fn check(gz: &Path, work: &Path) -> Result<i64, String> {
             return Err(format!("o backup está corrompido ({integ})"));
         }
         let n = conn
-            .query_one_raw(Statement::from_string(DbBackend::Sqlite, "SELECT count(*) FROM users"))
+            .query_one_raw(Statement::from_string(
+                DbBackend::Sqlite,
+                "SELECT count(*) FROM users",
+            ))
             .await
             .map_err(|_| "o arquivo não é um banco do SafraCafé (sem a tabela users)".to_string())?
             .and_then(|r| r.try_get_by_index::<i64>(0).ok())
@@ -226,12 +273,19 @@ pub fn stage(marker_dir: &Path, name: &str) -> io::Result<()> {
 /// Chamado pelo `main` ANTES de o app abrir o banco: se há restauração marcada, troca o arquivo do banco pelo
 /// backup escolhido. O marcador é apagado primeiro, então uma falha nunca cria laço de reinício.
 pub fn apply_pending_restore() {
-    let Some(db) = std::env::var("DATABASE_URL").ok().and_then(|u| db_path_from_uri(&u)) else {
+    let Some(db) = std::env::var("DATABASE_URL")
+        .ok()
+        .and_then(|u| db_path_from_uri(&u))
+    else {
         return;
     };
-    let Some(data) = db.parent().map(Path::to_path_buf) else { return };
+    let Some(data) = db.parent().map(Path::to_path_buf) else {
+        return;
+    };
     let marker = data.join(MARKER_RESTORE);
-    let Ok(raw) = fs::read_to_string(&marker) else { return };
+    let Ok(raw) = fs::read_to_string(&marker) else {
+        return;
+    };
     let _ = fs::remove_file(&marker);
 
     let name = raw.trim().to_string();
@@ -263,7 +317,8 @@ pub fn apply_pending_restore() {
 ///
 /// When re-applying the deletions fails
 pub async fn finish_restore(db: &DatabaseConnection, db_uri: &str) -> loco_rs::Result<()> {
-    let Some(data) = db_path_from_uri(db_uri).and_then(|p| p.parent().map(Path::to_path_buf)) else {
+    let Some(data) = db_path_from_uri(db_uri).and_then(|p| p.parent().map(Path::to_path_buf))
+    else {
         return Ok(());
     };
     let marker = data.join(MARKER_REAPPLY);
@@ -272,6 +327,50 @@ pub async fn finish_restore(db: &DatabaseConnection, db_uri: &str) -> loco_rs::R
     }
     let (removed, pruned) = crate::models::deleted_accounts::reapply_all(db).await?;
     let _ = fs::remove_file(&marker);
-    tracing::warn!(removed, pruned, "Restauração de backup concluída: exclusões de LGPD reaplicadas");
+    tracing::warn!(
+        removed,
+        pruned,
+        "Restauração de backup concluída: exclusões de LGPD reaplicadas"
+    );
     Ok(())
+}
+
+/// Agendador do backup automático: sem root, sem processo externo, roda dentro do próprio app.
+/// A cada 5 minutos lê `backup_settings` (editável só pelo painel `/coffee/backups`) e, se estiver na hora
+/// (`Model::devido_agora`), cria o backup no modo configurado e aplica a retenção. Chamado uma vez no boot
+/// (`before_run`); o loop roda para sempre numa task em segundo plano.
+pub fn spawn_scheduler(db: DatabaseConnection) {
+    tokio::spawn(async move {
+        let mut intervalo = tokio::time::interval(std::time::Duration::from_secs(300));
+        loop {
+            intervalo.tick().await;
+            let config = match crate::models::backup_settings::Model::current(&db).await {
+                Ok(c) => c,
+                Err(e) => {
+                    tracing::error!(erro = %e, "backup automático: não foi possível ler backup_settings");
+                    continue;
+                }
+            };
+            if !config.devido_agora(Utc::now()) {
+                continue;
+            }
+            let modo = config.modo_valido().to_string();
+            match create(&db, &dir(), "").await {
+                Ok(nome) => {
+                    tracing::info!(backup = nome, modo, "Backup automático criado (agendador)");
+                    if let Err(e) = crate::models::backup_settings::Model::mark_run(&db).await {
+                        tracing::error!(erro = %e, "backup automático: falha ao marcar last_run_at");
+                    }
+                    if let Some(dias) = config.retencao_dias {
+                        match apply_retention(&dir(), dias) {
+                            Ok(n) if n > 0 => tracing::info!(apagados = n, "Retenção de backups aplicada"),
+                            Ok(_) => {}
+                            Err(e) => tracing::error!(erro = e, "backup automático: falha na retenção"),
+                        }
+                    }
+                }
+                Err(e) => tracing::error!(erro = e, "backup automático: falha ao criar o backup"),
+            }
+        }
+    });
 }

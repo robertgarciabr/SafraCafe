@@ -23,9 +23,40 @@
     </div>
   </div>
   <p class="px-5 py-3 text-xs text-slate-500 border-b border-slate-100">
-    O sistema faz um backup do banco todo dia às 03:00 (UTC) e guarda 14 dias; os criados aqui e as cópias de segurança de restauração também aparecem
-    (as de segurança não são apagadas sozinhas). Pasta no servidor: <code class="font-mono">{{ dir }}</code>. Horários em Brasília.
+    Os criados aqui e as cópias de segurança de restauração também aparecem (as de segurança não são apagadas sozinhas).
+    Pasta no servidor: <code class="font-mono">{{ dir }}</code>. Horários em Brasília.
   </p>
+
+  <form method="POST" action="/coffee/backups/config" hx-disable class="px-5 py-4 border-b border-slate-100 bg-slate-50/60 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
+    <div class="flex items-center gap-2 lg:col-span-1">
+      <input type="checkbox" id="ativo" name="ativo" {% if config and config.ativo %}checked{% endif %} class="h-4 w-4 rounded border-slate-300 text-brand-600">
+      <label for="ativo" class="text-sm font-medium text-slate-700">Backup automático ativo</label>
+    </div>
+    <div>
+      <label class="block text-xs font-semibold text-slate-500 mb-1">Modo</label>
+      <select name="modo" class="w-full rounded-md border-slate-300 text-sm">
+        <option value="full" {% if not config or config.modo == "full" %}selected{% endif %}>Full</option>
+        <option value="incremental" {% if config and config.modo == "incremental" %}selected{% endif %}>Incremental</option>
+        <option value="diferencial" {% if config and config.modo == "diferencial" %}selected{% endif %}>Diferencial</option>
+      </select>
+    </div>
+    <div>
+      <label class="block text-xs font-semibold text-slate-500 mb-1">Horário fixo (HH:MM, Brasília)</label>
+      <input type="text" name="horario" placeholder="03:00" value="{% if config %}{{ config.horario | default(value='') }}{% endif %}" class="w-full rounded-md border-slate-300 text-sm">
+    </div>
+    <div>
+      <label class="block text-xs font-semibold text-slate-500 mb-1">OU intervalo (horas)</label>
+      <input type="number" min="1" name="intervalo_horas" placeholder="ex.: 6" value="{% if config %}{{ config.intervalo_horas | default(value='') }}{% endif %}" class="w-full rounded-md border-slate-300 text-sm">
+    </div>
+    <div>
+      <label class="block text-xs font-semibold text-slate-500 mb-1">Retenção (dias)</label>
+      <input type="number" min="0" name="retencao_dias" value="{% if config %}{{ config.retencao_dias | default(value=14) }}{% else %}14{% endif %}" class="w-full rounded-md border-slate-300 text-sm">
+    </div>
+    <div class="lg:col-span-5">
+      <button type="submit" class="rounded-md bg-slate-800 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-slate-700">Salvar configuração</button>
+      <span class="text-xs text-slate-500 ml-2">Preencha horário OU intervalo (o intervalo tem prioridade se os dois forem preenchidos).</span>
+    </div>
+  </form>
 
   {% if backups | length == 0 %}
     <div class="p-8 text-center text-sm text-slate-500">Nenhum backup encontrado nesta pasta.</div>

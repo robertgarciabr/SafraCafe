@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{get_authenticated_admin, layout_context, merge, ConfirmParams};
 use crate::backups;
-use crate::models::{_entities::users, admin_audit_log};
+use crate::models::{_entities::users, admin_audit_log, backup_settings};
 
 #[derive(Serialize)]
 struct BackupView {
@@ -48,7 +48,8 @@ fn brt(d: &DateTime<Utc>) -> String {
 
 /// Pasta de dados (onde ficam o banco e os marcadores de restauração).
 fn data_dir(ctx: &AppContext) -> Option<PathBuf> {
-    backups::db_path_from_uri(&ctx.config.database.uri).and_then(|p| p.parent().map(FsPath::to_path_buf))
+    backups::db_path_from_uri(&ctx.config.database.uri)
+        .and_then(|p| p.parent().map(FsPath::to_path_buf))
 }
 
 fn mail_summary(label: &str, dir: &FsPath) -> MailSummary {
@@ -83,6 +84,18 @@ fn flash(kind: &str, title: &str, message: &str) -> Option<serde_json::Value> {
     Some(serde_json::json!({"kind": kind, "title": title, "message": message}))
 }
 
+#[derive(Deserialize)]
+pub struct BackupConfigParams {
+    #[serde(default)]
+    pub ativo: Option<String>,
+    pub modo: String,
+    #[serde(default)]
+    pub horario: String,
+    #[serde(default)]
+    pub intervalo_horas: String,
+    pub retencao_dias: i64,
+}
+
 async fn render(
     v: &TeraView,
     ctx: &AppContext,
@@ -90,6 +103,7 @@ async fn render(
     aviso: Option<serde_json::Value>,
 ) -> Result<Response> {
     let dir = backups::dir();
+    let config = backup_settings::Model::current(&ctx.db).await.ok();
     let lista = backups::list(&dir).unwrap_or_default();
     let total: u64 = lista.iter().map(|b| b.size).sum();
     let views: Vec<BackupView> = lista
@@ -101,9 +115,15 @@ async fn render(
             pre_restore: b.pre_restore,
         })
         .collect();
-    let root = dir.parent().map(FsPath::to_path_buf).unwrap_or_else(|| dir.clone());
+    let root = dir
+        .parent()
+        .map(FsPath::to_path_buf)
+        .unwrap_or_else(|| dir.clone());
     let mail = vec![
-        mail_summary("E-mail (volumes do Stalwart e do Roundcube)", &root.join("safracafe-mail")),
+        mail_summary(
+            "E-mail (volumes do Stalwart e do Roundcube)",
+            &root.join("safracafe-mail"),
+        ),
         mail_summary("Configuração do Stalwart", &root.join("stalwart-config")),
     ];
     let base = layout_context(ctx, admin, "backups").await?;
@@ -118,6 +138,7 @@ async fn render(
                 "total_size": backups::human_size(total),
                 "dir": dir.display().to_string(),
                 "mail": mail,
+                "config": config,
                 "flash": aviso,
             }),
         ),
@@ -136,6 +157,48 @@ pub async fn backups_view(
     render(&v, &ctx, &admin, None).await
 }
 
+/// POST /coffee/backups/config — salva a config do backup automático (100% pelo painel, nunca fixo no código).
+pub async fn save_backup_config(
+    ViewEngine(v): ViewEngine<TeraView>,
+    State(ctx): State<AppContext>,
+    headers: axum::http::HeaderMap,
+    Form(p): Form<BackupConfigParams>,
+) -> Result<Response> {
+    let Some(admin) = get_authenticated_admin(&ctx, &headers).await else {
+        return Ok(Redirect::to("/coffee").into_response());
+    };
+    let ativo = p.ativo.as_deref() == Some("on");
+    let modo = match p.modo.as_str() {
+        backup_settings::MODO_INCREMENTAL => backup_settings::MODO_INCREMENTAL,
+        backup_settings::MODO_DIFERENCIAL => backup_settings::MODO_DIFERENCIAL,
+        _ => backup_settings::MODO_FULL,
+    };
+    let intervalo = p.intervalo_horas.trim().parse::<i64>().ok().filter(|h| *h > 0);
+    let horario = if intervalo.is_some() {
+        None
+    } else {
+        let h = p.horario.trim();
+        (!h.is_empty()).then(|| h.to_string())
+    };
+    let retencao = p.retencao_dias.max(0);
+    let aviso = match backup_settings::Model::save_config(&ctx.db, ativo, modo, horario, intervalo, retencao).await {
+        Ok(_) => {
+            tracing::info!(operator = admin.id, ativo, modo, "Config de backup automático salva pelo painel");
+            admin_audit_log::Model::record(
+                &ctx.db,
+                admin.id,
+                "backup_config",
+                None,
+                Some(format!("ativo={ativo} modo={modo} retencao_dias={retencao}")),
+            )
+            .await;
+            flash("ok", "Configuração salva", "O agendamento automático foi atualizado.")
+        }
+        Err(e) => flash("erro", "Não foi possível salvar", &e.to_string()),
+    };
+    render(&v, &ctx, &admin, aviso).await
+}
+
 /// POST /coffee/backups/create
 pub async fn create_backup(
     ViewEngine(v): ViewEngine<TeraView>,
@@ -147,8 +210,19 @@ pub async fn create_backup(
     };
     let aviso = match backups::create(&ctx.db, &backups::dir(), "").await {
         Ok(nome) => {
-            tracing::info!(operator = admin.id, backup = nome, "Backup do banco criado pelo painel");
-            admin_audit_log::Model::record(&ctx.db, admin.id, "backup_create", Some(nome.clone()), None).await;
+            tracing::info!(
+                operator = admin.id,
+                backup = nome,
+                "Backup do banco criado pelo painel"
+            );
+            admin_audit_log::Model::record(
+                &ctx.db,
+                admin.id,
+                "backup_create",
+                Some(nome.clone()),
+                None,
+            )
+            .await;
             flash("ok", "Backup criado", &nome)
         }
         Err(e) => flash("erro", "Não foi possível criar o backup", &e),
@@ -171,8 +245,19 @@ pub async fn delete_backup(
     }
     let aviso = match backups::delete(&backups::dir(), &p.name) {
         Ok(()) => {
-            tracing::warn!(operator = admin.id, backup = p.name, "Backup do banco apagado pelo painel");
-            admin_audit_log::Model::record(&ctx.db, admin.id, "backup_delete", Some(p.name.clone()), None).await;
+            tracing::warn!(
+                operator = admin.id,
+                backup = p.name,
+                "Backup do banco apagado pelo painel"
+            );
+            admin_audit_log::Model::record(
+                &ctx.db,
+                admin.id,
+                "backup_delete",
+                Some(p.name.clone()),
+                None,
+            )
+            .await;
             flash("ok", "Backup apagado", &p.name)
         }
         Err(e) => flash("erro", "Não foi possível apagar", &e),
@@ -196,11 +281,30 @@ pub async fn delete_all_backups(
     }
     let aviso = match backups::delete_all(&backups::dir()) {
         Ok((n, erro)) => {
-            tracing::warn!(operator = admin.id, apagados = n, "Todos os backups do banco apagados pelo painel");
-            admin_audit_log::Model::record(&ctx.db, admin.id, "backup_delete_all", None, Some(format!("{n} apagado(s)"))).await;
+            tracing::warn!(
+                operator = admin.id,
+                apagados = n,
+                "Todos os backups do banco apagados pelo painel"
+            );
+            admin_audit_log::Model::record(
+                &ctx.db,
+                admin.id,
+                "backup_delete_all",
+                None,
+                Some(format!("{n} apagado(s)")),
+            )
+            .await;
             match erro {
-                None => flash("ok", "Backups apagados", &format!("{n} arquivo(s) apagado(s).")),
-                Some(e) => flash("erro", "Apagados parcialmente", &format!("{n} apagado(s); falhou em um: {e}")),
+                None => flash(
+                    "ok",
+                    "Backups apagados",
+                    &format!("{n} arquivo(s) apagado(s)."),
+                ),
+                Some(e) => flash(
+                    "erro",
+                    "Apagados parcialmente",
+                    &format!("{n} apagado(s); falhou em um: {e}"),
+                ),
             }
         }
         Err(e) => flash("erro", "Não foi possível apagar", &e),
@@ -235,37 +339,92 @@ pub async fn restore_backup(
         return Ok(Redirect::to("/coffee/backups").into_response());
     }
     if !backups::valid_name(&p.name) {
-        return render(&v, &ctx, &admin, flash("erro", "Backup inválido", "Nome de backup não reconhecido.")).await;
+        return render(
+            &v,
+            &ctx,
+            &admin,
+            flash("erro", "Backup inválido", "Nome de backup não reconhecido."),
+        )
+        .await;
     }
     let dir = backups::dir();
     let gz = dir.join(&p.name);
     let Some(dados) = data_dir(&ctx) else {
-        return render(&v, &ctx, &admin, flash("erro", "Sem banco em arquivo", "Este ambiente não usa um banco em arquivo.")).await;
+        return render(
+            &v,
+            &ctx,
+            &admin,
+            flash(
+                "erro",
+                "Sem banco em arquivo",
+                "Este ambiente não usa um banco em arquivo.",
+            ),
+        )
+        .await;
     };
     if !gz.exists() {
-        return render(&v, &ctx, &admin, flash("erro", "Backup não encontrado", &p.name)).await;
+        return render(
+            &v,
+            &ctx,
+            &admin,
+            flash("erro", "Backup não encontrado", &p.name),
+        )
+        .await;
     }
     // 1) o backup precisa abrir, passar no integrity_check e ser um banco do SafraCafé
     let usuarios = match backups::check(&gz, &dados).await {
         Ok(n) => n,
-        Err(e) => return render(&v, &ctx, &admin, flash("erro", "Backup recusado: nada foi alterado", &e)).await,
+        Err(e) => {
+            return render(
+                &v,
+                &ctx,
+                &admin,
+                flash("erro", "Backup recusado: nada foi alterado", &e),
+            )
+            .await
+        }
     };
     // 2) cópia de segurança do estado atual (para desfazer, se preciso)
     let seguranca = match backups::create(&ctx.db, &dir, "_pre-restore").await {
         Ok(n) => n,
-        Err(e) => return render(&v, &ctx, &admin, flash("erro", "Sem cópia de segurança: nada foi alterado", &e)).await,
+        Err(e) => {
+            return render(
+                &v,
+                &ctx,
+                &admin,
+                flash("erro", "Sem cópia de segurança: nada foi alterado", &e),
+            )
+            .await
+        }
     };
     // 3) marca e reinicia
     if let Err(e) = backups::stage(&dados, &p.name) {
-        return render(&v, &ctx, &admin, flash("erro", "Não foi possível marcar a restauração", &e.to_string())).await;
+        return render(
+            &v,
+            &ctx,
+            &admin,
+            flash(
+                "erro",
+                "Não foi possível marcar a restauração",
+                &e.to_string(),
+            ),
+        )
+        .await;
     }
-    tracing::warn!(operator = admin.id, backup = p.name, users = usuarios, "Restauração de backup marcada; reiniciando");
+    tracing::warn!(
+        operator = admin.id,
+        backup = p.name,
+        users = usuarios,
+        "Restauração de backup marcada; reiniciando"
+    );
     admin_audit_log::Model::record(
         &ctx.db,
         admin.id,
         "backup_restore",
         Some(p.name.clone()),
-        Some(format!("{usuarios} usuário(s) no backup; cópia de segurança: {seguranca}")),
+        Some(format!(
+            "{usuarios} usuário(s) no backup; cópia de segurança: {seguranca}"
+        )),
     )
     .await;
     restart_soon(&ctx);
@@ -273,6 +432,9 @@ pub async fn restore_backup(
     format::render().view(
         &v,
         "admin/restoring.html",
-        merge(base, serde_json::json!({"name": p.name, "safety": seguranca, "users": usuarios})),
+        merge(
+            base,
+            serde_json::json!({"name": p.name, "safety": seguranca, "users": usuarios}),
+        ),
     )
 }

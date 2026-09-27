@@ -9,7 +9,9 @@ mod summary;
 
 use axum::http::header;
 use loco_rs::prelude::*;
-use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter};
+use sea_orm::{
+    ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter,
+};
 use serde::Deserialize;
 
 use crate::models::{_entities::users, users::STATUS_PENDING};
@@ -122,12 +124,24 @@ impl Volta {
 static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
 
 fn uptime_text() -> String {
-    let s = STARTED.get_or_init(std::time::Instant::now).elapsed().as_secs();
-    format!("{}d {}h {}min", s / 86400, (s % 86400) / 3600, (s % 3600) / 60)
+    let s = STARTED
+        .get_or_init(std::time::Instant::now)
+        .elapsed()
+        .as_secs();
+    format!(
+        "{}d {}h {}min",
+        s / 86400,
+        (s % 86400) / 3600,
+        (s % 3600) / 60
+    )
 }
 
 /// Dados que todas as páginas do painel precisam (cabeçalho, navegação e o selo de pendentes).
-async fn layout_context(ctx: &AppContext, admin: &users::Model, active: &str) -> Result<serde_json::Value> {
+async fn layout_context(
+    ctx: &AppContext,
+    admin: &users::Model,
+    active: &str,
+) -> Result<serde_json::Value> {
     let pending = users::Entity::find()
         .filter(users::Column::ApprovalStatus.eq(STATUS_PENDING))
         .count(&ctx.db)
@@ -165,6 +179,7 @@ pub fn routes() -> Routes {
         .add("/security", get(security::security_view))
         .add("/audit", get(audit::audit_view))
         .add("/backups", get(backups::backups_view))
+        .add("/backups/config", post(backups::save_backup_config))
         .add("/backups/create", post(backups::create_backup))
         .add("/backups/delete", post(backups::delete_backup))
         .add("/backups/delete-all", post(backups::delete_all_backups))

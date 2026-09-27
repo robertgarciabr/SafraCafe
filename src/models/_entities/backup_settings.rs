@@ -15,6 +15,7 @@ pub struct Model {
     pub horario: Option<String>,
     pub intervalo_horas: Option<i64>,
     pub retencao_dias: Option<i64>,
+    pub last_run_at: Option<DateTimeWithTimeZone>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
