@@ -16,7 +16,10 @@
         <div>
           <label for="code" class="block text-center text-sm font-medium text-slate-700">Código de 6 dígitos</label>
           <div class="mt-2">
-            <input id="code" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required autofocus autocomplete="off" class="block w-full text-center tracking-widest text-3xl font-mono rounded-md border-0 py-2.5 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-slate-900 px-3">
+            <input id="code" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required autofocus
+              autocomplete="one-time-code" autocorrect="off" autocapitalize="off" spellcheck="false"
+              data-1p-ignore data-lpignore="true" data-bwignore="true" data-form-type="other"
+              class="block w-full text-center tracking-widest text-3xl font-mono rounded-md border-0 py-2.5 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-slate-900 px-3">
           </div>
         </div>
 
@@ -30,19 +33,14 @@
   </div>
 </div>
 <script>
-// Reforço do autofocus: alguns navegadores (ex.: Edge/Safari no macOS) checam o campo como
-// candidato a "código por SMS" (WebOTP) e tiram o foco por baixo dos panos, sem mostrar nada visível.
-// autocomplete="off" evita a checagem; o reforço com pequeno atraso recupera o foco se algo ainda assim
-// o tirar logo após o carregamento (só nesse instante inicial, nunca depois de o usuário interagir).
+// Chromium (Edge incluso) ignora de propósito autocomplete="off" em campo que ele classifica como
+// sensível: declarar o token certo do padrão WHATWG (autocomplete="one-time-code", específico para
+// código de uso único) tira a ambiguidade que fazia o navegador ficar tentando "adivinhar" o campo.
+// Os atributos data-*-ignore são o padrão reconhecido pelos próprios gerenciadores de senha
+// (1Password, LastPass, Bitwarden, Dashlane) para não mexerem no campo.
 document.body.addEventListener('htmx:load', function () {
   var campo = document.getElementById('code');
-  if (!campo) { return; }
-  campo.focus();
-  [50, 150, 400].forEach(function (ms) {
-    setTimeout(function () {
-      if (document.activeElement !== campo && document.body.contains(campo)) { campo.focus(); }
-    }, ms);
-  });
+  if (campo) { campo.focus(); }
 });
 </script>
 {% endblock %}

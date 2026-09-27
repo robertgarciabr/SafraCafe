@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Verificação das regras de código/segurança do AGENTS.md que dá para checar por texto. Roda no
-# `git commit` (o guarda em .claude/hooks/guarda_escopo.py nega o commit se falhar) e pode ser rodada à
-# mão: bash scripts/regras_codigo.sh. Só LEITURA. Saída 0 = nenhuma violação.
+# Verificação das regras de código/segurança do AGENTS.md que dá para checar por texto. Pode ser
+# rodada à mão: bash scripts/regras_codigo.sh. Só LEITURA. Saída 0 = nenhuma violação.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 FALHAS=0
