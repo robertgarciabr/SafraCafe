@@ -297,6 +297,51 @@
   }
 
   // Lógica simples de offline sync com IndexedDB / localStorage para MVP
+  // Achado real: widgets que buscam dado via fetch com Bearer token (clima, métricas do
+  // dashboard) ficavam travados pra sempre em "Carregando..." sem aviso quando o access
+  // token expirava (15 min, config auth.jwt.expiration) — a resposta 401 nunca era tratada
+  // nem o token renovado. Helper único: tenta a chamada, se vier 401 renova via
+  // /api/auth/refresh (refresh_token do localStorage) e tenta de novo uma vez; se a
+  // renovação falhar, manda pro login. Usar em todo fetch autenticado novo.
+  window.fetchAutenticado = async function (url, opcoes = {}) {
+    function pegarToken() {
+      return localStorage.getItem('auth_token')
+        || document.cookie.split('; ').find(row => row.startsWith('auth_token='))?.split('=')[1];
+    }
+    async function comHeaders() {
+      const token = pegarToken();
+      const headers = { ...(opcoes.headers || {}), 'Authorization': 'Bearer ' + (token || '') };
+      return fetch(url, { ...opcoes, headers });
+    }
+    let res = await comHeaders();
+    if (res.status === 401) {
+      const refreshToken = localStorage.getItem('refresh_token');
+      if (refreshToken) {
+        try {
+          const renovacao = await fetch('/api/auth/refresh', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ refresh_token: refreshToken }),
+          });
+          if (renovacao.ok) {
+            const novo = await renovacao.json();
+            if (novo.token) localStorage.setItem('auth_token', novo.token);
+            if (novo.refresh_token) localStorage.setItem('refresh_token', novo.refresh_token);
+            res = await comHeaders();
+          }
+        } catch (e) {
+          console.warn('Falha ao renovar sessão:', e);
+        }
+      }
+      if (res.status === 401) {
+        localStorage.removeItem('auth_token');
+        localStorage.removeItem('refresh_token');
+        window.location.href = '/login';
+      }
+    }
+    return res;
+  };
+
   window.OfflineSync = {
     saveRecord(type, data) {
       const records = JSON.parse(localStorage.getItem('offline_records') || '[]');

@@ -190,15 +190,9 @@
     }
 
     async function carregarDashboardMetricas() {
-        const token = localStorage.getItem('auth_token') || document.cookie.split('; ').find(row => row.startsWith('auth_token='))?.split('=')[1];
-        if (!token) return;
-
         try {
-            const res = await fetch('/api/dashboard/metrics', {
-                headers: {
-                    'Authorization': 'Bearer ' + token,
-                    'Content-Type': 'application/json'
-                }
+            const res = await window.fetchAutenticado('/api/dashboard/metrics', {
+                headers: { 'Content-Type': 'application/json' }
             });
             if (res.ok) {
                 const data = await res.json();
@@ -239,15 +233,9 @@
     }
 
     async function carregarPrevisaoTempo() {
-        const token = localStorage.getItem('auth_token') || document.cookie.split('; ').find(row => row.startsWith('auth_token='))?.split('=')[1];
-        if (!token) return;
-
         try {
-            const res = await fetch('/api/weather/forecast', {
-                headers: {
-                    'Authorization': 'Bearer ' + token,
-                    'Content-Type': 'application/json'
-                }
+            const res = await window.fetchAutenticado('/api/weather/forecast', {
+                headers: { 'Content-Type': 'application/json' }
             });
             if (res.ok) {
                 const data = await res.json();
