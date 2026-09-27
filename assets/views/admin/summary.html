@@ -131,7 +131,7 @@
         <span class="text-xs text-slate-400 block">Arábica Tipo 6 (Região do Caparaó)</span>
         <span class="text-lg font-bold text-emerald-400">R$ {{ metrics.arabica_quote | round(precision=2) }}</span>
       </div>
-      <form method="POST" action="/coffee/price-quotes/refresh" class="inline" hx-disable>
+      <form method="POST" action="/coffee/price-quotes/refresh" class="inline" hx-disable id="sincronizar-mercado">
         <button type="submit" class="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-colors">
           ⚡ Sincronizar Mercado
         </button>

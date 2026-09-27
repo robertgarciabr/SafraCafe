@@ -3,6 +3,7 @@ mod admin_backups;
 mod admin_audit_filters;
 mod admin_login;
 mod admin_manage;
+mod admin_dashboard_quotes;
 mod admin_panel;
 mod admin_price_quotes_refresh;
 mod admin_reject;

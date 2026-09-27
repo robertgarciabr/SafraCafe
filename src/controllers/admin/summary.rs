@@ -52,12 +52,15 @@ pub async fn dashboard_view(
     let total_bags_sold: i64 = all_sales.iter().map(|s| s.bags_sold).sum();
     let total_revenue_brl: f32 = all_sales.iter().map(|s| s.bags_sold as f32 * s.price).sum();
 
-    // Cotações mais recentes
+    // Cotações mais recentes. O worker grava o tipo completo (ex.: "Conilon Tipo 7/8
+    // (Espírito Santo)", "Arábica (ICE Nova York KC=F)"), nunca só "Conilon"/"Arabica" —
+    // por isso o filtro é por substring (.contains), igual já era feito em sales.rs.
+    // Achado real: com .eq() exato o valor nunca batia e a cotação sempre aparecia 0.
     let last_quote = |tipo: &'static str| {
         let db = ctx.db.clone();
         async move {
             price_quotes::Entity::find()
-                .filter(price_quotes::Column::CoffeeType.eq(tipo))
+                .filter(price_quotes::Column::CoffeeType.contains(tipo))
                 .order_by_desc(price_quotes::Column::Date)
                 .one(&db)
                 .await
@@ -75,7 +78,7 @@ pub async fn dashboard_view(
             0.0
         },
         conilon_quote: last_quote("Conilon").await?,
-        arabica_quote: last_quote("Arabica").await?,
+        arabica_quote: last_quote("Arábica").await?,
     };
 
     // Sistema: tamanho do banco, backups e tempo no ar
@@ -115,6 +118,8 @@ pub async fn dashboard_view(
 /// O botão "Sincronizar Mercado" fica no painel admin, mas `/api/price-quotes/refresh`
 /// exige o login de produtor (`auth_token`); o admin só tem `coffee_auth_session`, então
 /// dava sempre 401. Esta rota reusa o mesmo worker, protegida pelo login do admin.
+/// Redireciona com âncora (#sincronizar-mercado) pro navegador rolar de volta até o botão
+/// (o form usa navegação nativa via hx-disable, que senão jogaria a página pro topo).
 pub async fn refresh_market(
     State(ctx): State<AppContext>,
     headers: axum::http::HeaderMap,
@@ -123,5 +128,5 @@ pub async fn refresh_market(
         return Ok(Redirect::to("/coffee").into_response());
     }
     crate::workers::fetch_quotes::Worker::execute_fetch_and_store(&ctx).await?;
-    Ok(Redirect::to("/coffee/dashboard").into_response())
+    Ok(Redirect::to("/coffee/dashboard#sincronizar-mercado").into_response())
 }
