@@ -29,4 +29,12 @@
     </div>
   </div>
 </div>
+<script>
+// hx-boost="true" no body: sem full-page reload, então o autofocus do navegador só funciona no 1º
+// carregamento. Foca a caixa do código também ao voltar a esta página por navegação boosted.
+document.body.addEventListener('htmx:load', function () {
+  var campo = document.getElementById('code');
+  if (campo) { campo.focus(); }
+});
+</script>
 {% endblock %}
