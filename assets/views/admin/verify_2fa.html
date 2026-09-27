@@ -42,9 +42,15 @@
 // autocomplete="off" sozinho não afeta isso (Chromium o ignora em campo sensível, mas sem dado
 // salvo para um código de 6 dígitos não há sugestão pra aparecer). Os atributos data-*-ignore
 // seguem servindo pros gerenciadores de senha de terceiros (1Password, LastPass, Bitwarden, Dashlane).
-document.body.addEventListener('htmx:load', function () {
+// htmx:load roda cedo demais: o próprio HTMX ainda processa o assentamento (settle) da
+// navegação boosted DEPOIS desse evento e pode restaurar/mexer no foco por conta própria
+// (ver AGENTS.md: coisa que precisa vencer o assentamento do HTMX vai em htmx:afterSettle,
+// não htmx:load). Focar nos dois eventos: afterSettle garante que rodamos por último.
+function focarCodigo2fa() {
   var campo = document.getElementById('code');
   if (campo) { campo.focus(); }
-});
+}
+document.body.addEventListener('htmx:load', focarCodigo2fa);
+document.body.addEventListener('htmx:afterSettle', focarCodigo2fa);
 </script>
 {% endblock %}

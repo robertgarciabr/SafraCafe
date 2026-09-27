@@ -48,9 +48,13 @@
 // OTP por SMS de celular vinculado do Chromium/Edge, que rouba o foco de volta de forma
 // assíncrona — bug documentado MicrosoftEdge/WebView2Feedback#5144). Só "off" + os atributos
 // que os gerenciadores de senha de terceiros reconhecem para ignorar o campo.
-document.body.addEventListener('htmx:load', function () {
+// htmx:load roda antes do assentamento (settle) do HTMX terminar; quem precisa vencer
+// essa corrida usa também htmx:afterSettle (ver AGENTS.md e o comentário em verify_2fa.html).
+function focarCodigo2fa() {
   var campo = document.getElementById('code');
   if (campo) { campo.focus(); }
-});
+}
+document.body.addEventListener('htmx:load', focarCodigo2fa);
+document.body.addEventListener('htmx:afterSettle', focarCodigo2fa);
 </script>
 {% endblock %}
