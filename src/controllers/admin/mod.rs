@@ -166,6 +166,7 @@ pub fn routes() -> Routes {
         .add("/backups", get(backups::backups_view))
         .add("/backups/create", post(backups::create_backup))
         .add("/backups/delete", post(backups::delete_backup))
+        .add("/backups/delete-all", post(backups::delete_all_backups))
         .add("/backups/restore", post(backups::restore_backup))
         .add("/users/{id}/password", post(accounts::reset_password))
         .add("/users/{id}/approve", post(accounts::approve_user))

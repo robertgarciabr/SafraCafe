@@ -39,6 +39,7 @@ fn label(action: &str) -> &str {
         "honeypot_clear" => "Limpou o log do honeypot",
         "backup_create" => "Criou um backup do banco",
         "backup_delete" => "Apagou um backup do banco",
+        "backup_delete_all" => "Apagou todos os backups do banco",
         "backup_restore" => "Pediu a restauração de um backup",
         outro => outro,
     }

@@ -111,7 +111,7 @@ O ambiente de produção oficial está ativo em: **`https://safracafe.ronaldohom
 
 ##### Executando Testes Automatizados
 ```bash
-# Executa a suíte completa de 130 testes automatizados (unitários, integração e segurança)
+# Executa a suíte completa de 131 testes automatizados (unitários, integração e segurança)
 cargo test
 ```
 
@@ -218,7 +218,7 @@ The official production deployment is live at: **`https://safracafe.ronaldohomes
 
 #### Running Tests
 ```bash
-# Run the full suite of 130 automated regression and security tests
+# Run the full suite of 131 automated regression and security tests
 cargo test
 ```
 

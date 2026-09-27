@@ -13,7 +13,7 @@ use loco_rs::controller::views::engine::TeraView;
 use loco_rs::{environment::Environment, prelude::*};
 use serde::{Deserialize, Serialize};
 
-use super::{get_authenticated_admin, layout_context, merge};
+use super::{get_authenticated_admin, layout_context, merge, ConfirmParams};
 use crate::backups;
 use crate::models::{_entities::users, admin_audit_log};
 
@@ -174,6 +174,34 @@ pub async fn delete_backup(
             tracing::warn!(operator = admin.id, backup = p.name, "Backup do banco apagado pelo painel");
             admin_audit_log::Model::record(&ctx.db, admin.id, "backup_delete", Some(p.name.clone()), None).await;
             flash("ok", "Backup apagado", &p.name)
+        }
+        Err(e) => flash("erro", "Não foi possível apagar", &e),
+    };
+    render(&v, &ctx, &admin, aviso).await
+}
+
+/// POST /coffee/backups/delete-all  (exige `confirmation=APAGAR`)
+/// Apaga TODOS os backups do banco (nunca as cópias `_pre-restore`, guardadas como segurança).
+pub async fn delete_all_backups(
+    ViewEngine(v): ViewEngine<TeraView>,
+    State(ctx): State<AppContext>,
+    headers: axum::http::HeaderMap,
+    Form(p): Form<ConfirmParams>,
+) -> Result<Response> {
+    let Some(admin) = get_authenticated_admin(&ctx, &headers).await else {
+        return Ok(Redirect::to("/coffee").into_response());
+    };
+    if p.confirmation.trim() != "APAGAR" {
+        return Ok(Redirect::to("/coffee/backups").into_response());
+    }
+    let aviso = match backups::delete_all(&backups::dir()) {
+        Ok((n, erro)) => {
+            tracing::warn!(operator = admin.id, apagados = n, "Todos os backups do banco apagados pelo painel");
+            admin_audit_log::Model::record(&ctx.db, admin.id, "backup_delete_all", None, Some(format!("{n} apagado(s)"))).await;
+            match erro {
+                None => flash("ok", "Backups apagados", &format!("{n} arquivo(s) apagado(s).")),
+                Some(e) => flash("erro", "Apagados parcialmente", &format!("{n} apagado(s); falhou em um: {e}")),
+            }
         }
         Err(e) => flash("erro", "Não foi possível apagar", &e),
     };

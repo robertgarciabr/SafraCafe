@@ -12,9 +12,15 @@
   <div class="px-5 py-4 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center gap-3">
     <h2 class="text-base font-semibold text-slate-900">Backups do banco</h2>
     <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">{{ count }} arquivo(s) · {{ total_size }}</span>
-    <form method="POST" action="/coffee/backups/create" class="ml-auto" hx-disable>
-      <button type="submit" class="rounded-md bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-500">Criar backup agora</button>
-    </form>
+    <div class="ml-auto flex gap-2">
+      <form method="POST" action="/coffee/backups/create" hx-disable>
+        <button type="submit" class="rounded-md bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-500">Criar backup agora</button>
+      </form>
+      <form method="POST" action="/coffee/backups/delete-all" hx-disable onsubmit="return confirm('Excluir TODOS os backups do banco? As cópias de segurança de restauração não são apagadas. Isso não pode ser desfeito.');">
+        <input type="hidden" name="confirmation" value="APAGAR">
+        <button type="submit" class="rounded-md bg-rose-700 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-rose-600">Excluir todos</button>
+      </form>
+    </div>
   </div>
   <p class="px-5 py-3 text-xs text-slate-500 border-b border-slate-100">
     O sistema faz um backup do banco todo dia às 03:00 (UTC) e guarda 14 dias; os criados aqui e as cópias de segurança de restauração também aparecem

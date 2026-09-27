@@ -112,6 +112,27 @@ pub fn delete(dir: &Path, name: &str) -> Result<(), String> {
     fs::remove_file(dir.join(name)).map_err(|e| format!("não foi possível apagar: {e}"))
 }
 
+/// Apaga TODOS os backups da pasta, um a um pelo nome exato (listado, validado). Nunca apaga cópias
+/// `_pre-restore` (ficam como segurança de uma restauração recente). Continua mesmo se um arquivo falhar
+/// e devolve (quantos apagou, o texto do primeiro erro, se houve).
+///
+/// # Errors
+///
+/// When the directory cannot be listed
+pub fn delete_all(dir: &Path) -> Result<(u64, Option<String>), String> {
+    let arquivos = list(dir).map_err(|e| format!("não foi possível listar a pasta: {e}"))?;
+    let mut apagados = 0_u64;
+    let mut erro = None;
+    for b in arquivos.into_iter().filter(|b| !b.pre_restore) {
+        match delete(dir, &b.name) {
+            Ok(()) => apagados += 1,
+            Err(e) if erro.is_none() => erro = Some(e),
+            Err(_) => {}
+        }
+    }
+    Ok((apagados, erro))
+}
+
 fn gzip(src: &Path, dst: &Path) -> io::Result<()> {
     let mut entrada = fs::File::open(src)?;
     let mut enc = GzEncoder::new(fs::File::create(dst)?, Compression::new(6));

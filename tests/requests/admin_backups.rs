@@ -293,3 +293,38 @@ async fn after_a_restore_the_erased_accounts_are_erased_again() {
     .await;
     std::env::remove_var("DELETED_PIDS_FILE");
 }
+
+#[tokio::test]
+#[serial_test::serial]
+async fn delete_all_needs_session_and_confirmation_and_never_touches_pre_restore_copies() {
+    let amb = Ambiente::novo();
+    let dir = amb.backups();
+    for nome in [
+        "safracafe_20260101_030000.sqlite.gz",
+        "safracafe_20260102_030000.sqlite.gz",
+        "safracafe_20260103_030000_pre-restore.sqlite.gz",
+    ] {
+        gz(b"x", &dir.join(nome));
+    }
+    request::<App, _, _>(|req, ctx| async move {
+        let cookie = master(&req, &ctx).await;
+
+        req.post("/coffee/backups/delete-all").form(&json!({"confirmation": "APAGAR"})).await; // sem sessão
+        assert_eq!(arquivos(&dir).len(), 3, "sem sessão nada pode sumir");
+
+        req.post("/coffee/backups/delete-all").add_header(header::COOKIE, cookie.clone()).form(&json!({})).await; // sem a palavra
+        assert_eq!(arquivos(&dir).len(), 3, "sem a confirmação nada pode sumir");
+
+        let res = req
+            .post("/coffee/backups/delete-all")
+            .add_header(header::COOKIE, cookie)
+            .form(&json!({"confirmation": "APAGAR"}))
+            .await;
+        assert_eq!(res.status_code().as_u16(), 200);
+        let restantes = arquivos(&dir);
+        assert_eq!(restantes, vec!["safracafe_20260103_030000_pre-restore.sqlite.gz".to_string()], "a cópia de segurança fica");
+        let acoes = admin_audit_log::Entity::find().count(&ctx.db).await.unwrap();
+        assert_eq!(acoes, 1);
+    })
+    .await;
+}
