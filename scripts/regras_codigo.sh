@@ -143,5 +143,14 @@ if git rev-parse HEAD >/dev/null 2>&1; then
   fi
 fi
 
+# "Gravar erro na mesma resposta": mecanizado em verifica_erro_mesma_resposta.py contra o
+# transcript real da sessão (JSONL). NÃO trava commit (é informativo, sobre histórico que já
+# passou — testado com dado real: mesmo filtrando só Bash/PowerShell/Edit/Write/NotebookEdit,
+# conta toda tentativa de investigação como "erro", não só o que virou lição de fato; é
+# julgamento editorial, não presença de erro). Roda só se CLAUDE_TRANSCRIPT_PATH existir.
+if [ -n "${CLAUDE_TRANSCRIPT_PATH:-}" ] && [ -f "${CLAUDE_TRANSCRIPT_PATH:-}" ] && command -v python >/dev/null 2>&1; then
+  python scripts/verifica_erro_mesma_resposta.py "$CLAUDE_TRANSCRIPT_PATH" 2>/dev/null || true
+fi
+
 [ "$FALHAS" = "0" ] && echo "regras de código: nenhuma violação"
 exit "$FALHAS"
