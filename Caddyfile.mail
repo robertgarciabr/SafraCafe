@@ -35,6 +35,24 @@ webmail.ronaldohomeserver.com {
     }
 }
 
+mailbkp.ronaldohomeserver.com {
+    tls internal
+
+    reverse_proxy mailbkp:8090
+
+    encode gzip zstd
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Frame-Options "DENY"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -x-powered-by
+        -via
+        -server
+    }
+}
+
 mailadmin.ronaldohomeserver.com, mail.ronaldohomeserver.com {
     tls internal
 

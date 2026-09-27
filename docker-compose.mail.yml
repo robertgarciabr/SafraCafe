@@ -100,6 +100,34 @@ services:
     networks:
       - mailnet
 
+  # Painel separado do SaaS: ve/cria/apaga/restaura backup do e-mail. Login = conta
+  # admin real do Stalwart (validada por IMAP) + 2FA proprio. Tudo em Rust, sem Docker
+  # socket: os 5 volumes nomeados sao montados direto aqui (bind normal), backup/
+  # apaga/restaura sao so operacao de arquivo, nunca precisa de root.
+  mailbkp:
+    image: mailbkp:latest
+    restart: always
+    environment:
+      - STALWART_IMAP_HOST=stalwart
+      - STALWART_IMAP_PORT=993
+      - STALWART_ADMIN_USER=admin@ronaldohomeserver.com
+      - BACKUP_DIR=/backups
+      - VOLUMES_ROOT=/vols
+    volumes:
+      - /home/ronal/backups/safracafe-mail:/backups
+      - mail_db:/vols/safracafe_mail_db
+      - mail_config:/vols/safracafe_mail_config
+      - mail_data:/vols/safracafe_mail_data
+      - roundcube_db:/vols/safracafe_roundcube_db
+      - roundcube_config:/vols/safracafe_roundcube_config
+      - mailbkp_data:/data
+    depends_on:
+      - stalwart
+    expose:
+      - "8090"
+    networks:
+      - mailnet
+
 networks:
   mailnet:
     name: mailnet
@@ -107,6 +135,7 @@ networks:
 volumes:
   caddy_mail_data:
   caddy_mail_config:
+  mailbkp_data:
   mail_data:
     external: true
     name: safracafe_mail_data
