@@ -160,6 +160,7 @@ pub fn routes() -> Routes {
         .add("/verify-2fa", get(auth::verify_2fa_view))
         .add("/verify-2fa", post(auth::verify_2fa_action))
         .add("/dashboard", get(summary::dashboard_view))
+        .add("/price-quotes/refresh", post(summary::refresh_market))
         .add("/users", get(accounts::users_view))
         .add("/security", get(security::security_view))
         .add("/audit", get(audit::audit_view))

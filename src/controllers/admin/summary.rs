@@ -110,3 +110,18 @@ pub async fn dashboard_view(
         ),
     )
 }
+
+/// POST /coffee/price-quotes/refresh
+/// O botão "Sincronizar Mercado" fica no painel admin, mas `/api/price-quotes/refresh`
+/// exige o login de produtor (`auth_token`); o admin só tem `coffee_auth_session`, então
+/// dava sempre 401. Esta rota reusa o mesmo worker, protegida pelo login do admin.
+pub async fn refresh_market(
+    State(ctx): State<AppContext>,
+    headers: axum::http::HeaderMap,
+) -> Result<Response> {
+    if get_authenticated_admin(&ctx, &headers).await.is_none() {
+        return Ok(Redirect::to("/coffee").into_response());
+    }
+    crate::workers::fetch_quotes::Worker::execute_fetch_and_store(&ctx).await?;
+    Ok(Redirect::to("/coffee/dashboard").into_response())
+}
