@@ -124,10 +124,7 @@ async fn coffee_security_page_lists_honeypot_attempts_with_escaping() {
         active.email_verified_at = Set(Some(chrono::Utc::now().into()));
         let admin = active.update(&ctx.db).await.unwrap();
 
-        let jwt_config = ctx.config.get_jwt_config().unwrap();
-        let token = loco_rs::auth::jwt::JWT::new(&jwt_config.secret)
-            .generate_token(3600, admin.pid.to_string(), serde_json::Map::new())
-            .unwrap();
+        let token = super::admin_session_token(&ctx, &admin).await;
 
         // Um "invasor" com User-Agent malicioso aciona a armadilha.
         let (n1, v1) = hdr("x-forwarded-for", "203.0.113.77");

@@ -26,10 +26,7 @@ async fn master(
     active.role = Set(users::ROLE_MASTER.to_string());
     active.approval_status = Set(users::STATUS_APPROVED.to_string());
     let admin = active.update(&ctx.db).await.unwrap();
-    let jwt = ctx.config.get_jwt_config().unwrap();
-    let token = loco_rs::auth::jwt::JWT::new(&jwt.secret)
-        .generate_token(3600, admin.pid.to_string(), serde_json::Map::new())
-        .unwrap();
+    let token = super::admin_session_token(ctx, &admin).await;
     (admin, HeaderValue::from_str(&format!("coffee_auth_session={token}")).unwrap())
 }
 

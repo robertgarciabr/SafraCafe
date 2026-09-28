@@ -9,10 +9,12 @@ use serde_json::json;
 
 use super::prepare_data;
 
-fn jwt_for(ctx: &loco_rs::app::AppContext, pid: &str, secs: u64) -> String {
+fn jwt_for(ctx: &loco_rs::app::AppContext, pid: &str, secs: u64, step: &str) -> String {
     let jwt_config = ctx.config.get_jwt_config().unwrap();
+    let mut claims = serde_json::Map::new();
+    claims.insert("step".into(), step.into());
     loco_rs::auth::jwt::JWT::new(&jwt_config.secret)
-        .generate_token(secs, pid.to_string(), serde_json::Map::new())
+        .generate_token(secs, pid.to_string(), claims)
         .unwrap()
 }
 
@@ -93,10 +95,7 @@ async fn sales_and_harvests_csv_need_login_and_return_csv() {
 async fn admin_suspend_unlock_and_plan_work_for_master_and_are_refused_without_session() {
     request::<App, _, _>(|req, ctx| async move {
         let admin = master(&req, &ctx).await;
-        let session = cookie(
-            "coffee_auth_session",
-            &jwt_for(&ctx, &admin.pid.to_string(), 3600),
-        );
+        let session = cookie("coffee_auth_session", &super::admin_session_token(&ctx, &admin).await);
         let target = producer(&req, &ctx, "alvo-admin@test.com").await;
 
         for path in ["suspend", "unlock", "plan"] {
@@ -168,26 +167,41 @@ async fn admin_2fa_pages_need_the_pending_cookie_and_refuse_a_wrong_code() {
         }
 
         let admin = master(&req, &ctx).await;
-        let pending = cookie(
+        let pending_setup = cookie(
             "coffee_2fa_pending",
-            &jwt_for(&ctx, &admin.pid.to_string(), 120),
+            &jwt_for(&ctx, &admin.pid.to_string(), 120, "totp_setup"),
         );
 
         let res = req
             .get("/coffee/setup-2fa")
-            .add_header(header::COOKIE, pending.clone())
+            .add_header(header::COOKIE, pending_setup.clone())
             .await;
         assert_eq!(res.status_code().as_u16(), 200);
         let res = req
             .get("/coffee/verify-2fa")
-            .add_header(header::COOKIE, pending.clone())
+            .add_header(header::COOKIE, pending_setup.clone())
+            .await;
+        assert_eq!(res.status_code().as_u16(), 303);
+
+        let pending_challenge = cookie(
+            "coffee_2fa_pending",
+            &jwt_for(&ctx, &admin.pid.to_string(), 120, "totp_challenge"),
+        );
+        let res = req
+            .get("/coffee/setup-2fa")
+            .add_header(header::COOKIE, pending_challenge.clone())
+            .await;
+        assert_eq!(res.status_code().as_u16(), 303);
+        let res = req
+            .get("/coffee/verify-2fa")
+            .add_header(header::COOKIE, pending_challenge.clone())
             .await;
         assert_eq!(res.status_code().as_u16(), 200);
 
-        for path in ["/coffee/setup-2fa", "/coffee/verify-2fa"] {
+        for (path, pending) in [("/coffee/setup-2fa", pending_setup), ("/coffee/verify-2fa", pending_challenge)] {
             let res = req
                 .post(path)
-                .add_header(header::COOKIE, pending.clone())
+                .add_header(header::COOKIE, pending)
                 .form(&json!({"code": "000000"}))
                 .await;
             assert_eq!(res.status_code().as_u16(), 303, "POST {path}");

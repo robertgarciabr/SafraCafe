@@ -28,6 +28,14 @@ pub struct TotpVerifyParams {
     pub code: String,
 }
 
+fn authenticated_claims(user: &users::Model) -> serde_json::Map<String, serde_json::Value> {
+    let mut claims = serde_json::Map::new();
+    claims.insert("step".into(), "admin_authenticated".into());
+    claims.insert("role".into(), ROLE_MASTER.into());
+    claims.insert("token_version".into(), user.token_version.into());
+    claims
+}
+
 /// GET /coffee (tela de login)
 pub async fn login_view(
     ViewEngine(v): ViewEngine<TeraView>,
@@ -135,7 +143,7 @@ pub async fn setup_2fa_view(
     State(ctx): State<AppContext>,
     headers: axum::http::HeaderMap,
 ) -> Result<Response> {
-    let Some(pid) = get_pending_admin_pid(&ctx, &headers) else {
+    let Some(pid) = get_pending_admin_pid(&ctx, &headers, "totp_setup") else {
         return Ok(Redirect::to("/coffee").into_response());
     };
 
@@ -146,6 +154,9 @@ pub async fn setup_2fa_view(
         .await?;
 
     let secret_base32 = if let Some(sec) = existing_secret {
+        if sec.is_verified {
+            return Ok(Redirect::to("/coffee").into_response());
+        }
         sec.secret_base32
     } else {
         let secret = Secret::generate();
@@ -200,7 +211,7 @@ pub async fn setup_2fa_confirm(
     headers: axum::http::HeaderMap,
     Form(params): Form<TotpVerifyParams>,
 ) -> Result<Response> {
-    let Some(pid) = get_pending_admin_pid(&ctx, &headers) else {
+    let Some(pid) = get_pending_admin_pid(&ctx, &headers, "totp_setup") else {
         return Ok(Redirect::to("/coffee").into_response());
     };
 
@@ -212,6 +223,9 @@ pub async fn setup_2fa_confirm(
     else {
         return Ok(Redirect::to("/coffee/setup-2fa?error=Chave+nao+encontrada").into_response());
     };
+    if totp_record.is_verified {
+        return Ok(Redirect::to("/coffee").into_response());
+    }
 
     let secret = Secret::try_from_base32(&totp_record.secret_base32).map_err(|e| {
         ModelError::Any(Box::new(std::io::Error::other(
@@ -246,20 +260,22 @@ pub async fn setup_2fa_confirm(
     active.is_verified = ActiveValue::Set(true);
     active.update(&ctx.db).await?;
 
-    // Emite sessão final autenticada de 24h
+    // Emite sessão final somente após confirmar o primeiro TOTP.
     let jwt_config = ctx.config.get_jwt_config()?;
-    let mut claims = serde_json::Map::new();
-    claims.insert("role".into(), ROLE_MASTER.into());
     let session_jwt = loco_rs::auth::jwt::JWT::new(&jwt_config.secret)
-        .generate_token(86400, user.pid.to_string(), claims)
+        .generate_token(ADMIN_SESSION_ABSOLUTE_LIFETIME, user.pid.to_string(), authenticated_claims(&user))
         .map_err(|e| ModelError::Any(e.into()))?;
 
+    let mut active_user = user.into_active_model();
+    active_user.last_activity_at = ActiveValue::set(Some(chrono::Utc::now().into()));
+    active_user.update(&ctx.db).await?;
+
     let session_cookie = format!(
-        "{}={}; Path=/coffee; HttpOnly; SameSite=Lax; Max-Age=86400",
-        COFFEE_COOKIE, session_jwt
+        "{}={}; Path=/coffee; HttpOnly; SameSite=Strict; Secure; Max-Age={}",
+        COFFEE_COOKIE, session_jwt, ADMIN_SESSION_ABSOLUTE_LIFETIME
     );
     let clear_pending = format!(
-        "{}=; Path=/coffee; HttpOnly; SameSite=Lax; Max-Age=0",
+        "{}=; Path=/coffee; HttpOnly; SameSite=Strict; Secure; Max-Age=0",
         COFFEE_PENDING_COOKIE
     );
 
@@ -277,7 +293,7 @@ pub async fn verify_2fa_view(
     State(ctx): State<AppContext>,
     headers: axum::http::HeaderMap,
 ) -> Result<Response> {
-    let Some(pid) = get_pending_admin_pid(&ctx, &headers) else {
+    let Some(pid) = get_pending_admin_pid(&ctx, &headers, "totp_challenge") else {
         return Ok(Redirect::to("/coffee").into_response());
     };
 
@@ -295,7 +311,7 @@ pub async fn verify_2fa_action(
     headers: axum::http::HeaderMap,
     Form(params): Form<TotpVerifyParams>,
 ) -> Result<Response> {
-    let Some(pid) = get_pending_admin_pid(&ctx, &headers) else {
+    let Some(pid) = get_pending_admin_pid(&ctx, &headers, "totp_challenge") else {
         return Ok(Redirect::to("/coffee").into_response());
     };
 
@@ -307,6 +323,9 @@ pub async fn verify_2fa_action(
     else {
         return Ok(Redirect::to("/coffee").into_response());
     };
+    if !totp_record.is_verified {
+        return Ok(Redirect::to("/coffee").into_response());
+    }
 
     let secret = Secret::try_from_base32(&totp_record.secret_base32).map_err(|e| {
         ModelError::Any(Box::new(std::io::Error::other(
@@ -338,13 +357,11 @@ pub async fn verify_2fa_action(
 
     // Código validado com sucesso! Emite cookie de sessão final (OWASP: 2 horas de Absolute Lifetime)
     let jwt_config = ctx.config.get_jwt_config()?;
-    let mut claims = serde_json::Map::new();
-    claims.insert("role".into(), ROLE_MASTER.into());
     let session_jwt = loco_rs::auth::jwt::JWT::new(&jwt_config.secret)
         .generate_token(
             ADMIN_SESSION_ABSOLUTE_LIFETIME,
             user.pid.to_string(),
-            claims,
+            authenticated_claims(&user),
         )
         .map_err(|e| ModelError::Any(e.into()))?;
 

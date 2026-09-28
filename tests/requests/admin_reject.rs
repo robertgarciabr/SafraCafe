@@ -20,10 +20,7 @@ async fn master_cookie(req: &loco_rs::TestServer, ctx: &loco_rs::app::AppContext
     active.email_verified_at = Set(Some(chrono::Utc::now().into()));
     let admin = active.update(&ctx.db).await.unwrap();
 
-    let jwt_config = ctx.config.get_jwt_config().unwrap();
-    let token = loco_rs::auth::jwt::JWT::new(&jwt_config.secret)
-        .generate_token(3600, admin.pid.to_string(), serde_json::Map::new())
-        .unwrap();
+    let token = super::admin_session_token(ctx, &admin).await;
     HeaderValue::from_str(&format!("coffee_auth_session={token}")).unwrap()
 }
 

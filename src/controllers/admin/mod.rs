@@ -14,7 +14,7 @@ use sea_orm::{
 };
 use serde::Deserialize;
 
-use crate::models::{_entities::users, users::STATUS_PENDING};
+use crate::models::{_entities::{admin_totp_secrets, users}, users::{ROLE_MASTER, STATUS_PENDING}};
 
 const COFFEE_COOKIE: &str = "coffee_auth_session";
 const COFFEE_PENDING_COOKIE: &str = "coffee_2fa_pending";
@@ -46,11 +46,29 @@ async fn get_authenticated_admin(
     let claims = loco_rs::auth::jwt::JWT::new(&jwt_config.secret)
         .validate(token)
         .ok()?;
+    if claims.claims.claims.get("step").and_then(serde_json::Value::as_str) != Some("admin_authenticated")
+        || claims.claims.claims.get("role").and_then(serde_json::Value::as_str) != Some(ROLE_MASTER)
+    {
+        return None;
+    }
 
     let user = users::Model::find_by_pid(&ctx.db, &claims.claims.pid)
         .await
         .ok()?;
-    if !user.is_master() {
+    if !user.is_master()
+        || claims.claims.claims.get("token_version").and_then(serde_json::Value::as_i64)
+            != Some(user.token_version)
+    {
+        return None;
+    }
+    let totp_verified = admin_totp_secrets::Entity::find()
+        .filter(admin_totp_secrets::Column::UserId.eq(user.id))
+        .filter(admin_totp_secrets::Column::IsVerified.eq(true))
+        .one(&ctx.db)
+        .await
+        .ok()?
+        .is_some();
+    if !totp_verified {
         return None;
     }
 
@@ -77,7 +95,7 @@ async fn get_authenticated_admin(
 }
 
 /// Helper para pegar ID do admin durante o desafio de 2FA
-fn get_pending_admin_pid(ctx: &AppContext, headers: &axum::http::HeaderMap) -> Option<String> {
+fn get_pending_admin_pid(ctx: &AppContext, headers: &axum::http::HeaderMap, expected_step: &str) -> Option<String> {
     let cookie_header = headers.get(header::COOKIE)?.to_str().ok()?;
     let token = cookie_header.split(';').find_map(|cookie| {
         let mut parts = cookie.trim().split('=');
@@ -92,6 +110,9 @@ fn get_pending_admin_pid(ctx: &AppContext, headers: &axum::http::HeaderMap) -> O
     let claims = loco_rs::auth::jwt::JWT::new(&jwt_config.secret)
         .validate(token)
         .ok()?;
+    if claims.claims.claims.get("step").and_then(serde_json::Value::as_str) != Some(expected_step) {
+        return None;
+    }
 
     Some(claims.claims.pid)
 }
