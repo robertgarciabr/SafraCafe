@@ -394,21 +394,32 @@
 
       if (!d.items || d.items.length === 0) {
         lista.innerHTML = '<li class="px-4 py-4 text-sm text-slate-400">Nenhum comprador cadastrado.</li>';
+        selectVenda.replaceChildren(new Option('Selecione...', ''));
         return;
       }
 
-      lista.innerHTML = d.items.map(b => `
-        <li class="px-4 py-4 sm:px-6 hover:bg-slate-50 cursor-pointer">
-          <div class="flex items-center justify-between">
-            <p class="truncate text-sm font-medium text-brand-600">${b.name}</p>
-            <span class="inline-flex rounded-full bg-green-100 px-2 text-xs font-semibold leading-5 text-green-800">Ativo</span>
-          </div>
-          <div class="mt-1 text-sm text-slate-500">${b.contact || b.municipality || b.buyer_type}</div>
-        </li>`).join('');
-
-      // Popula select do modal de vendas
-      selectVenda.innerHTML = '<option value="">Selecione...</option>' +
-        d.items.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+      const buyerRows = document.createDocumentFragment();
+      selectVenda.replaceChildren(new Option('Selecione...', ''));
+      d.items.forEach(b => {
+        const li = document.createElement('li');
+        li.className = 'px-4 py-4 sm:px-6 hover:bg-slate-50 cursor-pointer';
+        const heading = document.createElement('div');
+        heading.className = 'flex items-center justify-between';
+        const name = document.createElement('p');
+        name.className = 'truncate text-sm font-medium text-brand-600';
+        name.textContent = b.name;
+        const badge = document.createElement('span');
+        badge.className = 'inline-flex rounded-full bg-green-100 px-2 text-xs font-semibold leading-5 text-green-800';
+        badge.textContent = 'Ativo';
+        heading.append(name, badge);
+        const detail = document.createElement('div');
+        detail.className = 'mt-1 text-sm text-slate-500';
+        detail.textContent = b.contact || b.municipality || b.buyer_type || '';
+        li.append(heading, detail);
+        buyerRows.append(li);
+        selectVenda.add(new Option(b.name, String(b.id)));
+      });
+      lista.replaceChildren(buyerRows);
     } catch(e) { console.error('compradores:', e); }
   }
 
@@ -424,27 +435,52 @@
         return;
       }
 
-      tbody.innerHTML = d.items.map(v => `
-        <tr>
-          <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-slate-900 sm:pl-6">${dataLocal(v.date)}</td>
-          <td class="whitespace-nowrap px-3 py-4 text-sm text-slate-500">${v.buyer_name || '--'}</td>
-          <td class="whitespace-nowrap px-3 py-4 text-sm text-slate-500">${v.bags_sold}</td>
-          <td class="whitespace-nowrap px-3 py-4 text-sm text-brand-600 font-semibold">${brl(v.total)}</td>
-          <td class="whitespace-nowrap px-3 py-4 text-sm">
-            <button onclick="excluirVenda(${v.id})" class="text-red-500 hover:text-red-700 text-xs font-medium">Excluir</button>
-          </td>
-        </tr>`).join('');
+      const rows = document.createDocumentFragment();
+      d.items.forEach(v => {
+        const tr = document.createElement('tr');
+        const values = [dataLocal(v.date), v.buyer_name || '--', String(v.bags_sold), brl(v.total)];
+        const classes = [
+          'whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-slate-900 sm:pl-6',
+          'whitespace-nowrap px-3 py-4 text-sm text-slate-500',
+          'whitespace-nowrap px-3 py-4 text-sm text-slate-500',
+          'whitespace-nowrap px-3 py-4 text-sm text-brand-600 font-semibold'
+        ];
+        values.forEach((value, index) => {
+          const td = document.createElement('td');
+          td.className = classes[index];
+          td.textContent = value;
+          tr.append(td);
+        });
+        const action = document.createElement('td');
+        action.className = 'whitespace-nowrap px-3 py-4 text-sm';
+        const button = document.createElement('button');
+        button.className = 'text-red-500 hover:text-red-700 text-xs font-medium';
+        button.textContent = 'Excluir';
+        button.addEventListener('click', () => excluirVenda(v.id));
+        action.append(button);
+        tr.append(action);
+        rows.append(tr);
+      });
+      tbody.replaceChildren(rows);
     } catch(e) { console.error('vendas:', e); }
   }
 
   async function carregarColheitas() {
     try {
-      const r = await fetch('/api/harvests', { headers: authHeaders() });
-      if (!r.ok) return;
-      const d = await r.json();
       const sel = document.getElementById('select-colheita-venda');
-      sel.innerHTML = '<option value="">Selecione...</option>' +
-        (d.items || []).map(h => `<option value="${h.id}">${h.year} — ${h.bags_harvested || 0} sacas</option>`).join('');
+      sel.replaceChildren(new Option('Selecione...', ''));
+      let page = 1;
+      let totalPages;
+      do {
+        const r = await fetch('/api/harvests?page=' + page + '&page_size=100', { headers: authHeaders() });
+        if (!r.ok) return;
+        const d = await r.json();
+        (d.items || []).forEach(h => {
+          sel.add(new Option(`${h.year} — ${h.bags_harvested || 0} sacas`, String(h.id)));
+        });
+        totalPages = Number(d.total_pages) || 0;
+        page++;
+      } while (page <= totalPages);
     } catch(e) { console.error('colheitas:', e); }
   }
 

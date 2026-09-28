@@ -338,6 +338,59 @@ async fn concurrent_sales_cannot_oversell() {
 
 #[tokio::test]
 #[serial_test::serial]
+async fn harvest_picker_lists_only_owned_harvests() {
+    request::<App, _, _>(|req, ctx| async move {
+        let (_owner, owner_token) = create_and_login_user(&req, &ctx, "harvest_picker_owner@test.com").await;
+        let (_other, other_token) = create_and_login_user(&req, &ctx, "harvest_picker_other@test.com").await;
+
+        let farm = req.post("/farms/api/farms")
+            .add_header(prepare_data::auth_header(&owner_token).0, prepare_data::auth_header(&owner_token).1)
+            .json(&json!({"name": "Fazenda da seleção", "municipality": "Cachoeiro", "total_area": 10.0}))
+            .await;
+        assert_eq!(farm.status_code(), 200, "{}", farm.text());
+        let farm_id = serde_json::from_str::<serde_json::Value>(&farm.text()).unwrap()["id"].as_i64().unwrap();
+        let plot = req.post("/plots/api/plots")
+            .add_header(prepare_data::auth_header(&owner_token).0, prepare_data::auth_header(&owner_token).1)
+            .json(&json!({"name": "Talhão da seleção", "area": 5.0, "variety": "Conilon", "farm_id": farm_id}))
+            .await;
+        assert_eq!(plot.status_code(), 200, "{}", plot.text());
+        let plot_id = serde_json::from_str::<serde_json::Value>(&plot.text()).unwrap()["id"].as_i64().unwrap();
+        let harvest = req.post("/harvests/api/harvests")
+            .add_header(prepare_data::auth_header(&owner_token).0, prepare_data::auth_header(&owner_token).1)
+            .json(&json!({"plot_id": plot_id, "year": "2024", "bags_harvested": 10}))
+            .await;
+        assert_eq!(harvest.status_code(), 200, "{}", harvest.text());
+        let harvest_id = serde_json::from_str::<serde_json::Value>(&harvest.text()).unwrap()["id"].as_i64().unwrap();
+
+        assert_eq!(req.get("/api/harvests").await.status_code(), 401);
+        let own = req.get("/api/harvests?page=1&page_size=100")
+            .add_header(prepare_data::auth_header(&owner_token).0, prepare_data::auth_header(&owner_token).1)
+            .await;
+        assert_eq!(own.status_code(), 200, "{}", own.text());
+        let own_body: serde_json::Value = serde_json::from_str(&own.text()).unwrap();
+        assert_eq!(own_body["items"][0]["id"].as_i64(), Some(harvest_id));
+        assert_eq!(own_body["total_items"].as_u64(), Some(1));
+
+        let bounded = req.get("/api/harvests?page=0&page_size=999999")
+            .add_header(prepare_data::auth_header(&owner_token).0, prepare_data::auth_header(&owner_token).1)
+            .await;
+        assert_eq!(bounded.status_code(), 200, "{}", bounded.text());
+        let bounded_body: serde_json::Value = serde_json::from_str(&bounded.text()).unwrap();
+        assert_eq!(bounded_body["page"].as_u64(), Some(1));
+        assert_eq!(bounded_body["page_size"].as_u64(), Some(100));
+
+        let other = req.get("/api/harvests?page=1&page_size=100")
+            .add_header(prepare_data::auth_header(&other_token).0, prepare_data::auth_header(&other_token).1)
+            .await;
+        assert_eq!(other.status_code(), 200, "{}", other.text());
+        let other_body: serde_json::Value = serde_json::from_str(&other.text()).unwrap();
+        assert_eq!(other_body["total_items"].as_u64(), Some(0));
+        assert_eq!(other_body["items"].as_array().unwrap().len(), 0);
+    }).await;
+}
+
+#[tokio::test]
+#[serial_test::serial]
 async fn test_backend_input_validation() {
     request::<App, _, _>(|req, ctx| async move {
         let (_user, token) = create_and_login_user(&req, &ctx, "val_user@test.com").await;

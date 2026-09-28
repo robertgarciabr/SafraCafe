@@ -1,8 +1,9 @@
 use crate::models::users::Session;
 use crate::models::_entities::{farms, harvests, plots, users};
+use crate::dtos::{common::Page, harvests::HarvestDto};
 use loco_rs::controller::views::engine::TeraView;
 use loco_rs::prelude::*;
-use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, ModelTrait, QueryFilter, Set};
+use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, ModelTrait, QueryFilter, QueryOrder, Set};
 use serde::{Deserialize, Serialize};
 async fn get_user_id(ctx: &AppContext, auth: &Session) -> Result<i64> {
     let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
@@ -51,6 +52,28 @@ pub async fn list_view(
         "harvests": user_harvests
     });
     format::render().view(&v, "harvests/index.html", context)
+}
+
+#[debug_handler]
+async fn list_api(
+    auth: Session,
+    State(ctx): State<AppContext>,
+    Query(mut pagination): Query<query::PaginationQuery>,
+) -> Result<Json<Page<HarvestDto>>> {
+    pagination.page_size = pagination.page_size.clamp(1, 100);
+    pagination.page = pagination.page.max(1);
+    let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
+    let plot_ids = user.get_plot_ids(&ctx.db).await?;
+    let result = query::paginate(
+        &ctx.db,
+        harvests::Entity::find()
+            .filter(harvests::Column::PlotId.is_in(plot_ids))
+            .order_by_desc(harvests::Column::Id),
+        None,
+        &pagination,
+    )
+    .await?;
+    Ok(Json(Page::from_query(result)))
 }
 
 pub async fn new_harvest_view(
@@ -166,4 +189,8 @@ pub fn routes() -> Routes {
         .add("/new", get(new_harvest_view))
         .add("/api/harvests", post(create))
         .add("/api/harvests/{id}", delete(remove))
+}
+
+pub fn api_routes() -> Routes {
+    Routes::new().add("/api/harvests", get(list_api))
 }
