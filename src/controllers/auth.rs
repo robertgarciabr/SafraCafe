@@ -1,3 +1,4 @@
+use crate::models::users::Session;
 use crate::{
     mailers::auth::AuthMailer,
     models::{
@@ -196,7 +197,7 @@ async fn issue_session(ctx: &AppContext, user: &users::Model) -> Result<Response
 const CONSENT_TTL_SECS: u64 = 600;
 
 /// Chave própria do token de aceite: derivada do segredo do JWT, mas DIFERENTE dele, para que esse token
-/// nunca seja aceito como token de acesso pelo extrator `auth::JWT`.
+/// nunca seja aceito como token de acesso pelo extrator `Session`.
 fn consent_secret(jwt_secret: &str) -> String {
     format!("{:x}", Sha256::digest(format!("{jwt_secret}|terms").as_bytes()))
 }
@@ -309,7 +310,7 @@ async fn refresh(
 
 /// Logout seguro no backend: revoga todos os refresh tokens e incrementa token_version do usuário
 #[debug_handler]
-async fn logout(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+async fn logout(auth: Session, State(ctx): State<AppContext>) -> Result<Response> {
     let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
     let user_id = user.id;
 
@@ -332,7 +333,7 @@ async fn logout(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Respon
 }
 
 #[debug_handler]
-async fn current(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+async fn current(auth: Session, State(ctx): State<AppContext>) -> Result<Response> {
     let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
 
     // Validação de token_version (Invalidação server-side de tokens pós-logout)
@@ -368,7 +369,7 @@ pub struct ExportDataParams {
 /// When the user or their data cannot be loaded, or the password is wrong
 #[debug_handler]
 async fn export_data(
-    auth: auth::JWT,
+    auth: Session,
     State(ctx): State<AppContext>,
     Json(params): Json<ExportDataParams>,
 ) -> Result<Response> {
@@ -453,7 +454,7 @@ pub struct DeleteAccountParams {
 ///
 /// When the user is not found or a query fails
 #[debug_handler]
-async fn account_summary(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+async fn account_summary(auth: Session, State(ctx): State<AppContext>) -> Result<Response> {
     let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
     let farm_ids = user.get_farm_ids(&ctx.db).await?;
     let plot_ids = user.get_plot_ids(&ctx.db).await?;
@@ -507,7 +508,7 @@ async fn account_summary(auth: auth::JWT, State(ctx): State<AppContext>) -> Resu
 /// When the user is not found, the confirmation is wrong, or a delete operation fails
 #[debug_handler]
 async fn delete_account(
-    auth: auth::JWT,
+    auth: Session,
     State(ctx): State<AppContext>,
     Json(params): Json<DeleteAccountParams>,
 ) -> Result<Response> {

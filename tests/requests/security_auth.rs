@@ -186,6 +186,51 @@ async fn test_server_side_logout_invalidation() {
             401,
             "Token antigo DEVE ser rejeitado com 401 após logout no servidor!"
         );
+        for path in ["/api/buyers", "/api/price-quotes"] {
+            let (name, value) = prepare_data::auth_header(&token);
+            let res = req.get(path).add_header(name, value).await;
+            assert_eq!(res.status_code(), 401, "JWT revogado ainda aceito em {path}");
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn suspended_or_unconsented_user_cannot_use_an_existing_token() {
+    request::<App, _, _>(|req, ctx| async move {
+        let email = "conta-suspensa-token@test.com";
+        let password = "ValidPassword123";
+        create_test_user(&req, &ctx, email, password).await;
+        let login_res = req
+            .post("/api/auth/login")
+            .json(&json!({"email": email, "password": password}))
+            .await;
+        assert_eq!(login_res.status_code(), 200);
+        let token: LoginResponse = serde_json::from_str(&login_res.text()).unwrap();
+
+        for suspenso in [true, false] {
+            let user = users::Model::find_by_email(&ctx.db, email).await.unwrap();
+            let mut active = user.into_active_model();
+            if suspenso {
+                active.approval_status = Set(users::STATUS_REJECTED.to_string());
+            } else {
+                active.approval_status = Set(users::STATUS_APPROVED.to_string());
+                active.terms_version = Set(None);
+            }
+            active.update(&ctx.db).await.unwrap();
+
+            let (name, value) = prepare_data::auth_header(&token.token);
+            let buyers = req.get("/api/buyers").add_header(name, value).await;
+            assert_eq!(buyers.status_code(), 401);
+            let (name, value) = prepare_data::auth_header(&token.token);
+            let farm = req
+                .post("/farms/api/farms")
+                .add_header(name, value)
+                .json(&json!({"name": "Fazenda indevida", "municipality": "Teste", "total_area": 1.0}))
+                .await;
+            assert_eq!(farm.status_code(), 401);
+        }
     })
     .await;
 }

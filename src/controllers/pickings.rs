@@ -1,3 +1,4 @@
+use crate::models::users::Session;
 use loco_rs::controller::views::engine::TeraView;
 use loco_rs::prelude::*;
 use sea_orm::{
@@ -7,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::models::_entities::{farms, harvest_pickings, harvesters, harvests, plots, users};
 
-async fn get_user_id(ctx: &AppContext, auth: &auth::JWT) -> Result<i64> {
+async fn get_user_id(ctx: &AppContext, auth: &Session) -> Result<i64> {
     let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
     Ok(user.id)
 }
@@ -33,7 +34,7 @@ pub struct CreatePickingParams {
 
 pub async fn index_view(
     ViewEngine(v): ViewEngine<TeraView>,
-    auth: auth::JWT,
+    auth: Session,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
     let user_id = get_user_id(&ctx, &auth).await?;
@@ -85,7 +86,7 @@ pub async fn index_view(
 
 // ── API REST: Apanhadores ────────────────────────────────────────────────────
 
-pub async fn list_harvesters(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+pub async fn list_harvesters(auth: Session, State(ctx): State<AppContext>) -> Result<Response> {
     let user_id = get_user_id(&ctx, &auth).await?;
     let items = harvesters::Entity::find()
         .filter(harvesters::Column::UserId.eq(user_id))
@@ -95,7 +96,7 @@ pub async fn list_harvesters(auth: auth::JWT, State(ctx): State<AppContext>) -> 
 }
 
 pub async fn create_harvester(
-    auth: auth::JWT,
+    auth: Session,
     State(ctx): State<AppContext>,
     Json(params): Json<CreateHarvesterParams>,
 ) -> Result<Response> {
@@ -121,7 +122,7 @@ pub async fn create_harvester(
 }
 
 pub async fn remove_harvester(
-    auth: auth::JWT,
+    auth: Session,
     State(ctx): State<AppContext>,
     Path(id): Path<i64>,
 ) -> Result<Response> {
@@ -150,7 +151,7 @@ pub async fn remove_harvester(
 // ── API REST: Apontamentos Diários de Panha ──────────────────────────────────
 
 pub async fn create_picking(
-    auth: auth::JWT,
+    auth: Session,
     State(ctx): State<AppContext>,
     Json(params): Json<CreatePickingParams>,
 ) -> Result<Response> {
@@ -219,7 +220,7 @@ pub async fn create_picking(
 }
 
 pub async fn remove_picking(
-    auth: auth::JWT,
+    auth: Session,
     State(ctx): State<AppContext>,
     Path(id): Path<i64>,
 ) -> Result<Response> {

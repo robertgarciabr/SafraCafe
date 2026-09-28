@@ -1,3 +1,4 @@
+use crate::models::users::Session;
 use axum::http::header;
 use loco_rs::controller::views::engine::TeraView;
 use loco_rs::prelude::*;
@@ -5,7 +6,7 @@ use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 
 use crate::models::_entities::{costs, farms, harvests, plots, sales, users};
 
-async fn get_user_id(ctx: &AppContext, auth: &auth::JWT) -> Result<i64> {
+async fn get_user_id(ctx: &AppContext, auth: &Session) -> Result<i64> {
     let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
     Ok(user.id)
 }
@@ -13,7 +14,7 @@ async fn get_user_id(ctx: &AppContext, auth: &auth::JWT) -> Result<i64> {
 /// Página visual do centro de relatórios com filtros e exportações
 pub async fn reports_view(
     ViewEngine(v): ViewEngine<TeraView>,
-    auth: auth::JWT,
+    auth: Session,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
     let user_id = get_user_id(&ctx, &auth).await?;
@@ -53,7 +54,7 @@ pub async fn reports_view(
 }
 
 /// Exportação CSV de Lançamentos de Custos (com validação estrita de IDOR)
-pub async fn export_costs_csv(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+pub async fn export_costs_csv(auth: Session, State(ctx): State<AppContext>) -> Result<Response> {
     let user_id = get_user_id(&ctx, &auth).await?;
 
     let user_farms = farms::Entity::find()
@@ -107,7 +108,7 @@ pub async fn export_costs_csv(auth: auth::JWT, State(ctx): State<AppContext>) ->
 }
 
 /// Exportação CSV de Histórico de Vendas (com validação estrita de IDOR)
-pub async fn export_sales_csv(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+pub async fn export_sales_csv(auth: Session, State(ctx): State<AppContext>) -> Result<Response> {
     let user_id = get_user_id(&ctx, &auth).await?;
 
     let user_farms = farms::Entity::find()
@@ -161,7 +162,7 @@ pub async fn export_sales_csv(auth: auth::JWT, State(ctx): State<AppContext>) ->
 
 /// Exportação CSV de Colheitas (com validação estrita de IDOR)
 pub async fn export_harvests_csv(
-    auth: auth::JWT,
+    auth: Session,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
     let user_id = get_user_id(&ctx, &auth).await?;
@@ -218,7 +219,7 @@ pub async fn export_harvests_csv(
 }
 
 /// Exportação do Livro Caixa Digital do Produtor Rural (LCDPR - Receita Federal)
-pub async fn export_lcdpr(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+pub async fn export_lcdpr(auth: Session, State(ctx): State<AppContext>) -> Result<Response> {
     let user_id = get_user_id(&ctx, &auth).await?;
     let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
 

@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use axum::{extract::{FromRef, FromRequestParts}, http::request::Parts};
 use chrono::{offset::Local, Duration};
 use loco_rs::{auth::jwt, hash, prelude::*};
 use serde::{Deserialize, Serialize};
@@ -18,6 +19,40 @@ pub const STATUS_REJECTED: &str = "s_8d4f0c3";
 /// Versão dos textos (Política de Privacidade + Termos de Uso) que todo produtor precisa ter aceito.
 /// AO ALTERAR QUALQUER UM DOS DOIS TEXTOS, TROQUE ESTE VALOR: todos os produtores aceitam de novo no próximo login.
 pub const LEGAL_VERSION: &str = "2026-09-26";
+
+/// Sessão de API validada pelo Loco e pelo estado atual da conta no banco.
+pub struct Session(pub loco_rs::controller::extractor::auth::JWTWithUser<Model>);
+
+impl std::ops::Deref for Session {
+    type Target = loco_rs::controller::extractor::auth::JWTWithUser<Model>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl<S> FromRequestParts<S> for Session
+where
+    AppContext: FromRef<S>,
+    S: Send + Sync,
+{
+    type Rejection = loco_rs::Error;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> std::result::Result<Self, Self::Rejection> {
+        let session = loco_rs::controller::extractor::auth::JWTWithUser::<Model>::from_request_parts(parts, state).await?;
+        let user = &session.user;
+        let claims = &session.claims.claims;
+        if claims.get("step").and_then(serde_json::Value::as_str) != Some("api_authenticated")
+            || claims.get("token_version").and_then(serde_json::Value::as_i64) != Some(user.token_version)
+        {
+            return Err(loco_rs::Error::Unauthorized("Sessão revogada ou inválida. Faça login novamente.".into()));
+        }
+        if user.is_locked() || (!user.is_master() && !user.is_approved()) || user.needs_terms() {
+            return Err(loco_rs::Error::Unauthorized("Acesso não autorizado para esta conta.".into()));
+        }
+        Ok(Self(session))
+    }
+}
 
 #[derive(Debug, Deserialize, Serialize)]
 pub struct LoginParams {
@@ -322,6 +357,7 @@ impl Model {
     /// when could not convert user claims to jwt token
     pub fn generate_jwt(&self, secret: &str, expiration: u64) -> ModelResult<String> {
         let mut claims = Map::new();
+        claims.insert("step".to_string(), "api_authenticated".into());
         claims.insert(
             "token_version".to_string(),
             serde_json::Value::from(self.token_version),

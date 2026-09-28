@@ -1,3 +1,4 @@
+use crate::models::users::Session;
 use axum::http::StatusCode;
 use loco_rs::prelude::*;
 use sea_orm::{
@@ -35,7 +36,7 @@ fn not_found(message: &str) -> Response {
 
 async fn get_user(
     ctx: &AppContext,
-    auth: &auth::JWT,
+    auth: &Session,
 ) -> Result<crate::models::_entities::users::Model> {
     let user =
         crate::models::_entities::users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
@@ -47,7 +48,7 @@ async fn get_user(
 /// GET /api/sales/summary
 /// Retorna: última cotação, sacas disponíveis e total faturado do produtor autenticado.
 #[debug_handler]
-async fn summary(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Json<SalesSummaryDto>> {
+async fn summary(auth: Session, State(ctx): State<AppContext>) -> Result<Json<SalesSummaryDto>> {
     let user = get_user(&ctx, &auth).await?;
     let user_harvest_ids = user.get_harvest_ids(&ctx.db).await?;
 
@@ -142,7 +143,7 @@ async fn summary(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Json<
 /// GET /api/sales
 #[debug_handler]
 async fn list_sales(
-    auth: auth::JWT,
+    auth: Session,
     State(ctx): State<AppContext>,
     Query(pagination): Query<query::PaginationQuery>,
 ) -> Result<Json<Page<SaleDto>>> {
@@ -182,7 +183,7 @@ async fn list_sales(
 /// GET /api/sales/:id
 #[debug_handler]
 async fn get_one_sale(
-    auth: auth::JWT,
+    auth: Session,
     State(ctx): State<AppContext>,
     Path(id): Path<i64>,
 ) -> Result<Response> {
@@ -207,7 +208,7 @@ async fn get_one_sale(
 /// POST /api/sales
 #[debug_handler]
 async fn create_sale(
-    auth: auth::JWT,
+    auth: Session,
     State(ctx): State<AppContext>,
     Json(params): Json<CreateSale>,
 ) -> Result<Response> {
@@ -308,7 +309,7 @@ async fn create_sale(
 /// DELETE /api/sales/:id
 #[debug_handler]
 async fn remove_sale(
-    auth: auth::JWT,
+    auth: Session,
     State(ctx): State<AppContext>,
     Path(id): Path<i64>,
 ) -> Result<Response> {
@@ -334,7 +335,7 @@ async fn remove_sale(
 /// GET /api/price-quotes
 #[debug_handler]
 async fn list_price_quotes(
-    _auth: auth::JWT,
+    _auth: Session,
     State(ctx): State<AppContext>,
     Query(pagination): Query<query::PaginationQuery>,
 ) -> Result<Json<Page<PriceQuoteDto>>> {
@@ -352,7 +353,7 @@ async fn list_price_quotes(
 /// POST /api/price-quotes
 #[debug_handler]
 async fn create_price_quote(
-    _auth: auth::JWT,
+    _auth: Session,
     State(ctx): State<AppContext>,
     Json(params): Json<CreatePriceQuote>,
 ) -> Result<Response> {
@@ -395,7 +396,7 @@ async fn create_price_quote(
 
 /// POST /api/price-quotes/refresh
 #[debug_handler]
-async fn refresh_quotes(_auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+async fn refresh_quotes(_auth: Session, State(ctx): State<AppContext>) -> Result<Response> {
     let quote = crate::workers::fetch_quotes::Worker::execute_fetch_and_store(&ctx).await?;
     Ok((
         StatusCode::OK,
@@ -419,7 +420,7 @@ pub struct HistoryQuery {
 /// GET /api/price-quotes/history?days=30
 #[debug_handler]
 async fn get_quote_history(
-    auth: auth::JWT,
+    auth: Session,
     State(ctx): State<AppContext>,
     Query(query): Query<HistoryQuery>,
 ) -> Result<Response> {

@@ -1,3 +1,4 @@
+use crate::models::users::Session;
 use crate::models::_entities::{costs, farms, plots, users};
 use loco_rs::controller::views::engine::TeraView;
 use loco_rs::prelude::*;
@@ -5,7 +6,7 @@ use sea_orm::{
     ActiveModelTrait, ColumnTrait, EntityTrait, ModelTrait, QueryFilter, QueryOrder, Set,
 };
 use serde::{Deserialize, Serialize};
-async fn get_user_id(ctx: &AppContext, auth: &auth::JWT) -> Result<i64> {
+async fn get_user_id(ctx: &AppContext, auth: &Session) -> Result<i64> {
     let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
     Ok(user.id)
 }
@@ -25,7 +26,7 @@ pub struct Params {
 
 pub async fn list_view(
     ViewEngine(v): ViewEngine<TeraView>,
-    auth: auth::JWT,
+    auth: Session,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
     let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
@@ -81,7 +82,7 @@ pub async fn list_view(
 
 pub async fn new_cost_view(
     ViewEngine(v): ViewEngine<TeraView>,
-    auth: auth::JWT,
+    auth: Session,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
     let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
@@ -104,7 +105,7 @@ pub async fn new_cost_view(
 }
 
 pub async fn create(
-    auth: auth::JWT,
+    auth: Session,
     State(ctx): State<AppContext>,
     Json(params): Json<Params>,
 ) -> Result<Response> {
@@ -164,7 +165,7 @@ pub async fn create(
 }
 
 pub async fn remove(
-    auth: auth::JWT,
+    auth: Session,
     State(ctx): State<AppContext>,
     Path(id): Path<i64>,
 ) -> Result<Response> {

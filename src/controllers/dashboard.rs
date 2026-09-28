@@ -1,3 +1,4 @@
+use crate::models::users::Session;
 use loco_rs::controller::views::engine::TeraView;
 use loco_rs::prelude::*;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
@@ -46,7 +47,7 @@ pub async fn home(
 }
 
 /// GET /api/dashboard/metrics
-pub async fn metrics(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+pub async fn metrics(auth: Session, State(ctx): State<AppContext>) -> Result<Response> {
     let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
     let plot_ids = user.get_plot_ids(&ctx.db).await?;
 

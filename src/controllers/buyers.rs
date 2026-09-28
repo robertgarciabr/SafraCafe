@@ -1,4 +1,5 @@
 #![allow(clippy::unused_async)]
+use crate::models::users::Session;
 use axum::http::StatusCode;
 use loco_rs::prelude::*;
 use sea_orm::{ColumnTrait, QueryFilter, QueryOrder};
@@ -14,7 +15,7 @@ use crate::{
     },
 };
 
-async fn get_user_id(ctx: &AppContext, auth: &auth::JWT) -> Result<i64> {
+async fn get_user_id(ctx: &AppContext, auth: &Session) -> Result<i64> {
     let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
     Ok(user.id)
 }
@@ -31,7 +32,7 @@ fn not_found(message: &str) -> Response {
 
 #[debug_handler]
 async fn list(
-    auth: auth::JWT,
+    auth: Session,
     State(ctx): State<AppContext>,
     Query(pagination): Query<query::PaginationQuery>,
 ) -> Result<Json<Page<BuyerDto>>> {
@@ -52,7 +53,7 @@ async fn list(
 
 #[debug_handler]
 async fn get_one(
-    auth: auth::JWT,
+    auth: Session,
     State(ctx): State<AppContext>,
     Path(id): Path<i64>,
 ) -> Result<Response> {
@@ -68,7 +69,7 @@ async fn get_one(
 
 #[debug_handler]
 async fn create(
-    auth: auth::JWT,
+    auth: Session,
     State(ctx): State<AppContext>,
     Json(params): Json<CreateBuyer>,
 ) -> Result<Response> {
@@ -101,7 +102,7 @@ async fn create(
 
 #[debug_handler]
 async fn update(
-    auth: auth::JWT,
+    auth: Session,
     State(ctx): State<AppContext>,
     Path(id): Path<i64>,
     Json(params): Json<UpdateBuyer>,
@@ -126,7 +127,7 @@ async fn update(
 
 #[debug_handler]
 async fn remove(
-    auth: auth::JWT,
+    auth: Session,
     State(ctx): State<AppContext>,
     Path(id): Path<i64>,
 ) -> Result<Response> {

@@ -1,3 +1,4 @@
+use crate::models::users::Session;
 use axum::http::StatusCode;
 use loco_rs::prelude::*;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
@@ -37,7 +38,7 @@ struct OpenMeteoResponse {
 
 /// GET /api/weather/forecast?farm_id=123
 pub async fn get_forecast(
-    auth: auth::JWT,
+    auth: Session,
     State(ctx): State<AppContext>,
     Query(params): Query<WeatherQuery>,
 ) -> Result<Response> {

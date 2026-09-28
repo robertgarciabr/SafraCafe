@@ -1,3 +1,4 @@
+use crate::models::users::Session;
 use axum::http::StatusCode;
 use loco_rs::controller::views::engine::TeraView;
 use loco_rs::prelude::*;
@@ -167,7 +168,7 @@ pub fn calculate_adubacao_core(req: &AdubacaoRequest) -> Result<AdubacaoResponse
 
 /// POST /api/agronomy/calagem
 pub async fn calculate_calagem(
-    _auth: auth::JWT,
+    _auth: Session,
     Json(params): Json<CalagemRequest>,
 ) -> Result<Response> {
     let res = calculate_calagem_core(&params)?;
@@ -176,7 +177,7 @@ pub async fn calculate_calagem(
 
 /// POST /api/agronomy/adubacao
 pub async fn calculate_adubacao(
-    _auth: auth::JWT,
+    _auth: Session,
     Json(params): Json<AdubacaoRequest>,
 ) -> Result<Response> {
     let res = calculate_adubacao_core(&params)?;

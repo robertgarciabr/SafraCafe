@@ -1,3 +1,4 @@
+use crate::models::users::Session;
 use axum::http::StatusCode;
 use loco_rs::prelude::*;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
@@ -25,7 +26,7 @@ pub struct SyncBatchResponse {
     pub errors: Vec<String>,
 }
 
-async fn get_user_id(ctx: &AppContext, auth: &auth::JWT) -> Result<i64> {
+async fn get_user_id(ctx: &AppContext, auth: &Session) -> Result<i64> {
     let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
     Ok(user.id)
 }
@@ -34,7 +35,7 @@ async fn get_user_id(ctx: &AppContext, auth: &auth::JWT) -> Result<i64> {
 /// Endpoint para sincronização em lote de registros criados offline (PWA Offline-First)
 #[debug_handler]
 pub async fn sync_batch(
-    auth: auth::JWT,
+    auth: Session,
     State(ctx): State<AppContext>,
     Json(payload): Json<SyncBatchRequest>,
 ) -> Result<Response> {
