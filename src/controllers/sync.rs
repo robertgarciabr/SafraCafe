@@ -3,6 +3,7 @@ use axum::http::StatusCode;
 use loco_rs::prelude::*;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
 use crate::models::_entities::{costs, farms, harvests, plots, users};
 
@@ -58,13 +59,14 @@ pub async fn sync_batch(
         .all(&ctx.db)
         .await?;
     let plot_ids: Vec<i64> = user_plots.iter().map(|p| p.id).collect();
+    let plot_farm_ids: HashMap<i64, i64> = user_plots.iter().map(|p| (p.id, p.farm_id)).collect();
 
     for record in payload.records {
         let endpoint = record.r#type.as_str();
 
         if endpoint == "/costs/api/costs" || endpoint == "cost" {
             // Processar lançamento de custo
-            match process_cost_record(&ctx, &record.data, &farm_ids).await {
+            match process_cost_record(&ctx, &record.data, &farm_ids, &plot_farm_ids).await {
                 Ok(_) => processed += 1,
                 Err(e) => {
                     failed += 1;
@@ -120,6 +122,7 @@ async fn process_cost_record(
     ctx: &AppContext,
     data: &serde_json::Value,
     allowed_farm_ids: &[i64],
+    plot_farm_ids: &HashMap<i64, i64>,
 ) -> std::result::Result<(), String> {
     let farm_id = data["farm_id"]
         .as_i64()
@@ -130,17 +133,26 @@ async fn process_cost_record(
         return Err("Acesso negado à fazenda informada no custo".to_string());
     }
 
-    let plot_id = data["plot_id"]
-        .as_i64()
-        .or_else(|| data["plot_id"].as_str().and_then(|s| s.parse::<i64>().ok()))
-        .unwrap_or(0);
+    let plot_id = match data.get("plot_id") {
+        None | Some(serde_json::Value::Null) => None,
+        Some(value) => {
+            let id = value
+                .as_i64()
+                .or_else(|| value.as_str().and_then(|s| s.parse::<i64>().ok()))
+                .ok_or("plot_id inválido")?;
+            if id <= 0 || plot_farm_ids.get(&id) != Some(&farm_id) {
+                return Err("O talhão não pertence à fazenda informada".to_string());
+            }
+            Some(id)
+        }
+    };
 
     let amount = data["amount"]
         .as_f64()
         .or_else(|| data["amount"].as_str().and_then(|s| s.parse::<f64>().ok()))
         .ok_or("amount ausente ou inválido")? as f32;
 
-    if amount <= 0.0 {
+    if !amount.is_finite() || amount <= 0.0 {
         return Err("O valor do custo deve ser maior que zero".to_string());
     }
 
@@ -163,7 +175,7 @@ async fn process_cost_record(
         date: Set(date),
         description: Set(description),
         farm_id: Set(farm_id),
-        plot_id: Set(Some(plot_id)),
+        plot_id: Set(plot_id),
         crop_stage: Set(crop_stage),
         crop_year: Set(crop_year),
         cost_type: Set(cost_type),

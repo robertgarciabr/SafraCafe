@@ -1,8 +1,8 @@
 use super::prepare_data;
 use loco_rs::testing::prelude::*;
 use loco_rs::{app::AppContext, TestServer};
-use safracafe::{app::App, models::users, views::auth::LoginResponse};
-use sea_orm::{IntoActiveModel, Set};
+use safracafe::{app::App, models::{_entities::costs, users}, views::auth::LoginResponse};
+use sea_orm::{ColumnTrait, EntityTrait, IntoActiveModel, QueryFilter, Set};
 use serde_json::json;
 
 async fn create_and_login_user(
@@ -602,6 +602,70 @@ async fn test_offline_batch_sync() {
         assert_eq!(sync_res["total"].as_i64().unwrap(), 3);
         assert_eq!(sync_res["processed"].as_i64().unwrap(), 2);
         assert_eq!(sync_res["failed"].as_i64().unwrap(), 1);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn offline_cost_sync_rejects_a_foreign_plot_and_keeps_global_costs() {
+    request::<App, _, _>(|req, ctx| async move {
+        let (_a, token_a) = create_and_login_user(&req, &ctx, "sync-ownership-a@test.com").await;
+        let (_b, token_b) = create_and_login_user(&req, &ctx, "sync-ownership-b@test.com").await;
+        let mut ids = Vec::new();
+        for (token, suffix) in [(&token_a, "A"), (&token_b, "B")] {
+            let (name, value) = prepare_data::auth_header(token);
+            let farm = req.post("/farms/api/farms")
+                .add_header(name, value)
+                .json(&json!({"name": format!("Fazenda {suffix}"), "municipality": "Teste", "total_area": 5.0}))
+                .await;
+            assert_eq!(farm.status_code(), 200);
+            let farm: serde_json::Value = serde_json::from_str(&farm.text()).unwrap();
+            let farm_id = farm["id"].as_i64().unwrap();
+            let (name, value) = prepare_data::auth_header(token);
+            let plot = req.post("/plots/api/plots")
+                .add_header(name, value)
+                .json(&json!({"name": format!("Talhão {suffix}"), "area": 1.0, "variety": "Conilon", "farm_id": farm_id}))
+                .await;
+            assert_eq!(plot.status_code(), 200);
+            let plot: serde_json::Value = serde_json::from_str(&plot.text()).unwrap();
+            ids.push((farm_id, plot["id"].as_i64().unwrap()));
+        }
+        let (farm_a, plot_a) = ids[0];
+        let (_, plot_b) = ids[1];
+
+        let cost = |plot_id: serde_json::Value| json!({
+            "category": "Teste", "amount": 12.0, "date": "2024-05-10",
+            "farm_id": farm_a, "plot_id": plot_id
+        });
+        let (name, value) = prepare_data::auth_header(&token_a);
+        let normal = req.post("/costs/api/costs")
+            .add_header(name, value)
+            .json(&cost(json!(plot_b)))
+            .await;
+        assert_eq!(normal.status_code(), 400);
+
+        let (name, value) = prepare_data::auth_header(&token_a);
+        let synced = req.post("/api/sync")
+            .add_header(name, value)
+            .json(&json!({"records": [
+                {"type": "cost", "data": cost(json!(plot_b))},
+                {"type": "cost", "data": cost(json!(plot_a))},
+                {"type": "cost", "data": cost(serde_json::Value::Null)}
+            ]}))
+            .await;
+        assert_eq!(synced.status_code(), 200);
+        let result: serde_json::Value = serde_json::from_str(&synced.text()).unwrap();
+        assert_eq!(result["processed"], 2);
+        assert_eq!(result["failed"], 1);
+
+        let saved = costs::Entity::find()
+            .filter(costs::Column::FarmId.eq(farm_a))
+            .all(&ctx.db).await.unwrap();
+        assert_eq!(saved.len(), 2);
+        assert!(saved.iter().any(|row| row.plot_id == Some(plot_a)));
+        assert!(saved.iter().any(|row| row.plot_id.is_none()));
+        assert!(!saved.iter().any(|row| row.plot_id == Some(plot_b)));
     })
     .await;
 }
