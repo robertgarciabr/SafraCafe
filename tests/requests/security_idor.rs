@@ -2,7 +2,7 @@ use super::prepare_data;
 use loco_rs::testing::prelude::*;
 use loco_rs::{app::AppContext, TestServer};
 use safracafe::{app::App, models::{_entities::{costs, price_quotes, sales}, users}, views::auth::LoginResponse, workers::fetch_quotes::{FetchedQuote, Worker}};
-use sea_orm::{ColumnTrait, EntityTrait, IntoActiveModel, QueryFilter, Set};
+use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, IntoActiveModel, QueryFilter, Set};
 use serde_json::json;
 
 async fn create_and_login_user(
@@ -387,6 +387,63 @@ async fn harvest_picker_lists_only_owned_harvests() {
         assert_eq!(other_body["total_items"].as_u64(), Some(0));
         assert_eq!(other_body["items"].as_array().unwrap().len(), 0);
     }).await;
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn qa_endpoints_keep_mutations_inside_test_scope() {
+    let prior_token = std::env::var("QA_TOKEN").ok();
+    std::env::set_var("QA_TOKEN", "qa-scope-test-token");
+    request::<App, _, _>(|req, ctx| async move {
+        let test_email = "test+zz-teste-qa-scope@ronaldohomeserver.com";
+        let other_email = "other-qa-scope@ronaldohomeserver.com";
+        for email in [test_email, other_email] {
+            let response = req.post("/api/auth/register")
+                .json(&json!({"name": "QA Scope", "email": email, "password": "Password123"}))
+                .await;
+            assert_eq!(response.status_code(), 200, "{}", response.text());
+        }
+
+        let other = users::Model::find_by_email(&ctx.db, other_email).await.unwrap();
+        let mut active = other.into_active_model();
+        active.created_at = Set((chrono::Utc::now() - chrono::Duration::days(40)).into());
+        active.update(&ctx.db).await.unwrap();
+
+        let reject_age = req.post("/qa/users/age")
+            .add_header("x-qa-token", "qa-scope-test-token")
+            .json(&json!({"email": other_email, "days": 40})).await;
+        assert_eq!(reject_age.status_code(), 400);
+        let reject_approve = req.post("/qa/users/approve")
+            .add_header("x-qa-token", "qa-scope-test-token")
+            .json(&json!({"email": other_email})).await;
+        assert_eq!(reject_approve.status_code(), 400);
+        let reject_count = req.get(&format!("/qa/users/count?email={other_email}"))
+            .add_header("x-qa-token", "qa-scope-test-token").await;
+        assert_eq!(reject_count.status_code(), 400);
+        let reject_clear = req.post("/qa/admin-log/clear")
+            .add_header("x-qa-token", "qa-scope-test-token")
+            .json(&json!({"prefix": ""})).await;
+        assert_eq!(reject_clear.status_code(), 400);
+        let reject_global_purge = req.post("/qa/tasks/purge-pending")
+            .add_header("x-qa-token", "qa-scope-test-token")
+            .json(&json!({"days": 30})).await;
+        assert_ne!(reject_global_purge.status_code(), 200);
+
+        let age = req.post("/qa/users/age")
+            .add_header("x-qa-token", "qa-scope-test-token")
+            .json(&json!({"email": test_email, "days": 40})).await;
+        assert_eq!(age.status_code(), 200, "{}", age.text());
+        let purge = req.post("/qa/tasks/purge-pending")
+            .add_header("x-qa-token", "qa-scope-test-token")
+            .json(&json!({"email": test_email, "days": 30})).await;
+        assert_eq!(purge.status_code(), 200, "{}", purge.text());
+        let body: serde_json::Value = serde_json::from_str(&purge.text()).unwrap();
+        assert_eq!(body["apagados"].as_u64(), Some(1));
+        assert!(users::Model::find_by_email(&ctx.db, test_email).await.is_err());
+        assert!(users::Model::find_by_email(&ctx.db, other_email).await.is_ok());
+    }).await;
+    if let Some(token) = prior_token { std::env::set_var("QA_TOKEN", token); }
+    else { std::env::remove_var("QA_TOKEN"); }
 }
 
 #[tokio::test]

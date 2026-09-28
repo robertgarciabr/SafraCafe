@@ -1,7 +1,7 @@
 //! Endpoints de QA para `scripts/validation/*.sh`: sem eles a validação precisaria de `docker exec`
 //! (root na VM, proibido — ver AGENTS.md "ACESSO ROOT NUNCA"). Cada um faz só uma coisa estreita e
 //! auditável (contar, envelhecer, apagar por prefixo exato). Protegidos por token fixo (`QA_TOKEN`,
-//! `.agent-secrets.local`) no header `X-Qa-Token` E bloqueados fora do ambiente de teste (nunca produção).
+//! `.agent-secrets.local`) no header `X-Qa-Token`; alvos alteráveis usam só o prefixo de teste.
 
 use loco_rs::prelude::*;
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter};
@@ -19,6 +19,25 @@ fn autorizado(_ctx: &AppContext, headers: &axum::http::HeaderMap) -> bool {
     headers.get("x-qa-token").and_then(|v| v.to_str().ok()) == Some(esperado.as_str())
 }
 
+fn email_de_teste(email: &str) -> bool {
+    let Some((local, domain)) = email.split_once('@') else { return false };
+    local.starts_with("test+zz-teste-")
+        && local.len() > "test+zz-teste-".len()
+        && domain.eq_ignore_ascii_case("ronaldohomeserver.com")
+}
+
+fn prefixo_de_teste(prefix: &str) -> bool {
+    prefix.starts_with("zz-teste-")
+}
+
+fn exigir_email_de_teste(email: &str) -> Result<()> {
+    if email_de_teste(email) { Ok(()) } else { Err(Error::BadRequest("e-mail fora do escopo de teste".into())) }
+}
+
+fn exigir_prefixo_de_teste(prefix: &str) -> Result<()> {
+    if prefixo_de_teste(prefix) { Ok(()) } else { Err(Error::BadRequest("prefixo fora do escopo de teste".into())) }
+}
+
 #[derive(Deserialize)]
 pub struct EmailParam {
     pub email: String,
@@ -33,6 +52,7 @@ pub async fn users_count(
     if !autorizado(&ctx, &headers) {
         return unauthorized("qa");
     }
+    exigir_email_de_teste(&p.email)?;
     let n = users::Entity::find().filter(users::Column::Email.eq(p.email)).count(&ctx.db).await?;
     format::json(serde_json::json!({"count": n}))
 }
@@ -52,9 +72,16 @@ pub async fn users_age(
     if !autorizado(&ctx, &headers) {
         return unauthorized("qa");
     }
+    exigir_email_de_teste(&p.email)?;
+    if !(1..=365).contains(&p.days) {
+        return Err(Error::BadRequest("dias fora do intervalo de teste".into()));
+    }
     let Some(u) = users::Entity::find().filter(users::Column::Email.eq(p.email)).one(&ctx.db).await? else {
         return format::json(serde_json::json!({"ok": false, "erro": "não encontrado"}));
     };
+    if u.approval_status != crate::models::users::STATUS_PENDING {
+        return Err(Error::BadRequest("só cadastros pendentes podem ser envelhecidos".into()));
+    }
     let nova_data = chrono::Utc::now() - chrono::Duration::days(p.days);
     let mut am: users::ActiveModel = u.into();
     am.created_at = ActiveValue::Set(nova_data.into());
@@ -72,6 +99,7 @@ pub async fn users_approve(
     if !autorizado(&ctx, &headers) {
         return unauthorized("qa");
     }
+    exigir_email_de_teste(&p.email)?;
     let Some(u) = users::Entity::find().filter(users::Column::Email.eq(p.email)).one(&ctx.db).await? else {
         return format::json(serde_json::json!({"ok": false, "erro": "não encontrado"}));
     };
@@ -80,12 +108,9 @@ pub async fn users_approve(
 }
 
 #[derive(Deserialize)]
-pub struct DaysParam {
-    #[serde(default = "trinta")]
+pub struct PurgeParam {
+    pub email: String,
     pub days: i64,
-}
-fn trinta() -> i64 {
-    30
 }
 
 /// POST /qa/tasks/purge-pending — mesma lógica de `users::Model::purge_pending_older_than` (já
@@ -93,12 +118,24 @@ fn trinta() -> i64 {
 pub async fn purge_pending(
     State(ctx): State<AppContext>,
     headers: axum::http::HeaderMap,
-    axum::extract::Json(p): axum::extract::Json<DaysParam>,
+    axum::extract::Json(p): axum::extract::Json<PurgeParam>,
 ) -> Result<Response> {
     if !autorizado(&ctx, &headers) {
         return unauthorized("qa");
     }
-    let n = crate::models::users::Model::purge_pending_older_than(&ctx.db, p.days).await?;
+    exigir_email_de_teste(&p.email)?;
+    if !(1..=365).contains(&p.days) {
+        return Err(Error::BadRequest("dias fora do intervalo de teste".into()));
+    }
+    let limit: chrono::DateTime<chrono::FixedOffset> =
+        (chrono::Local::now() - chrono::Duration::days(p.days)).into();
+    let n = users::Entity::delete_many()
+        .filter(users::Column::Email.eq(p.email))
+        .filter(users::Column::ApprovalStatus.eq(crate::models::users::STATUS_PENDING))
+        .filter(users::Column::CreatedAt.lt(limit))
+        .exec(&ctx.db)
+        .await?
+        .rows_affected;
     format::json(serde_json::json!({"apagados": n}))
 }
 
@@ -139,6 +176,7 @@ pub async fn admin_log_count(
     if !autorizado(&ctx, &headers) {
         return unauthorized("qa");
     }
+    exigir_prefixo_de_teste(&p.prefix)?;
     let n = admin_access_attempts::Entity::find()
         .filter(admin_access_attempts::Column::UserAgent.starts_with(&p.prefix))
         .count(&ctx.db)
@@ -155,6 +193,7 @@ pub async fn admin_log_clear(
     if !autorizado(&ctx, &headers) {
         return unauthorized("qa");
     }
+    exigir_prefixo_de_teste(&p.prefix)?;
     let res = admin_access_attempts::Entity::delete_many()
         .filter(admin_access_attempts::Column::UserAgent.starts_with(&p.prefix))
         .exec(&ctx.db)

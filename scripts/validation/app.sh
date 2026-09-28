@@ -43,7 +43,7 @@ NEWU=$(aproval_new_uids | tr '\n' ' '); NA=$(echo $NEWU | wc -w)
 NA2=$(aproval_new_uids | wc -w); [ "$NA2" = "0" ]; chk "0 avisos de teste restantes em aproval@" $?
 
 qa_post "/qa/users/age" "{\"email\":\"$REG2\",\"days\":40}" >/dev/null
-PG=$(qa_post "/qa/tasks/purge-pending" "{\"days\":30}"); echo "  $PG"
+PG=$(qa_post "/qa/tasks/purge-pending" "{\"email\":\"$REG2\",\"days\":30}"); echo "  $PG"
 G2=$(qa_get "/qa/users/count?email=$(urlenc_email "$REG2")" | sed -n 's/.*"count":\([0-9]*\).*/\1/p'); [ "$G2" = "0" ]; chk "purga: cadastro com 40 dias foi apagado" $?
 G1=$(qa_get "/qa/users/count?email=$(urlenc_email "$REG")" | sed -n 's/.*"count":\([0-9]*\).*/\1/p'); [ "$G1" = "1" ]; chk "purga: cadastro recente continua" $?
 
