@@ -18,7 +18,7 @@ use axum::{
     routing::{get, post},
     Router,
 };
-use axum_extra::extract::cookie::{Cookie, CookieJar};
+use axum_extra::extract::cookie::{Cookie, CookieJar, SameSite};
 use base64::Engine as _;
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
@@ -31,6 +31,7 @@ use totp_rs::{Algorithm, Builder, Secret};
 
 const IDLE_TIMEOUT_SECS: u64 = 1800; // 30 min, igual ao painel admin do SaaS
 const PENDING_2FA_WINDOW_SECS: u64 = 120;
+const SESSION_MAX_SECS: u64 = 8 * 3600;
 const VOLUMES: [&str; 5] = [
     "safracafe_mail_db",
     "safracafe_mail_config",
@@ -50,6 +51,7 @@ struct TotpStore(HashMap<String, TotpRecord>);
 
 struct Session {
     autenticado: bool,
+    created_at: u64,
     ultima_atividade: u64,
     pending_user: Option<String>,
     pending_since: u64,
@@ -160,6 +162,15 @@ fn agora() -> u64 {
 fn novo_token() -> String {
     let mut rng = rand::thread_rng();
     (0..32).map(|_| format!("{:x}", rng.gen_range(0..16))).collect()
+}
+
+fn session_cookie(token: String) -> Cookie<'static> {
+    Cookie::build(("mailbkp_session", token))
+        .path("/")
+        .secure(true)
+        .http_only(true)
+        .same_site(SameSite::Strict)
+        .build()
 }
 
 fn carregar_totp(path: &Path) -> HashMap<String, TotpRecord> {
@@ -345,7 +356,9 @@ fn sessao_valida(state: &AppState, jar: &CookieJar) -> Option<String> {
     if !sess.autenticado {
         return None;
     }
-    if agora() - sess.ultima_atividade > IDLE_TIMEOUT_SECS {
+    if agora().saturating_sub(sess.ultima_atividade) > IDLE_TIMEOUT_SECS
+        || agora().saturating_sub(sess.created_at) > SESSION_MAX_SECS
+    {
         sessions.remove(&token);
         return None;
     }
@@ -423,6 +436,7 @@ async fn post_login(
             token.clone(),
             Session {
                 autenticado: false,
+                created_at: agora(),
                 ultima_atividade: agora(),
                 pending_user: Some(user.clone()),
                 pending_since: agora(),
@@ -433,19 +447,25 @@ async fn post_login(
         let totp = state.totp.lock();
         totp.0.get(&user).map(|r| r.verified).unwrap_or(false)
     };
-    let jar = jar.add(Cookie::new("mailbkp_session", token));
+    let jar = jar.add(session_cookie(token));
     let destino = if ja_verificado { "/verify-2fa" } else { "/setup-2fa" };
     (jar, Redirect::to(destino).into_response())
 }
 
 fn pegar_pending(state: &AppState, jar: &CookieJar) -> Option<(String, String)> {
     let token = jar.get("mailbkp_session")?.value().to_string();
-    let sessions = state.sessions.lock();
+    let mut sessions = state.sessions.lock();
     let sess = sessions.get(&token)?;
-    let user = sess.pending_user.clone()?;
-    if agora() - sess.pending_since > PENDING_2FA_WINDOW_SECS {
+    if sess.autenticado {
         return None;
     }
+    if agora().saturating_sub(sess.created_at) > SESSION_MAX_SECS
+        || agora().saturating_sub(sess.pending_since) > PENDING_2FA_WINDOW_SECS
+    {
+        sessions.remove(&token);
+        return None;
+    }
+    let user = sess.pending_user.clone()?;
     Some((token, user))
 }
 
@@ -455,6 +475,9 @@ async fn get_setup_2fa(State(state): State<Arc<AppState>>, jar: CookieJar) -> Re
     };
     let secret_base32 = {
         let mut totp = state.totp.lock();
+        if totp.0.get(&user).is_some_and(|r| r.verified) {
+            return Redirect::to("/verify-2fa").into_response();
+        }
         let entry = totp.0.entry(user.clone()).or_insert_with(|| TotpRecord {
             secret_base32: Secret::generate().to_base32(),
             verified: false,
@@ -496,10 +519,10 @@ async fn post_setup_2fa(
     };
     let secret_base32 = {
         let totp = state.totp.lock();
-        totp.0.get(&user).map(|r| r.secret_base32.clone())
+        totp.0.get(&user).filter(|r| !r.verified).map(|r| r.secret_base32.clone())
     };
     let Some(secret_base32) = secret_base32 else {
-        return Redirect::to("/login").into_response();
+        return Redirect::to("/verify-2fa").into_response();
     };
     let ok = montar_totp(&secret_base32, &user)
         .ok()
@@ -519,13 +542,18 @@ async fn post_setup_2fa(
     if let Some(s) = sessions.get_mut(&token) {
         s.autenticado = true;
         s.ultima_atividade = agora();
+        s.pending_user = None;
+        s.pending_since = 0;
     }
     Redirect::to("/").into_response()
 }
 
 async fn get_verify_2fa(State(state): State<Arc<AppState>>, jar: CookieJar) -> Response {
-    if pegar_pending(&state, &jar).is_none() {
+    let Some((_, user)) = pegar_pending(&state, &jar) else {
         return Redirect::to("/login").into_response();
+    };
+    if !state.totp.lock().0.get(&user).is_some_and(|r| r.verified) {
+        return Redirect::to("/setup-2fa").into_response();
     }
     html_base(
         r#"<div class="card"><h2>🔐 Código do Authenticator</h2>
@@ -548,7 +576,7 @@ async fn post_verify_2fa(
     };
     let secret_base32 = {
         let totp = state.totp.lock();
-        totp.0.get(&user).map(|r| r.secret_base32.clone())
+        totp.0.get(&user).filter(|r| r.verified).map(|r| r.secret_base32.clone())
     };
     let ok = secret_base32
         .and_then(|s| montar_totp(&s, &user).ok())
@@ -561,6 +589,8 @@ async fn post_verify_2fa(
     if let Some(s) = sessions.get_mut(&token) {
         s.autenticado = true;
         s.ultima_atividade = agora();
+        s.pending_user = None;
+        s.pending_since = 0;
     }
     Redirect::to("/").into_response()
 }
@@ -569,7 +599,7 @@ async fn post_logout(State(state): State<Arc<AppState>>, jar: CookieJar) -> (Coo
     if let Some(c) = jar.get("mailbkp_session") {
         state.sessions.lock().remove(c.value());
     }
-    (jar.remove(Cookie::from("mailbkp_session")), Redirect::to("/login"))
+    (jar.remove(session_cookie(String::new())), Redirect::to("/login"))
 }
 
 struct ArquivoBackup {
@@ -986,4 +1016,81 @@ async fn main() {
     let listener = tokio::net::TcpListener::bind("0.0.0.0:8090").await.unwrap();
     println!("mailbkp ouvindo em 0.0.0.0:8090");
     axum::serve(listener, app).await.unwrap();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::http::StatusCode;
+
+    fn state_with_pending(verified: bool) -> (Arc<AppState>, CookieJar, String) {
+        let user = "admin@example.test".to_string();
+        let token = "test-session".to_string();
+        let secret = Secret::generate().to_base32();
+        let state = Arc::new(AppState {
+            totp: Mutex::new(TotpStore(HashMap::from([(
+                user.clone(),
+                TotpRecord { secret_base32: secret.clone(), verified },
+            )]))),
+            sessions: Mutex::new(HashMap::from([(
+                token.clone(),
+                Session {
+                    autenticado: false,
+                    created_at: agora(),
+                    ultima_atividade: agora(),
+                    pending_user: Some(user.clone()),
+                    pending_since: agora(),
+                },
+            )])),
+            totp_path: std::env::temp_dir().join(format!("mailbkp-test-{}.json", novo_token())),
+            backup_dir: std::env::temp_dir(),
+            volumes_root: std::env::temp_dir(),
+            allowed_user: user,
+            imap_host: String::new(),
+            imap_port: 993,
+            config: Mutex::new(BackupSettings::default()),
+            config_path: std::env::temp_dir().join(format!("mailbkp-config-{}.json", novo_token())),
+        });
+        (state, CookieJar::new().add(session_cookie(token)), secret)
+    }
+
+    #[tokio::test]
+    async fn verified_totp_is_never_revealed_or_activated_from_setup() {
+        let (state, jar, secret) = state_with_pending(true);
+        let response = get_setup_2fa(State(state.clone()), jar.clone()).await;
+        assert_eq!(response.status(), StatusCode::SEE_OTHER);
+        assert_eq!(response.headers()["location"], "/verify-2fa");
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        assert!(!String::from_utf8_lossy(&body).contains(&secret));
+
+        let code = montar_totp(&secret, "admin@example.test").unwrap().generate_current();
+        let response = post_setup_2fa(State(state.clone()), jar.clone(), Form(CodigoForm { codigo: code.to_string() })).await;
+        assert_eq!(response.headers()["location"], "/verify-2fa");
+        assert!(!state.sessions.lock()["test-session"].autenticado);
+
+        let response = post_verify_2fa(State(state.clone()), jar.clone(), Form(CodigoForm { codigo: code.to_string() })).await;
+        assert_eq!(response.headers()["location"], "/");
+        assert!(state.sessions.lock()["test-session"].autenticado);
+        assert!(state.sessions.lock()["test-session"].pending_user.is_none());
+        assert_eq!(get_setup_2fa(State(state.clone()), jar.clone()).await.headers()["location"], "/login");
+        assert!(sessao_valida(&state, &jar).is_some());
+    }
+
+    #[test]
+    fn session_cookie_is_strict_and_absolute_expiry_is_enforced() {
+        let cookie = session_cookie("test-session".to_string());
+        assert_eq!(cookie.secure(), Some(true));
+        assert_eq!(cookie.http_only(), Some(true));
+        assert_eq!(cookie.same_site(), Some(SameSite::Strict));
+        assert_eq!(cookie.path(), Some("/"));
+
+        let (state, jar, _) = state_with_pending(true);
+        let mut sessions = state.sessions.lock();
+        let session = sessions.get_mut("test-session").unwrap();
+        session.autenticado = true;
+        session.created_at = agora() - SESSION_MAX_SECS - 1;
+        drop(sessions);
+        assert!(sessao_valida(&state, &jar).is_none());
+        assert!(!state.sessions.lock().contains_key("test-session"));
+    }
 }
