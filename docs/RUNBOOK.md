@@ -162,6 +162,7 @@ Comandos: `cargo loco start|doctor|routes`, `cargo loco db migrate`, `cargo loco
 
 ## 10. Lições técnicas do agente (sem ordem do usuário)
 Regras que o agente escreveu, movidas do AGENTS.md em 2026-09-25. Valem como conhecimento de infra (ler este arquivo antes de qualquer ação de infra é obrigatório).
+- **Testes `mailbkp` com `totp-rs 6`**: `generate_current()` retorna `Token` (converter com `.to_string()` para formulário); segredo fixo de 80 bits falha com `SecretTooShort`, usar `Secret::generate().to_base32()` na fixture.
 - **Foco no código 2FA (Edge macOS) RESOLVIDO 27/09: era bug do macOS**: 2 fixes no app não resolveram; causa real "Phantom Focus" (Sequoia), fix desligando Full Keyboard Access (Acessibilidade → Teclado, confirmado). Nada no código foi a causa.
 - **WSL/Docker Desktop suspende entre chamadas `wsl.exe` separadas, matando containers**: usar `sleep N` em `run_in_background` segurando a distro; encerrar ao terminar.
 - **Arquivo montado individualmente no container: atualizar com `cp`, nunca com `mv`**: `mv` troca o inode e o container segue vendo o conteúdo antigo. Usar `sudo cp`; se já usou `mv`, `docker compose … up -d --force-recreate <servico>`.
