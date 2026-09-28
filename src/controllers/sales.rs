@@ -353,15 +353,17 @@ async fn list_price_quotes(
 /// POST /api/price-quotes
 #[debug_handler]
 async fn create_price_quote(
-    _auth: Session,
+    auth: Session,
     State(ctx): State<AppContext>,
     Json(params): Json<CreatePriceQuote>,
 ) -> Result<Response> {
-    if buyers::Entity::find_by_id(params.buyer_id)
+    let Some(buyer) = buyers::Entity::find_by_id(params.buyer_id)
         .one(&ctx.db)
         .await?
-        .is_none()
-    {
+    else {
+        return Ok(not_found("comprador não encontrado"));
+    };
+    if buyer.user_id != Some(auth.user.id) {
         return Ok(not_found("comprador não encontrado"));
     }
 

@@ -1,6 +1,6 @@
 use chrono::{Local, NaiveDate};
 use loco_rs::prelude::*;
-use sea_orm::{ActiveModelTrait, EntityTrait, QueryOrder, Set};
+use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
 use serde::{Deserialize, Serialize};
 
 use crate::models::_entities::{
@@ -11,6 +11,8 @@ use crate::models::_entities::{
 pub struct Worker {
     pub ctx: AppContext,
 }
+
+const MARKET_BUYER_NAME: &str = "Mercado Regional ES (Cooabriel / CCCV)";
 
 #[derive(Deserialize, Debug, Serialize)]
 pub struct WorkerArgs {}
@@ -28,7 +30,8 @@ impl Worker {
     /// Obtém ou cadastra o comprador de referência de mercado (ex: Mercado Físico / CEPEA)
     pub async fn get_or_create_market_buyer(ctx: &AppContext) -> Result<i64> {
         if let Some(buyer) = BuyerEntity::find()
-            .order_by_asc(buyers::Column::Id)
+            .filter(buyers::Column::UserId.is_null())
+            .filter(buyers::Column::Name.eq(MARKET_BUYER_NAME))
             .one(&ctx.db)
             .await?
         {
@@ -36,7 +39,8 @@ impl Worker {
         }
 
         let new_buyer = buyers::ActiveModel {
-            name: Set("Mercado Regional ES (Cooabriel / CCCV)".to_string()),
+            user_id: Set(None),
+            name: Set(MARKET_BUYER_NAME.to_string()),
             buyer_type: Set("Mercado Físico ES".to_string()),
             contact: Set(Some("Cachoeiro de Itapemirim e Região ES".to_string())),
             municipality: Set(Some("Cachoeiro de Itapemirim / ES".to_string())),
@@ -187,6 +191,7 @@ impl Worker {
         let existing = PqEntity::find()
             .filter(price_quotes::Column::Date.eq(quote.date))
             .filter(price_quotes::Column::CoffeeType.eq(&quote.coffee_type))
+            .filter(price_quotes::Column::BuyerId.eq(buyer_id))
             .one(&ctx.db)
             .await?;
 

@@ -1,7 +1,7 @@
 use super::prepare_data;
 use loco_rs::testing::prelude::*;
 use loco_rs::{app::AppContext, TestServer};
-use safracafe::{app::App, models::{_entities::costs, users}, views::auth::LoginResponse};
+use safracafe::{app::App, models::{_entities::{costs, price_quotes}, users}, views::auth::LoginResponse, workers::fetch_quotes::{FetchedQuote, Worker}};
 use sea_orm::{ColumnTrait, EntityTrait, IntoActiveModel, QueryFilter, Set};
 use serde_json::json;
 
@@ -1198,6 +1198,66 @@ async fn test_crop_cycle_stages_and_safra_costs() {
         assert!(csv_txt.contains("5. Pós-Colheita / Secagem"));
         assert!(csv_txt.contains("2024/2025"));
         assert!(csv_txt.contains("Combustível / Energia"));
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn manual_quotes_require_an_owned_buyer_and_do_not_replace_market_quotes() {
+    request::<App, _, _>(|req, ctx| async move {
+        let (_a, token_a) = create_and_login_user(&req, &ctx, "quotes-owner-a@test.com").await;
+        let (_b, token_b) = create_and_login_user(&req, &ctx, "quotes-owner-b@test.com").await;
+        let mut buyer_ids = Vec::new();
+        for (token, suffix) in [(&token_a, "A"), (&token_b, "B")] {
+            let (name, value) = prepare_data::auth_header(token);
+            let buyer = req.post("/api/buyers")
+                .add_header(name, value)
+                .json(&json!({"name": format!("Comprador {suffix}"), "buyer_type": "Cooperativa"}))
+                .await;
+            assert_eq!(buyer.status_code(), 201);
+            let buyer: serde_json::Value = serde_json::from_str(&buyer.text()).unwrap();
+            buyer_ids.push(buyer["id"].as_i64().unwrap());
+        }
+        let market_id = Worker::get_or_create_market_buyer(&ctx).await.unwrap();
+        assert_ne!(market_id, buyer_ids[0]);
+        assert_ne!(market_id, buyer_ids[1]);
+
+        let today = chrono::Local::now().date_naive();
+        let payload = |buyer_id: i64| json!({
+            "coffee_type": "Conilon Tipo 7/8 (Espírito Santo)",
+            "price_per_bag": 1000.0,
+            "date": today.to_string(),
+            "source": "cotação manual",
+            "buyer_id": buyer_id
+        });
+        for buyer_id in [buyer_ids[1], market_id] {
+            let (name, value) = prepare_data::auth_header(&token_a);
+            let response = req.post("/api/price-quotes")
+                .add_header(name, value)
+                .json(&payload(buyer_id)).await;
+            assert_eq!(response.status_code(), 404);
+        }
+        let (name, value) = prepare_data::auth_header(&token_a);
+        let own = req.post("/api/price-quotes")
+            .add_header(name, value)
+            .json(&payload(buyer_ids[0])).await;
+        assert_eq!(own.status_code(), 201);
+
+        Worker::save_quote(&ctx, FetchedQuote {
+            coffee_type: "Conilon Tipo 7/8 (Espírito Santo)".to_string(),
+            price_per_bag: 900.0,
+            date: today,
+            source: "worker de teste".to_string(),
+        }).await.unwrap();
+        let own_quote = price_quotes::Entity::find()
+            .filter(price_quotes::Column::BuyerId.eq(buyer_ids[0]))
+            .one(&ctx.db).await.unwrap().unwrap();
+        let market_quote = price_quotes::Entity::find()
+            .filter(price_quotes::Column::BuyerId.eq(market_id))
+            .one(&ctx.db).await.unwrap().unwrap();
+        assert_eq!(own_quote.price_per_bag, 1000.0);
+        assert_eq!(market_quote.price_per_bag, 900.0);
     })
     .await;
 }
