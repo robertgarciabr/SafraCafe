@@ -1,7 +1,7 @@
 use super::prepare_data;
 use loco_rs::testing::prelude::*;
 use loco_rs::{app::AppContext, TestServer};
-use safracafe::{app::App, models::{_entities::{costs, price_quotes}, users}, views::auth::LoginResponse, workers::fetch_quotes::{FetchedQuote, Worker}};
+use safracafe::{app::App, models::{_entities::{costs, price_quotes, sales}, users}, views::auth::LoginResponse, workers::fetch_quotes::{FetchedQuote, Worker}};
 use sea_orm::{ColumnTrait, EntityTrait, IntoActiveModel, QueryFilter, Set};
 use serde_json::json;
 
@@ -283,6 +283,57 @@ async fn test_idor_protection_on_sales() {
         assert_eq!(summary_json["total_revenue"].as_f64().unwrap(), 34500.0); // 30 * 1150
     })
     .await;
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn concurrent_sales_cannot_oversell() {
+    request::<App, _, _>(|req, ctx| async move {
+        let (_user, token) = create_and_login_user(&req, &ctx, "concurrent_sales@test.com").await;
+        let auth = prepare_data::auth_header(&token);
+
+        let farm = req.post("/farms/api/farms")
+            .add_header(auth.0.clone(), auth.1.clone())
+            .json(&json!({"name": "Fazenda Concorrente", "municipality": "Cachoeiro", "total_area": 10.0}))
+            .await;
+        assert_eq!(farm.status_code(), 200, "{}", farm.text());
+        let farm_id = serde_json::from_str::<serde_json::Value>(&farm.text()).unwrap()["id"].as_i64().unwrap();
+
+        let plot = req.post("/plots/api/plots")
+            .add_header(auth.0.clone(), auth.1.clone())
+            .json(&json!({"name": "Talhão Concorrente", "area": 5.0, "variety": "Conilon", "farm_id": farm_id}))
+            .await;
+        assert_eq!(plot.status_code(), 200, "{}", plot.text());
+        let plot_id = serde_json::from_str::<serde_json::Value>(&plot.text()).unwrap()["id"].as_i64().unwrap();
+
+        let harvest = req.post("/harvests/api/harvests")
+            .add_header(auth.0.clone(), auth.1.clone())
+            .json(&json!({"plot_id": plot_id, "year": "2024", "bags_harvested": 10}))
+            .await;
+        assert_eq!(harvest.status_code(), 200, "{}", harvest.text());
+        let harvest_id = serde_json::from_str::<serde_json::Value>(&harvest.text()).unwrap()["id"].as_i64().unwrap();
+
+        let buyer = req.post("/api/buyers")
+            .add_header(auth.0.clone(), auth.1.clone())
+            .json(&json!({"name": "Comprador Concorrente", "buyer_type": "Cooperativa", "contact": "Gerente", "municipality": "Cachoeiro"}))
+            .await;
+        assert_eq!(buyer.status_code(), 201, "{}", buyer.text());
+        let buyer_id = serde_json::from_str::<serde_json::Value>(&buyer.text()).unwrap()["id"].as_i64().unwrap();
+
+        let sale = json!({"bags_sold": 8, "price": 1000.0, "date": "2024-06-01", "harvest_id": harvest_id, "buyer_id": buyer_id});
+        let first = req.post("/api/sales").add_header(auth.0.clone(), auth.1.clone()).json(&sale);
+        let second = req.post("/api/sales").add_header(auth.0, auth.1).json(&sale);
+        let (first, second) = tokio::join!(first, second);
+        let mut statuses = [first.status_code(), second.status_code()];
+        statuses.sort();
+        assert_eq!(statuses, [201, 400], "first: {}; second: {}", first.text(), second.text());
+
+        let recorded = sales::Entity::find()
+            .filter(sales::Column::HarvestId.eq(harvest_id))
+            .all(&ctx.db).await.unwrap();
+        assert_eq!(recorded.len(), 1);
+        assert_eq!(recorded[0].bags_sold, 8);
+    }).await;
 }
 
 #[tokio::test]

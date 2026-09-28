@@ -2,7 +2,8 @@ use crate::models::users::Session;
 use axum::http::StatusCode;
 use loco_rs::prelude::*;
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, EntityTrait, IntoActiveModel, QueryFilter, QueryOrder, Set,
+    ActiveModelTrait, ColumnTrait, EntityTrait, IntoActiveModel, QueryFilter, QueryOrder,
+    Set, SqliteTransactionMode, TransactionOptions, TransactionTrait,
 };
 use serde::Deserialize;
 
@@ -251,16 +252,24 @@ async fn create_sale(
         ));
     }
 
-    if params.price <= 0.0 {
+    if !params.price.is_finite() || params.price <= 0.0 {
         return Err(Error::BadRequest(
             "O preço por saca deve ser maior que zero".to_string(),
         ));
     }
 
-    // Prevenção de Double-Spend / Overselling:
-    // Verifica se a quantidade a ser vendida não supera o estoque colhido restante deste lote
+    let date = params
+        .date
+        .parse::<sea_orm::prelude::Date>()
+        .map_err(|_| Error::BadRequest("data inválida (use YYYY-MM-DD)".into()))?;
+
+    // BEGIN IMMEDIATE serializa a leitura do saldo e a inserção entre conexões SQLite.
+    let transaction = ctx.db.begin_with_options(TransactionOptions {
+        sqlite_transaction_mode: Some(SqliteTransactionMode::Immediate),
+        ..Default::default()
+    }).await?;
     let harvest = harvests::Entity::find_by_id(params.harvest_id)
-        .one(&ctx.db)
+        .one(&transaction)
         .await?
         .ok_or_else(|| Error::NotFound)?;
 
@@ -268,23 +277,19 @@ async fn create_sale(
     use sea_orm::{ColumnTrait, QueryFilter};
     let previous_sales = SaleEntity::find()
         .filter(SaleCol::HarvestId.eq(params.harvest_id))
-        .all(&ctx.db)
+        .all(&transaction)
         .await?;
     let already_sold: i64 = previous_sales.iter().map(|s| s.bags_sold).sum();
     let remaining_bags = total_harvested - already_sold;
 
     if params.bags_sold > remaining_bags {
+        transaction.rollback().await?;
         return Err(Error::BadRequest(format!(
             "Saldo insuficiente na colheita. Disponível para venda: {} sacas, solicitado: {} sacas.",
             remaining_bags.max(0),
             params.bags_sold
         )));
     }
-
-    let date = params
-        .date
-        .parse::<sea_orm::prelude::Date>()
-        .map_err(|_| Error::BadRequest("data inválida (use YYYY-MM-DD)".into()))?;
 
     let item = sales::ActiveModel {
         bags_sold: Set(params.bags_sold),
@@ -294,7 +299,8 @@ async fn create_sale(
         buyer_id: Set(params.buyer_id),
         ..Default::default()
     };
-    let saved = item.insert(&ctx.db).await?;
+    let saved = item.insert(&transaction).await?;
+    transaction.commit().await?;
     let buyer_name = buyers::Entity::find_by_id(saved.buyer_id)
         .one(&ctx.db)
         .await?
