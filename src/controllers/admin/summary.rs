@@ -6,12 +6,12 @@ use axum::{
 };
 use loco_rs::controller::views::engine::TeraView;
 use loco_rs::prelude::*;
-use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
+use sea_orm::{ColumnTrait, ConnectionTrait, DbBackend, EntityTrait, QueryFilter, QueryOrder, Statement};
 use serde::Serialize;
 
 use super::accounts::build_views;
 use super::{get_authenticated_admin, layout_context, merge};
-use crate::models::_entities::{farms, harvests, price_quotes, sales};
+use crate::models::_entities::price_quotes;
 
 #[derive(Serialize)]
 pub struct MacroMetrics {
@@ -45,12 +45,19 @@ pub async fn dashboard_view(
         "suspended": others.iter().filter(|u| u.status == "suspended").count(),
     });
 
-    // Agregações macroeconômicas do SaaS
-    let all_farms = farms::Entity::find().all(&ctx.db).await?;
-    let all_harvests = harvests::Entity::find().all(&ctx.db).await?;
-    let all_sales = sales::Entity::find().all(&ctx.db).await?;
-    let total_bags_sold: i64 = all_sales.iter().map(|s| s.bags_sold).sum();
-    let total_revenue_brl: f32 = all_sales.iter().map(|s| s.bags_sold as f32 * s.price).sum();
+    // O painel só precisa dos totais; cada tabela é agregada uma vez no SQLite.
+    let totals = ctx.db.query_one_raw(Statement::from_string(
+        DbBackend::Sqlite,
+        "SELECT f.area, h.bags, s.sold, s.revenue
+         FROM (SELECT COALESCE(SUM(total_area), 0.0) AS area FROM farms) f
+         CROSS JOIN (SELECT COALESCE(SUM(bags_harvested), 0) AS bags FROM harvests) h
+         CROSS JOIN (SELECT COALESCE(SUM(bags_sold), 0) AS sold,
+                            COALESCE(SUM(bags_sold * price), 0.0) AS revenue FROM sales) s",
+    )).await?.ok_or_else(|| Error::string("Não foi possível calcular os indicadores."))?;
+    let total_farms_area = totals.try_get_by_index::<f64>(0)? as f32;
+    let total_bags_harvested = totals.try_get_by_index::<i64>(1)?;
+    let total_bags_sold = totals.try_get_by_index::<i64>(2)?;
+    let total_revenue_brl = totals.try_get_by_index::<f64>(3)? as f32;
 
     // Cotações mais recentes. O worker grava o tipo completo (ex.: "Conilon Tipo 7/8
     // (Espírito Santo)", "Arábica (ICE Nova York KC=F)"), nunca só "Conilon"/"Arabica" —
@@ -68,8 +75,8 @@ pub async fn dashboard_view(
         }
     };
     let metrics = MacroMetrics {
-        total_farms_area: all_farms.iter().map(|f| f.total_area).sum(),
-        total_bags_harvested: all_harvests.iter().filter_map(|h| h.bags_harvested).sum(),
+        total_farms_area,
+        total_bags_harvested,
         total_bags_sold,
         total_revenue_brl,
         average_sale_price: if total_bags_sold > 0 {
