@@ -21,13 +21,11 @@ use axum::{
 };
 use axum_extra::extract::cookie::{Cookie, CookieJar, SameSite};
 use base64::Engine as _;
-use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
 use flate2::Compression;
 use parking_lot::Mutex;
 use rand::Rng;
 use serde::{Deserialize, Serialize};
-use tar::Archive;
 use totp_rs::{Algorithm, Builder, Secret};
 
 const IDLE_TIMEOUT_SECS: u64 = 1800; // 30 min, igual ao painel admin do SaaS
@@ -801,8 +799,6 @@ async fn get_index(State(state): State<Arc<AppState>>, jar: CookieJar) -> Respon
                     r#"<tr><td>{nome}</td><td>{mb:.2} MB</td><td>{data}</td><td>
 <form class="inline" method="POST" action="/apagar" onsubmit="return confirm('Apagar {nome}?')">
 <input type="hidden" name="nome" value="{nome}"><button class="btn btn-apagar">Apagar</button></form>
-<form class="inline" method="POST" action="/restaurar" onsubmit="return confirm('Restaurar {nome}? Isso sobrescreve o volume atual.')">
-<input type="hidden" name="nome" value="{nome}"><button class="btn btn-restaurar">Restaurar</button></form>
 </td></tr>"#,
                     nome = b.nome,
                     mb = b.tamanho_mb,
@@ -832,6 +828,7 @@ Retenção (dias): <input type="number" name="retencao_dias" min="0" value="{ret
 <button class="btn" type="submit">📄 Exportar configuração do Stalwart (mascarada)</button>
 </form>
 <table><tr><th>Arquivo</th><th>Tamanho</th><th>Data</th><th></th></tr>{linhas}</table>
+<p style="color:#fbbf24;font-size:.9rem">Restauração indisponível enquanto os serviços de e-mail estão em uso.</p>
 <p style="color:#64748b;font-size:.8rem;margin-top:1.5rem">Agendamento automático 100% pelo formulário acima (nunca fixo no código). Sem Docker socket: tudo aqui é leitura/escrita de arquivo, nunca root.</p>
 </div>"#,
         checked = checked,
@@ -1159,23 +1156,17 @@ async fn post_restaurar(
     State(state): State<Arc<AppState>>,
     jar: CookieJar,
     Form(form): Form<NomeForm>,
-) -> Redirect {
-    if sessao_valida(&state, &jar).is_none() || volume_do_nome(&form.nome).is_none() {
-        return Redirect::to("/login");
+) -> Response {
+    if sessao_valida(&state, &jar).is_none() {
+        return Redirect::to("/login").into_response();
     }
-    let Some(vol) = volume_do_nome(&form.nome) else {
-        return Redirect::to("/");
-    };
-    let caminho = state.backup_dir.join(&form.nome);
-    let destino = state.volumes_root.join(vol);
-    if fs::symlink_metadata(&caminho).is_ok_and(|meta| meta.file_type().is_file()) && destino.is_dir() {
-        if let Ok(arquivo) = fs::File::open(&caminho) {
-            let dec = GzDecoder::new(arquivo);
-            let mut archive = Archive::new(dec);
-            let _ = archive.unpack(&destino);
-        }
+    if volume_do_nome(&form.nome).is_none() {
+        return (StatusCode::BAD_REQUEST, "Nome de backup inválido.").into_response();
     }
-    Redirect::to("/")
+    (
+        StatusCode::CONFLICT,
+        "Restauração de volume em uso bloqueada; requer parada coordenada dos serviços.",
+    ).into_response()
 }
 
 #[tokio::main]
@@ -1241,6 +1232,7 @@ async fn main() {
 mod tests {
     use super::*;
     use axum::http::StatusCode;
+    use flate2::read::GzDecoder;
     use std::io::Read;
 
     struct TestDir(PathBuf);
@@ -1315,6 +1307,36 @@ mod tests {
             assert!(!archive_bytes.is_empty());
         }
         assert_eq!(fs::read_dir(&state.backup_dir).unwrap().count(), VOLUMES.len() + 1);
+    }
+
+    #[tokio::test]
+    async fn restore_route_refuses_to_overlay_a_live_volume() {
+        let dir = TestDir::new();
+        let backup_dir = dir.0.join("backups");
+        let volumes_root = dir.0.join("volumes");
+        let live_volume = volumes_root.join(VOLUMES[0]);
+        fs::create_dir(&backup_dir).unwrap();
+        fs::create_dir_all(&live_volume).unwrap();
+        fs::write(live_volume.join("current.txt"), b"current data").unwrap();
+        let source = dir.0.join("backup-source.txt");
+        fs::write(&source, b"archived data").unwrap();
+        let name = format!("{}_20260929_123456.tar.gz", VOLUMES[0]);
+        let file = fs::File::create(backup_dir.join(&name)).unwrap();
+        let enc = GzEncoder::new(file, Compression::default());
+        let mut tarball = tar::Builder::new(enc);
+        tarball.append_path_with_name(&source, "archived.txt").unwrap();
+        let enc = tarball.into_inner().unwrap();
+        enc.finish().unwrap();
+
+        let (mut state, jar, _) = state_with_pending(true);
+        let state_mut = Arc::get_mut(&mut state).unwrap();
+        state_mut.backup_dir = backup_dir;
+        state_mut.volumes_root = volumes_root;
+        state_mut.sessions.lock().get_mut("test-session").unwrap().autenticado = true;
+        let response = post_restaurar(State(state), jar, Form(NomeForm { nome: name })).await.into_response();
+        assert_eq!(response.status(), StatusCode::CONFLICT);
+        assert_eq!(fs::read(live_volume.join("current.txt")).unwrap(), b"current data");
+        assert!(!live_volume.join("archived.txt").exists());
     }
 
     fn state_with_pending(verified: bool) -> (Arc<AppState>, CookieJar, String) {
