@@ -6,6 +6,7 @@
 
 use std::collections::HashMap;
 use std::fs;
+use std::io;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -761,10 +762,9 @@ fn listar_backups(dir: &Path) -> Vec<ArquivoBackup> {
     let mut itens = vec![];
     if let Ok(entradas) = fs::read_dir(dir) {
         for e in entradas.flatten() {
-            let path = e.path();
-            if path.is_file() {
+            let nome = e.file_name().to_string_lossy().to_string();
+            if volume_do_nome(&nome).is_some() && e.file_type().is_ok_and(|kind| kind.is_file()) {
                 if let Ok(meta) = e.metadata() {
-                    let nome = e.file_name().to_string_lossy().to_string();
                     let secs = meta
                         .modified()
                         .ok()
@@ -845,14 +845,6 @@ Retenção (dias): <input type="number" name="retencao_dias" min="0" value="{ret
     .into_response()
 }
 
-fn nome_seguro(nome: &str) -> bool {
-    !nome.is_empty()
-        && nome
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-')
-        && !nome.starts_with('.')
-}
-
 #[derive(Deserialize)]
 struct NomeForm {
     nome: String,
@@ -863,9 +855,9 @@ async fn post_apagar(
     jar: CookieJar,
     Form(form): Form<NomeForm>,
 ) -> Redirect {
-    if sessao_valida(&state, &jar).is_some() && nome_seguro(&form.nome) {
+    if sessao_valida(&state, &jar).is_some() && volume_do_nome(&form.nome).is_some() {
         let caminho = state.backup_dir.join(&form.nome);
-        if caminho.is_file() {
+        if fs::symlink_metadata(&caminho).is_ok_and(|meta| meta.file_type().is_file()) {
             let _ = fs::remove_file(caminho);
         }
     }
@@ -873,54 +865,101 @@ async fn post_apagar(
 }
 
 fn volume_do_nome(nome: &str) -> Option<&'static str> {
-    VOLUMES.iter().copied().find(|v| nome.starts_with(v))
+    for vol in VOLUMES {
+        let Some(stamp) = nome.strip_prefix(vol)
+            .and_then(|tail| tail.strip_prefix('_'))
+            .and_then(|tail| tail.strip_suffix(".tar.gz")) else { continue };
+        let Some((date, time)) = stamp.split_once('_') else { continue };
+        if date.len() == 8
+            && (time.len() == 6 || time.len() == 12)
+            && date.bytes().all(|b| b.is_ascii_digit())
+            && time.bytes().all(|b| b.is_ascii_digit())
+        {
+            return Some(vol);
+        }
+    }
+    None
+}
+
+fn criar_backup_volume(state: &AppState, vol: &str, ts: &str) -> io::Result<PathBuf> {
+    let origem = state.volumes_root.join(vol);
+    let destino = state.backup_dir.join(format!("{vol}_{ts}.tar.gz"));
+    let temporario = state.backup_dir.join(format!("{vol}_{ts}.{}.partial", novo_token()));
+    let resultado = (|| {
+        let arquivo = fs::OpenOptions::new().write(true).create_new(true).open(&temporario)?;
+        let enc = GzEncoder::new(arquivo, Compression::default());
+        let mut tarball = tar::Builder::new(enc);
+        tarball.append_dir_all(".", &origem)?;
+        let enc = tarball.into_inner()?;
+        let arquivo = enc.finish()?;
+        arquivo.sync_all()?;
+        fs::hard_link(&temporario, &destino)?;
+        if let Err(error) = fs::remove_file(&temporario) {
+            eprintln!("mailbkp: arquivo final criado, mas temporário não removido {}: {error}", temporario.display());
+        }
+        Ok(destino)
+    })();
+    if resultado.is_err() {
+        let _ = fs::remove_file(&temporario);
+    }
+    resultado
 }
 
 /// Cria o backup dos 5 volumes e aplica a retenção configurada. Usada pelo botão "criar agora" e
 /// pelo agendador automático (mesma rotina, sem docker/root).
-fn executar_backup(state: &AppState, retencao_dias: i64) {
-    let ts = chrono::Utc::now().format("%Y%m%d_%H%M%S").to_string();
-    let _ = fs::create_dir_all(&state.backup_dir);
+fn executar_backup(state: &AppState, retencao_dias: i64) -> io::Result<()> {
+    let ts = chrono::Utc::now().format("%Y%m%d_%H%M%S%6f").to_string();
+    fs::create_dir_all(&state.backup_dir)?;
     for vol in VOLUMES {
         let origem = state.volumes_root.join(vol);
         if !origem.is_dir() {
-            continue;
-        }
-        let destino = state.backup_dir.join(format!("{vol}_{ts}.tar.gz"));
-        if let Ok(arquivo) = fs::File::create(&destino) {
-            let enc = GzEncoder::new(arquivo, Compression::default());
-            let mut tarball = tar::Builder::new(enc);
-            let _ = tarball.append_dir_all(".", &origem);
-            let _ = tarball.finish();
+            return Err(io::Error::new(io::ErrorKind::NotFound, format!("volume ausente: {vol}")));
         }
     }
-    if retencao_dias > 0 {
-        if let Ok(entradas) = fs::read_dir(&state.backup_dir) {
-            let limite = agora().saturating_sub((retencao_dias as u64) * 24 * 3600);
-            for e in entradas.flatten() {
-                if let Ok(meta) = e.metadata() {
-                    let secs = meta
-                        .modified()
-                        .ok()
-                        .and_then(|m| m.duration_since(UNIX_EPOCH).ok())
-                        .map(|d| d.as_secs())
-                        .unwrap_or(u64::MAX);
-                    if secs < limite {
-                        let _ = fs::remove_file(e.path());
+    let mut criados = Vec::new();
+    for vol in VOLUMES {
+        match criar_backup_volume(state, vol, &ts) {
+            Ok(path) => criados.push(path),
+            Err(error) => {
+                for path in criados {
+                    if let Err(cleanup_error) = fs::remove_file(&path) {
+                        eprintln!("mailbkp: falha ao limpar backup incompleto {}: {cleanup_error}", path.display());
                     }
                 }
+                return Err(error);
             }
         }
     }
+    if retencao_dias > 0 {
+        let limite = agora().saturating_sub((retencao_dias as u64).saturating_mul(24 * 3600));
+        for e in fs::read_dir(&state.backup_dir)? {
+            let e = e?;
+            let nome = e.file_name().to_string_lossy().to_string();
+            if volume_do_nome(&nome).is_none() || !e.file_type()?.is_file() {
+                continue;
+            }
+            let secs = e.metadata()?.modified()?
+                .duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(u64::MAX);
+            if secs < limite {
+                fs::remove_file(e.path())?;
+            }
+        }
+    }
+    Ok(())
 }
 
-async fn post_criar(State(state): State<Arc<AppState>>, jar: CookieJar) -> Redirect {
+async fn post_criar(State(state): State<Arc<AppState>>, jar: CookieJar) -> Response {
     if sessao_valida(&state, &jar).is_none() {
-        return Redirect::to("/login");
+        return Redirect::to("/login").into_response();
     }
     let retencao = state.config.lock().retencao_dias;
-    executar_backup(&state, retencao);
-    Redirect::to("/")
+    match executar_backup(&state, retencao) {
+        Ok(()) => Redirect::to("/").into_response(),
+        Err(error) => {
+            eprintln!("mailbkp: falha ao criar backup: {error}");
+            (StatusCode::INTERNAL_SERVER_ERROR, "Falha ao criar backup.").into_response()
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -1103,11 +1142,15 @@ fn spawn_scheduler(state: Arc<AppState>) {
             if !devido {
                 continue;
             }
-            executar_backup(&state, retencao);
-            let mut cfg = state.config.lock();
-            cfg.last_run_at = Some(agora());
-            salvar_config(&state.config_path, &cfg);
-            println!("mailbkp: backup automático criado (agendador)");
+            match executar_backup(&state, retencao) {
+                Ok(()) => {
+                    let mut cfg = state.config.lock();
+                    cfg.last_run_at = Some(agora());
+                    salvar_config(&state.config_path, &cfg);
+                    println!("mailbkp: backup automático criado (agendador)");
+                }
+                Err(error) => eprintln!("mailbkp: falha no backup automático: {error}"),
+            }
         }
     });
 }
@@ -1117,7 +1160,7 @@ async fn post_restaurar(
     jar: CookieJar,
     Form(form): Form<NomeForm>,
 ) -> Redirect {
-    if sessao_valida(&state, &jar).is_none() || !nome_seguro(&form.nome) {
+    if sessao_valida(&state, &jar).is_none() || volume_do_nome(&form.nome).is_none() {
         return Redirect::to("/login");
     }
     let Some(vol) = volume_do_nome(&form.nome) else {
@@ -1125,7 +1168,7 @@ async fn post_restaurar(
     };
     let caminho = state.backup_dir.join(&form.nome);
     let destino = state.volumes_root.join(vol);
-    if caminho.is_file() && destino.is_dir() {
+    if fs::symlink_metadata(&caminho).is_ok_and(|meta| meta.file_type().is_file()) && destino.is_dir() {
         if let Ok(arquivo) = fs::File::open(&caminho) {
             let dec = GzDecoder::new(arquivo);
             let mut archive = Archive::new(dec);
@@ -1198,6 +1241,81 @@ async fn main() {
 mod tests {
     use super::*;
     use axum::http::StatusCode;
+    use std::io::Read;
+
+    struct TestDir(PathBuf);
+
+    impl TestDir {
+        fn new() -> Self {
+            let path = std::env::temp_dir().join(format!("zz-teste-mailbkp-{}", novo_token()));
+            fs::create_dir(&path).unwrap();
+            Self(path)
+        }
+    }
+
+    impl Drop for TestDir {
+        fn drop(&mut self) {
+            fs::remove_dir_all(&self.0).unwrap();
+        }
+    }
+
+    #[test]
+    fn backup_listing_and_volume_selection_reject_unrelated_names() {
+        let dir = TestDir::new();
+        fs::write(dir.0.join("zz-teste-notes.txt"), b"notes").unwrap();
+        fs::write(dir.0.join("safracafe_mail_db_20260929_123456.tar.gz"), b"archive").unwrap();
+        let listed = listar_backups(&dir.0);
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].nome, "safracafe_mail_db_20260929_123456.tar.gz");
+        assert_eq!(volume_do_nome("safracafe_mail_db_20260929_123456.tar.gz"), Some("safracafe_mail_db"));
+        assert_eq!(volume_do_nome("safracafe_mail_db_fake.tar.gz"), None);
+    }
+
+    #[tokio::test]
+    async fn failed_backup_does_not_report_success() {
+        let dir = TestDir::new();
+        let blocked_dir = dir.0.join("backup-dir-is-a-file");
+        fs::write(&blocked_dir, b"not a directory").unwrap();
+        let (mut state, jar, _) = state_with_pending(true);
+        let state_mut = Arc::get_mut(&mut state).unwrap();
+        state_mut.backup_dir = blocked_dir;
+        state_mut.sessions.lock().get_mut("test-session").unwrap().autenticado = true;
+        let response = post_criar(State(state), jar).await.into_response();
+        assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    }
+
+    #[test]
+    fn backup_retention_preserves_unrelated_old_files() {
+        let dir = TestDir::new();
+        let backup_dir = dir.0.join("backups");
+        let volumes_root = dir.0.join("volumes");
+        fs::create_dir(&backup_dir).unwrap();
+        fs::create_dir(&volumes_root).unwrap();
+        for volume in VOLUMES {
+            let source = volumes_root.join(volume);
+            fs::create_dir(&source).unwrap();
+            fs::write(source.join("data.txt"), b"backup content").unwrap();
+        }
+        let unrelated = backup_dir.join("zz-teste-unrelated.txt");
+        let file = fs::File::create(&unrelated).unwrap();
+        file.set_times(fs::FileTimes::new().set_modified(SystemTime::now() - std::time::Duration::from_secs(3 * 24 * 3600))).unwrap();
+        let (mut state, _, _) = state_with_pending(true);
+        let state_mut = Arc::get_mut(&mut state).unwrap();
+        state_mut.backup_dir = backup_dir;
+        state_mut.volumes_root = volumes_root;
+        executar_backup(&state, 1).unwrap();
+        assert!(unrelated.exists());
+        let backups = listar_backups(&state.backup_dir);
+        assert_eq!(backups.len(), VOLUMES.len());
+        for backup in backups {
+            let file = fs::File::open(state.backup_dir.join(backup.nome)).unwrap();
+            let mut decoder = GzDecoder::new(file);
+            let mut archive_bytes = Vec::new();
+            decoder.read_to_end(&mut archive_bytes).unwrap();
+            assert!(!archive_bytes.is_empty());
+        }
+        assert_eq!(fs::read_dir(&state.backup_dir).unwrap().count(), VOLUMES.len() + 1);
+    }
 
     fn state_with_pending(verified: bool) -> (Arc<AppState>, CookieJar, String) {
         let user = "admin@example.test".to_string();
