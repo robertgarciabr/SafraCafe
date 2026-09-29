@@ -6,6 +6,17 @@ use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 
 use crate::models::_entities::{costs, farms, harvests, plots, sales, users};
 
+fn csv_text(value: &str) -> String {
+    let risky = value
+        .trim_start_matches(char::is_whitespace)
+        .chars()
+        .next()
+        .is_some_and(|c| matches!(c, '=' | '+' | '-' | '@' | '＝' | '＋' | '－' | '＠'))
+        || value.starts_with(['\t', '\r', '\n']);
+    let prefix = if risky { "'" } else { "" };
+    format!("\"{}{}\"", prefix, value.replace('"', "\"\""))
+}
+
 async fn get_user_id(ctx: &AppContext, auth: &Session) -> Result<i64> {
     let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
     Ok(user.id)
@@ -72,23 +83,23 @@ pub async fn export_costs_csv(auth: Session, State(ctx): State<AppContext>) -> R
         "id,data,safra,etapa_ciclo,tipo_custo,categoria,valor,fazenda_id,talhao_id,descricao\n",
     );
     for c in user_costs {
-        let desc = c.description.unwrap_or_default().replace(',', ";");
+        let desc = c.description.unwrap_or_default();
         let plot_str = c
             .plot_id
             .map(|p| p.to_string())
             .unwrap_or_else(|| "Geral".to_string());
         csv_content.push_str(&format!(
-            "{},{},{},{},{},{},{:.2},{},{},\"{}\"\n",
+            "{},{},{},{},{},{},{:.2},{},{},{}\n",
             c.id,
             c.date,
-            c.crop_year,
-            c.crop_stage,
-            c.cost_type,
-            c.category,
+            csv_text(&c.crop_year),
+            csv_text(&c.crop_stage),
+            csv_text(&c.cost_type),
+            csv_text(&c.category),
             c.amount,
             c.farm_id,
             plot_str,
-            desc
+            csv_text(&desc)
         ));
     }
 
@@ -199,7 +210,7 @@ pub async fn export_harvests_csv(
             .unwrap_or_else(|| "-".to_string());
         csv_content.push_str(&format!(
             "{},{},{},{},{},{},{}\n",
-            h.id, h.year, h.plot_id, bags, h_type, start, end
+            h.id, h.year, h.plot_id, bags, csv_text(&h_type), start, end
         ));
     }
 

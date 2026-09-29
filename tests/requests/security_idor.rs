@@ -1018,6 +1018,40 @@ async fn test_csv_reports_export_with_idor_isolation() {
 
 #[tokio::test]
 #[serial_test::serial]
+async fn csv_export_keeps_untrusted_text_in_one_cell_without_formula_prefix() {
+    request::<App, _, _>(|req, ctx| async move {
+        let (_user, token) = create_and_login_user(&req, &ctx, "csv-safe@test.com").await;
+        let farm = req.post("/farms/api/farms")
+            .add_header(prepare_data::auth_header(&token).0, prepare_data::auth_header(&token).1)
+            .json(&json!({"name": "Fazenda CSV", "municipality": "Castelo", "total_area": 5.0}))
+            .await;
+        assert_eq!(farm.status_code(), 200);
+        let farm: serde_json::Value = serde_json::from_str(&farm.text()).unwrap();
+        let cost = req.post("/costs/api/costs")
+            .add_header(prepare_data::auth_header(&token).0, prepare_data::auth_header(&token).1)
+            .json(&json!({
+                "category": "=1+1",
+                "amount": 10.0,
+                "date": "2026-09-29",
+                "farm_id": farm["id"],
+                "plot_id": null,
+                "description": "texto\"\n=2+2"
+            }))
+            .await;
+        assert_eq!(cost.status_code(), 200, "{}", cost.text());
+        let export = req.get("/api/reports/costs.csv")
+            .add_header(prepare_data::auth_header(&token).0, prepare_data::auth_header(&token).1)
+            .await;
+        assert_eq!(export.status_code(), 200);
+        let body = export.text();
+        assert!(body.contains("\"'=1+1\""), "{body}");
+        assert!(body.contains("\"texto\"\"\n=2+2\""), "{body}");
+        assert_eq!(body.matches("=2+2").count(), 1);
+    }).await;
+}
+
+#[tokio::test]
+#[serial_test::serial]
 async fn test_harvester_and_picking_with_idor_protection() {
     request::<App, _, _>(|req, ctx| async move {
         let (_user_a, token_a) = create_and_login_user(&req, &ctx, "panha_a@test.com").await;
