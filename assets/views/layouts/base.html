@@ -344,18 +344,28 @@
 
   window.OfflineSync = {
     syncing: false,
+    ownerPid() {
+      const token = localStorage.getItem('auth_token') || document.cookie.split('; ').find(row => row.startsWith('auth_token='))?.split('=')[1];
+      try {
+        const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+        return typeof payload.pid === 'string' && /^[0-9a-f-]{36}$/i.test(payload.pid) ? payload.pid : null;
+      } catch (_) {
+        return null;
+      }
+    },
     saveRecord(type, data) {
       const records = JSON.parse(localStorage.getItem('offline_records') || '[]');
-      records.push({ id: crypto.randomUUID(), type, data, ts: new Date().toISOString() });
+      records.push({ id: crypto.randomUUID(), owner_pid: this.ownerPid(), type, data, ts: new Date().toISOString() });
       localStorage.setItem('offline_records', JSON.stringify(records));
-      alert('Você está offline. Registro salvo localmente. Sincronização automática quando conectar.');
+      alert('Você está offline. Registro salvo localmente. Sincronização automática quando conectar na mesma conta.');
     },
     async sync() {
       if(this.syncing || !navigator.onLine) return;
       this.syncing = true;
       try {
         const token = localStorage.getItem('auth_token') || document.cookie.split('; ').find(row => row.startsWith('auth_token='))?.split('=')[1];
-        if(!token) return;
+        const ownerPid = this.ownerPid();
+        if(!token || !ownerPid) return;
         while (true) {
           const records = JSON.parse(localStorage.getItem('offline_records') || '[]');
           if (records.length === 0) break;
@@ -369,7 +379,8 @@
             seenIds.add(record.id);
           });
           if (migrated) localStorage.setItem('offline_records', JSON.stringify(records));
-          const batch = records.slice(0, 100);
+          const batch = records.filter(record => record.owner_pid === ownerPid).slice(0, 100);
+          if (batch.length === 0) break;
           const res = await fetch('/api/sync', {
             method: 'POST',
             headers: {
