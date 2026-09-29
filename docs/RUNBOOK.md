@@ -162,9 +162,10 @@ Comandos: `cargo loco start|doctor|routes`, `cargo loco db migrate`, `cargo loco
 
 ## 10. Lições técnicas do agente (sem ordem do usuário)
 Regras que o agente escreveu, movidas do AGENTS.md em 2026-09-25. Valem como conhecimento de infra (ler este arquivo antes de qualquer ação de infra é obrigatório).
+- **Teste de erro SQL no SeaORM**: `DatabaseConnection::default()` cria conexão desconectada, mas a busca de entidade entra em panic ao pedir o backend; usar SQLite em memória sem a tabela para obter erro de consulta.
 - **Diff de segredo versionado**: ao substituir um valor literal, conferir só nomes/estatísticas ou igualdade sem imprimir o diff; remover o valor da versão atual não o remove do histórico Git.
 - **Teste da fila offline por conta**: registros simulados adicionados durante o envio precisam de `owner_pid`; sem ele, ficam preservados como dados sem dono e não são sincronizados.
-- **Testes locais longos no Codex**: a sessão de terminal pode sumir entre turnos; gravar a saída em log fora do repositório para recuperar o resultado antes de afirmá-lo.
+- **Testes locais longos no Codex**: a sessão de terminal pode sumir entre turnos; gravar a saída em log fora do repositório para recuperar o resultado antes de afirmá-lo. Não usar `pgrep -fl rustc`: imprime argumentos enormes; ler o log ou usar `pgrep -q`.
 - **Testes `mailbkp` com `totp-rs 6`**: `generate_current()` retorna `Token` (converter com `.to_string()` para formulário); segredo fixo de 80 bits falha com `SecretTooShort`, usar `Secret::generate().to_base32()` na fixture.
 - **Foco no código 2FA (Edge macOS) RESOLVIDO 27/09: era bug do macOS**: 2 fixes no app não resolveram; causa real "Phantom Focus" (Sequoia), fix desligando Full Keyboard Access (Acessibilidade → Teclado, confirmado). Nada no código foi a causa.
 - **WSL/Docker Desktop suspende entre chamadas `wsl.exe` separadas, matando containers**: usar `sleep N` em `run_in_background` segurando a distro; encerrar ao terminar.
