@@ -6,7 +6,7 @@ use safracafe::models::deleted_accounts::{prune, recent, record, RETENTION_DAYS}
 use uuid::Uuid;
 
 fn temp_file() -> std::path::PathBuf {
-    std::env::temp_dir().join(format!("zz-deleted-model-{}.log", Uuid::new_v4()))
+    std::env::temp_dir().join(format!("zz-teste-deleted-model-{}.log", Uuid::new_v4()))
 }
 
 #[test]
@@ -44,7 +44,7 @@ fn recent_and_prune_respect_the_retention_window() {
     let now = Utc::now();
     record(&path, &old, now - Duration::days(RETENTION_DAYS + 1)).unwrap();
     record(&path, &fresh, now - Duration::days(RETENTION_DAYS - 1)).unwrap();
-    // linha ilegível também é descartada
+    // uma linha ilegível impede limpeza silenciosa do registro
     std::fs::write(
         &path,
         format!(
@@ -54,11 +54,43 @@ fn recent_and_prune_respect_the_retention_window() {
     )
     .unwrap();
 
+    assert!(recent(&path, now, RETENTION_DAYS).is_err());
+    assert!(prune(&path, now, RETENTION_DAYS).is_err());
+    assert!(std::fs::read_to_string(&path).unwrap().contains(&fresh.to_string()));
+    let valid = std::fs::read_to_string(&path).unwrap().replace("lixo sem tabulacao\n", "");
+    std::fs::write(&path, valid).unwrap();
     assert_eq!(recent(&path, now, RETENTION_DAYS).unwrap(), vec![fresh]);
-    assert_eq!(prune(&path, now, RETENTION_DAYS).unwrap(), 2);
+    assert_eq!(prune(&path, now, RETENTION_DAYS).unwrap(), 1);
 
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(text.contains(&fresh.to_string()));
     assert!(!text.contains(&old.to_string()));
+    let _ = std::fs::remove_file(&path);
+}
+
+#[test]
+fn concurrent_record_and_prune_keep_every_recent_deletion() {
+    let path = temp_file();
+    let now = Utc::now();
+    let ids: Vec<Uuid> = (0..40).map(|_| Uuid::new_v4()).collect();
+    std::thread::scope(|scope| {
+        let writer = scope.spawn(|| {
+            for pid in &ids {
+                record(&path, pid, now).unwrap();
+            }
+        });
+        let cleaner = scope.spawn(|| {
+            for _ in 0..12 {
+                prune(&path, now, RETENTION_DAYS).unwrap();
+            }
+        });
+        writer.join().unwrap();
+        cleaner.join().unwrap();
+    });
+    let found = recent(&path, now, RETENTION_DAYS).unwrap();
+    assert_eq!(found.len(), ids.len());
+    for pid in &ids {
+        assert!(found.contains(pid));
+    }
     let _ = std::fs::remove_file(&path);
 }

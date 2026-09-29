@@ -11,7 +11,10 @@ use std::{
 };
 
 use chrono::{DateTime, Duration, Utc};
+use parking_lot::Mutex;
 use uuid::Uuid;
+
+static FILE_LOCK: Mutex<()> = Mutex::new(());
 
 /// Prazo (dias) igual à retenção dos backups do banco.
 pub const RETENTION_DAYS: i64 = 14;
@@ -31,15 +34,23 @@ pub fn default_path() -> PathBuf {
 ///
 /// When the file cannot be created or written
 pub fn record(path: &Path, pid: &Uuid, now: DateTime<Utc>) -> io::Result<()> {
+    let _guard = FILE_LOCK.lock();
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
     }
+    let existed = path.exists();
     let mut f = fs::OpenOptions::new()
         .create(true)
         .append(true)
         .open(path)?;
     f.write_all(format!("{pid}\t{}\n", now.to_rfc3339()).as_bytes())?;
-    f.sync_all()
+    f.sync_all()?;
+    if !existed {
+        if let Some(dir) = path.parent() {
+            fs::File::open(dir)?.sync_all()?;
+        }
+    }
+    Ok(())
 }
 
 /// Grava agora, no caminho padrão. A exclusão só pode começar se a gravação durável passar.
@@ -56,9 +67,21 @@ fn parse(line: &str) -> Option<(Uuid, DateTime<Utc>)> {
     Some((pid, when))
 }
 
+fn parse_lines(text: &str) -> io::Result<Vec<(Uuid, DateTime<Utc>)>> {
+    text.lines()
+        .enumerate()
+        .map(|(index, line)| {
+            parse(line).ok_or_else(|| {
+                io::Error::new(io::ErrorKind::InvalidData, format!("linha {} inválida no registro de exclusões", index + 1))
+            })
+        })
+        .collect()
+}
+
 fn read_lines(path: &Path) -> io::Result<Vec<(Uuid, DateTime<Utc>)>> {
+    let _guard = FILE_LOCK.lock();
     match fs::read_to_string(path) {
-        Ok(text) => Ok(text.lines().filter_map(parse).collect()),
+        Ok(text) => parse_lines(&text),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
         Err(e) => Err(e),
     }
@@ -78,28 +101,41 @@ pub fn recent(path: &Path, now: DateTime<Utc>, days: i64) -> io::Result<Vec<Uuid
         .collect())
 }
 
-/// Descarta as linhas fora do prazo (e as ilegíveis). Devolve quantas saíram.
+/// Descarta as linhas fora do prazo. Linhas ilegíveis impedem a limpeza.
 ///
 /// # Errors
 ///
 /// When the file cannot be read or rewritten
 pub fn prune(path: &Path, now: DateTime<Utc>, days: i64) -> io::Result<usize> {
+    let _guard = FILE_LOCK.lock();
     let text = match fs::read_to_string(path) {
         Ok(t) => t,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(0),
         Err(e) => return Err(e),
     };
     let limit = now - Duration::days(days);
-    let total = text.lines().filter(|l| !l.trim().is_empty()).count();
-    let kept: Vec<String> = text
-        .lines()
-        .filter_map(parse)
+    let entries = parse_lines(&text)?;
+    let total = entries.len();
+    let kept: Vec<String> = entries
+        .into_iter()
         .filter(|(_, when)| *when >= limit)
         .map(|(pid, when)| format!("{pid}\t{}\n", when.to_rfc3339()))
         .collect();
-    let tmp = path.with_extension("tmp");
-    fs::write(&tmp, kept.concat())?;
-    fs::rename(&tmp, path)?;
+    let tmp = path.with_extension(format!("tmp-{}", Uuid::new_v4()));
+    let result = (|| {
+        let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&tmp)?;
+        file.write_all(kept.concat().as_bytes())?;
+        file.sync_all()?;
+        fs::rename(&tmp, path)?;
+        if let Some(dir) = path.parent() {
+            fs::File::open(dir)?.sync_all()?;
+        }
+        Ok::<(), io::Error>(())
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    result?;
     Ok(total - kept.len())
 }
 
@@ -118,8 +154,10 @@ pub async fn reapply_all(db: &sea_orm::DatabaseConnection) -> loco_rs::Result<(u
 
     let mut removed = 0_u64;
     for pid in &pids {
-        let Ok(user) = users::Model::find_by_pid(db, &pid.to_string()).await else {
-            continue; // já não existe: nada a fazer
+        let user = match users::Model::find_by_pid(db, &pid.to_string()).await {
+            Ok(user) => user,
+            Err(loco_rs::model::ModelError::EntityNotFound) => continue,
+            Err(err) => return Err(err.into()),
         };
         if user.is_master() {
             tracing::warn!(user_id = user.id, "Conta mestre ignorada na reaplicação");

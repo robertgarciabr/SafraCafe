@@ -128,3 +128,19 @@ async fn reapply_never_deletes_the_master_account() {
         .is_some());
     let _ = std::fs::remove_file(&path);
 }
+
+#[tokio::test]
+#[serial]
+async fn reapply_stops_on_database_error_without_pruning_the_record() {
+    let path = std::env::temp_dir().join(format!("zz-teste-deleted-db-error-{}.log", Uuid::new_v4()));
+    std::env::set_var("DELETED_PIDS_FILE", &path);
+    let pid = Uuid::new_v4();
+    record(&path, &pid, Utc::now()).unwrap();
+    let db = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
+    let result = safracafe::models::deleted_accounts::reapply_all(&db).await;
+    let preserved = std::fs::read_to_string(&path).unwrap().contains(&pid.to_string());
+    let _ = std::fs::remove_file(&path);
+    std::env::remove_var("DELETED_PIDS_FILE");
+    assert!(result.is_err());
+    assert!(preserved);
+}
