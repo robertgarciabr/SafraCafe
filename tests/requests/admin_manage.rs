@@ -182,3 +182,37 @@ async fn the_panel_pages_show_the_delete_and_clear_buttons() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial_test::serial]
+async fn admin_user_views_keep_each_users_farms_in_database_order() {
+    request::<App, _, _>(|req, ctx| async move {
+        let producer = prepare_data::init_user_login(&req, &ctx).await.user;
+        let (admin, cookie) = master(&req, &ctx).await;
+        for (owner, name, area) in [
+            (producer.id, "Fazenda Um", 2.5),
+            (admin.id, "Fazenda Admin", 7.0),
+            (producer.id, "Fazenda Dois", 3.0),
+        ] {
+            farms::ActiveModel {
+                name: Set(name.into()),
+                municipality: Set("Castelo".into()),
+                total_area: Set(area),
+                user_id: Set(owner),
+                created_at: Set(chrono::Utc::now().into()),
+                updated_at: Set(chrono::Utc::now().into()),
+                ..Default::default()
+            }
+            .insert(&ctx.db)
+            .await
+            .unwrap();
+        }
+
+        let response = req.get("/coffee/users").add_header(header::COOKIE, cookie).await;
+        assert_eq!(response.status_code().as_u16(), 200);
+        let html = response.text();
+        assert!(html.contains("Fazenda Um (Castelo), Fazenda Dois (Castelo) (5.5 ha)"));
+        assert!(html.contains("Fazenda Admin (Castelo) (7.0 ha)"));
+    })
+    .await;
+}
