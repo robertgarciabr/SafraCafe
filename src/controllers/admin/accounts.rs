@@ -1,6 +1,8 @@
 //! Usuários do painel: lista com busca e filtro, e todas as ações sobre um usuário (aprovar, recusar, suspender,
 //! reativar, desbloquear, trocar plano, redefinir senha e excluir), cada uma registrada na trilha de auditoria.
 
+use std::collections::HashMap;
+
 use axum::{
     extract::{Form, Path, Query, State},
     response::{IntoResponse, Redirect, Response},
@@ -58,6 +60,10 @@ pub async fn build_views(ctx: &AppContext) -> Result<Vec<AdminUserView>> {
         .all(&ctx.db)
         .await?;
     let all_farms = farms::Entity::find().all(&ctx.db).await?;
+    let mut farms_by_user: HashMap<i64, Vec<&farms::Model>> = HashMap::new();
+    for farm in &all_farms {
+        farms_by_user.entry(farm.user_id).or_default().push(farm);
+    }
     let now = chrono::Utc::now();
     let br = chrono::FixedOffset::west_opt(3 * 3600).expect("UTC-3 válido");
     let fmt = |d: &sea_orm::prelude::DateTimeWithTimeZone| d.with_timezone(&br).format("%d/%m/%Y %H:%M").to_string();
@@ -73,7 +79,7 @@ pub async fn build_views(ctx: &AppContext) -> Result<Vec<AdminUserView>> {
             } else {
                 ("suspended", "Suspenso")
             };
-            let mine: Vec<_> = all_farms.iter().filter(|f| f.user_id == u.id).collect();
+            let mine = farms_by_user.get(&u.id).map(Vec::as_slice).unwrap_or(&[]);
             let farms_summary = if mine.is_empty() {
                 "Sem fazenda".to_string()
             } else {
