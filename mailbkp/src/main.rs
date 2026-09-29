@@ -13,7 +13,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::{
     extract::{Form, State},
-
+    http::StatusCode,
     response::{Html, IntoResponse, Redirect, Response},
     routing::{get, post},
     Router,
@@ -32,6 +32,8 @@ use totp_rs::{Algorithm, Builder, Secret};
 const IDLE_TIMEOUT_SECS: u64 = 1800; // 30 min, igual ao painel admin do SaaS
 const PENDING_2FA_WINDOW_SECS: u64 = 120;
 const SESSION_MAX_SECS: u64 = 8 * 3600;
+const TOTP_MAX_FAILURES: u8 = 5;
+const TOTP_LOCK_SECS: u64 = 15 * 60;
 const VOLUMES: [&str; 5] = [
     "safracafe_mail_db",
     "safracafe_mail_config",
@@ -57,9 +59,17 @@ struct Session {
     pending_since: u64,
 }
 
+#[derive(Default)]
+struct TotpAttempts {
+    failures: u8,
+    first_failure_at: u64,
+    blocked_until: u64,
+}
+
 struct AppState {
     totp: Mutex<TotpStore>,
     sessions: Mutex<HashMap<String, Session>>,
+    totp_attempts: Mutex<TotpAttempts>,
     totp_path: PathBuf,
     backup_dir: PathBuf,
     volumes_root: PathBuf,
@@ -117,16 +127,24 @@ impl BackupSettings {
             if horas <= 0 {
                 return false;
             }
-            return self.last_run_at.is_none_or(|u| agora_ts.saturating_sub(u) >= (horas as u64) * 3600);
+            return self
+                .last_run_at
+                .is_none_or(|u| agora_ts.saturating_sub(u) >= (horas as u64) * 3600);
         }
         if let Some(hhmm) = &self.horario {
             let partes: Vec<&str> = hhmm.trim().split(':').collect();
-            let (Some(h), Some(m)) = (partes.first().and_then(|s| s.parse::<u32>().ok()), partes.get(1).and_then(|s| s.parse::<u32>().ok())) else {
+            let (Some(h), Some(m)) = (
+                partes.first().and_then(|s| s.parse::<u32>().ok()),
+                partes.get(1).and_then(|s| s.parse::<u32>().ok()),
+            ) else {
                 return false;
             };
-            let agora_br = chrono::Utc::now().with_timezone(&chrono::FixedOffset::west_opt(3 * 3600).unwrap());
+            let agora_br =
+                chrono::Utc::now().with_timezone(&chrono::FixedOffset::west_opt(3 * 3600).unwrap());
             let alvo_hoje = agora_br.date_naive().and_hms_opt(h, m, 0);
-            let Some(alvo_hoje) = alvo_hoje else { return false };
+            let Some(alvo_hoje) = alvo_hoje else {
+                return false;
+            };
             let ja_passou = agora_br.naive_local().time() >= alvo_hoje.time();
             if !ja_passou {
                 return false;
@@ -156,12 +174,17 @@ fn salvar_config(path: &Path, cfg: &BackupSettings) {
 }
 
 fn agora() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs()
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
 }
 
 fn novo_token() -> String {
     let mut rng = rand::thread_rng();
-    (0..32).map(|_| format!("{:x}", rng.gen_range(0..16))).collect()
+    (0..32)
+        .map(|_| format!("{:x}", rng.gen_range(0..16)))
+        .collect()
 }
 
 fn session_cookie(token: String) -> Cookie<'static> {
@@ -171,6 +194,83 @@ fn session_cookie(token: String) -> Cookie<'static> {
         .http_only(true)
         .same_site(SameSite::Strict)
         .build()
+}
+
+fn totp_blocked(state: &AppState) -> bool {
+    let now = agora();
+    let mut attempts = state.totp_attempts.lock();
+    if attempts.blocked_until > now {
+        return true;
+    }
+    if attempts.blocked_until != 0
+        || (attempts.first_failure_at != 0
+            && now.saturating_sub(attempts.first_failure_at) > TOTP_LOCK_SECS)
+    {
+        *attempts = TotpAttempts::default();
+    }
+    false
+}
+
+enum TotpCheck {
+    Valid,
+    Invalid,
+    Blocked,
+}
+
+fn check_totp_code(state: &AppState, user: &str, secret: &str, code: &str) -> TotpCheck {
+    let now = agora();
+    let mut attempts = state.totp_attempts.lock();
+    if attempts.blocked_until > now {
+        return TotpCheck::Blocked;
+    }
+    if attempts.blocked_until != 0
+        || (attempts.first_failure_at != 0
+            && now.saturating_sub(attempts.first_failure_at) > TOTP_LOCK_SECS)
+    {
+        *attempts = TotpAttempts::default();
+    }
+    if montar_totp(secret, user)
+        .ok()
+        .is_some_and(|totp| totp.check_current(code.trim()).is_some())
+    {
+        *attempts = TotpAttempts::default();
+        return TotpCheck::Valid;
+    }
+    if attempts.first_failure_at == 0
+        || now.saturating_sub(attempts.first_failure_at) > TOTP_LOCK_SECS
+    {
+        *attempts = TotpAttempts {
+            first_failure_at: now,
+            ..Default::default()
+        };
+    }
+    attempts.failures = attempts.failures.saturating_add(1);
+    if attempts.failures >= TOTP_MAX_FAILURES {
+        attempts.blocked_until = now + TOTP_LOCK_SECS;
+        eprintln!(
+            "mailbkp: 2FA bloqueado temporariamente para {user} após {} falhas",
+            attempts.failures
+        );
+        TotpCheck::Blocked
+    } else {
+        eprintln!(
+            "mailbkp: 2FA inválido para {user}; tentativa {}",
+            attempts.failures
+        );
+        TotpCheck::Invalid
+    }
+}
+
+fn totp_limit_response() -> Response {
+    (
+        StatusCode::TOO_MANY_REQUESTS,
+        html_base(
+            r#"<div class="card"><h2>🔐 Acesso temporariamente bloqueado</h2>
+<p class="erro">Muitas tentativas de código. Tente novamente em 15 minutos.</p>
+<a href="/login" class="btn">Voltar</a></div>"#,
+        ),
+    )
+        .into_response()
 }
 
 fn carregar_totp(path: &Path) -> HashMap<String, TotpRecord> {
@@ -236,7 +336,14 @@ fn imap_login_valido(host: &str, port: u16, user: &str, senha: &str) -> bool {
 }
 
 const SEGREDO_KEYS: [&str; 9] = [
-    "secret", "password", "passwd", "token", "apikey", "api_key", "privatekey", "private_key",
+    "secret",
+    "password",
+    "passwd",
+    "token",
+    "apikey",
+    "api_key",
+    "privatekey",
+    "private_key",
     "authorization",
 ];
 
@@ -266,7 +373,12 @@ fn mascarar(v: &mut serde_json::Value) {
 /// mascarados (`***`). Chama `https://stalwart:443` direto (mailbkp já está na rede `mailnet`; o host da
 /// VM não estava, por isso o script antigo precisava de `docker exec`). A senha só é usada nesta chamada,
 /// nunca é salva. Referência de leitura; a restauração real continua sendo o backup dos volumes.
-fn exportar_config_stalwart(host: &str, user: &str, senha: &str, destino: &Path) -> Result<(usize, usize), String> {
+fn exportar_config_stalwart(
+    host: &str,
+    user: &str,
+    senha: &str,
+    destino: &Path,
+) -> Result<(usize, usize), String> {
     let auth = format!(
         "Basic {}",
         base64::engine::general_purpose::STANDARD.encode(format!("{user}:{senha}"))
@@ -276,7 +388,9 @@ fn exportar_config_stalwart(host: &str, user: &str, senha: &str, destino: &Path)
         .danger_accept_invalid_hostnames(true)
         .build()
         .map_err(|e| format!("TLS: {e}"))?;
-    let agent = ureq::AgentBuilder::new().tls_connector(std::sync::Arc::new(tls)).build();
+    let agent = ureq::AgentBuilder::new()
+        .tls_connector(std::sync::Arc::new(tls))
+        .build();
     let base = format!("https://{host}:443");
 
     let schema: serde_json::Value = agent
@@ -287,7 +401,10 @@ fn exportar_config_stalwart(host: &str, user: &str, senha: &str, destino: &Path)
         .into_json()
         .map_err(|e| format!("JSON /api/schema: {e}"))?;
 
-    let objetos = schema.get("objects").and_then(|o| o.as_object()).ok_or("schema sem 'objects'")?;
+    let objetos = schema
+        .get("objects")
+        .and_then(|o| o.as_object())
+        .ok_or("schema sem 'objects'")?;
     let mut nomes: Vec<(String, bool)> = objetos
         .iter()
         .filter_map(|(n, o)| {
@@ -306,7 +423,11 @@ fn exportar_config_stalwart(host: &str, user: &str, senha: &str, destino: &Path)
         let calls: Vec<serde_json::Value> = chunk
             .iter()
             .map(|(n, singleton)| {
-                let ids = if *singleton { serde_json::json!(["singleton"]) } else { serde_json::Value::Null };
+                let ids = if *singleton {
+                    serde_json::json!(["singleton"])
+                } else {
+                    serde_json::Value::Null
+                };
                 serde_json::json!([format!("{n}/get"), {"accountId": "b", "ids": ids}, n])
             })
             .collect();
@@ -321,12 +442,25 @@ fn exportar_config_stalwart(host: &str, user: &str, senha: &str, destino: &Path)
             .map_err(|e| format!("POST /jmap/: {e}"))?
             .into_json()
             .map_err(|e| format!("JSON /jmap/: {e}"))?;
-        let respostas = resp.get("methodResponses").and_then(|r| r.as_array()).ok_or("jmap sem methodResponses")?;
+        let respostas = resp
+            .get("methodResponses")
+            .and_then(|r| r.as_array())
+            .ok_or("jmap sem methodResponses")?;
         for ((nome, _), r) in chunk.iter().zip(respostas.iter()) {
             if r.get(0).and_then(|t| t.as_str()) == Some("error") {
-                erros.insert(nome.clone(), r.get(1).and_then(|e| e.get("type")).cloned().unwrap_or_default());
+                erros.insert(
+                    nome.clone(),
+                    r.get(1)
+                        .and_then(|e| e.get("type"))
+                        .cloned()
+                        .unwrap_or_default(),
+                );
             } else {
-                let mut lista = r.get(1).and_then(|a| a.get("list")).cloned().unwrap_or(serde_json::json!([]));
+                let mut lista = r
+                    .get(1)
+                    .and_then(|a| a.get("list"))
+                    .cloned()
+                    .unwrap_or(serde_json::json!([]));
                 mascarar(&mut lista);
                 resultado.insert(nome.clone(), lista);
             }
@@ -429,6 +563,9 @@ async fn post_login(
             .into_response(),
         );
     }
+    if totp_blocked(&state) {
+        return (jar, totp_limit_response());
+    }
     let token = novo_token();
     {
         let mut sessions = state.sessions.lock();
@@ -448,7 +585,11 @@ async fn post_login(
         totp.0.get(&user).map(|r| r.verified).unwrap_or(false)
     };
     let jar = jar.add(session_cookie(token));
-    let destino = if ja_verificado { "/verify-2fa" } else { "/setup-2fa" };
+    let destino = if ja_verificado {
+        "/verify-2fa"
+    } else {
+        "/setup-2fa"
+    };
     (jar, Redirect::to(destino).into_response())
 }
 
@@ -519,17 +660,18 @@ async fn post_setup_2fa(
     };
     let secret_base32 = {
         let totp = state.totp.lock();
-        totp.0.get(&user).filter(|r| !r.verified).map(|r| r.secret_base32.clone())
+        totp.0
+            .get(&user)
+            .filter(|r| !r.verified)
+            .map(|r| r.secret_base32.clone())
     };
     let Some(secret_base32) = secret_base32 else {
         return Redirect::to("/verify-2fa").into_response();
     };
-    let ok = montar_totp(&secret_base32, &user)
-        .ok()
-        .map(|t| t.check_current(form.codigo.trim()).is_some())
-        .unwrap_or(false);
-    if !ok {
-        return Redirect::to("/setup-2fa").into_response();
+    match check_totp_code(&state, &user, &secret_base32, &form.codigo) {
+        TotpCheck::Valid => {}
+        TotpCheck::Invalid => return Redirect::to("/setup-2fa").into_response(),
+        TotpCheck::Blocked => return totp_limit_response(),
     }
     {
         let mut totp = state.totp.lock();
@@ -576,14 +718,18 @@ async fn post_verify_2fa(
     };
     let secret_base32 = {
         let totp = state.totp.lock();
-        totp.0.get(&user).filter(|r| r.verified).map(|r| r.secret_base32.clone())
+        totp.0
+            .get(&user)
+            .filter(|r| r.verified)
+            .map(|r| r.secret_base32.clone())
     };
-    let ok = secret_base32
-        .and_then(|s| montar_totp(&s, &user).ok())
-        .map(|t| t.check_current(form.codigo.trim()).is_some())
-        .unwrap_or(false);
-    if !ok {
-        return Redirect::to("/verify-2fa").into_response();
+    let Some(secret_base32) = secret_base32 else {
+        return Redirect::to("/setup-2fa").into_response();
+    };
+    match check_totp_code(&state, &user, &secret_base32, &form.codigo) {
+        TotpCheck::Valid => {}
+        TotpCheck::Invalid => return Redirect::to("/verify-2fa").into_response(),
+        TotpCheck::Blocked => return totp_limit_response(),
     }
     let mut sessions = state.sessions.lock();
     if let Some(s) = sessions.get_mut(&token) {
@@ -599,7 +745,10 @@ async fn post_logout(State(state): State<Arc<AppState>>, jar: CookieJar) -> (Coo
     if let Some(c) = jar.get("mailbkp_session") {
         state.sessions.lock().remove(c.value());
     }
-    (jar.remove(session_cookie(String::new())), Redirect::to("/login"))
+    (
+        jar.remove(session_cookie(String::new())),
+        Redirect::to("/login"),
+    )
 }
 
 struct ArquivoBackup {
@@ -698,7 +847,9 @@ Retenção (dias): <input type="number" name="retencao_dias" min="0" value="{ret
 
 fn nome_seguro(nome: &str) -> bool {
     !nome.is_empty()
-        && nome.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-')
+        && nome
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-')
         && !nome.starts_with('.')
 }
 
@@ -799,7 +950,12 @@ async fn post_exportar_config(
     if sessao_valida(&state, &jar).is_none() {
         return Redirect::to("/login");
     }
-    if !imap_login_valido(&state.imap_host, state.imap_port, &state.allowed_user, &form.senha) {
+    if !imap_login_valido(
+        &state.imap_host,
+        state.imap_port,
+        &state.allowed_user,
+        &form.senha,
+    ) {
         eprintln!("mailbkp: exportar config recusado, senha não confere");
         return Redirect::to("/");
     }
@@ -811,14 +967,22 @@ async fn post_exportar_config(
     let ts = chrono::Utc::now().format("%Y%m%d-%H%M%S").to_string();
     let destino = dir.join(format!("stalwart-config-{ts}.json.gz"));
     match exportar_config_stalwart(&state.imap_host, &state.allowed_user, &form.senha, &destino) {
-        Ok((ok, falhas)) => println!("mailbkp: export config: {ok} tipos lidos, {falhas} sem acesso -> {}", destino.display()),
+        Ok((ok, falhas)) => println!(
+            "mailbkp: export config: {ok} tipos lidos, {falhas} sem acesso -> {}",
+            destino.display()
+        ),
         Err(e) => eprintln!("mailbkp: export config falhou: {e}"),
     }
     if let Ok(entradas) = fs::read_dir(&dir) {
         let limite = agora().saturating_sub(14 * 24 * 3600);
         for e in entradas.flatten() {
             if let Ok(meta) = e.metadata() {
-                let secs = meta.modified().ok().and_then(|m| m.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(u64::MAX);
+                let secs = meta
+                    .modified()
+                    .ok()
+                    .and_then(|m| m.duration_since(UNIX_EPOCH).ok())
+                    .map(|d| d.as_secs())
+                    .unwrap_or(u64::MAX);
                 if secs < limite {
                     let _ = fs::remove_file(e.path());
                 }
@@ -836,7 +1000,12 @@ async fn post_config(
     if sessao_valida(&state, &jar).is_none() {
         return Redirect::to("/login");
     }
-    let intervalo = form.intervalo_horas.trim().parse::<i64>().ok().filter(|h| *h > 0);
+    let intervalo = form
+        .intervalo_horas
+        .trim()
+        .parse::<i64>()
+        .ok()
+        .filter(|h| *h > 0);
     let horario = if intervalo.is_some() {
         None
     } else {
@@ -869,7 +1038,9 @@ async fn get_qa_relay_count(
     axum::extract::Query(params): axum::extract::Query<HashMap<String, String>>,
 ) -> Response {
     let esperado = std::env::var("QA_TOKEN").unwrap_or_default();
-    if esperado.is_empty() || headers.get("x-qa-token").and_then(|v| v.to_str().ok()) != Some(esperado.as_str()) {
+    if esperado.is_empty()
+        || headers.get("x-qa-token").and_then(|v| v.to_str().ok()) != Some(esperado.as_str())
+    {
         return axum::http::StatusCode::UNAUTHORIZED.into_response();
     }
     let Some(dominio) = params.get("dominio") else {
@@ -895,7 +1066,9 @@ fn prune_stalwart_logs(state: &AppState, dias: i64) {
         return;
     }
     let dir = state.volumes_root.join("safracafe_mail_db").join("logs");
-    let Ok(entradas) = fs::read_dir(&dir) else { return };
+    let Ok(entradas) = fs::read_dir(&dir) else {
+        return;
+    };
     let limite = agora().saturating_sub((dias as u64) * 24 * 3600);
     for e in entradas.flatten() {
         let Ok(meta) = e.metadata() else { continue };
@@ -971,11 +1144,13 @@ async fn main() {
         .ok()
         .and_then(|s| s.parse().ok())
         .unwrap_or(993);
-    let backup_dir = PathBuf::from(std::env::var("BACKUP_DIR").unwrap_or_else(|_| "/backups".into()));
+    let backup_dir =
+        PathBuf::from(std::env::var("BACKUP_DIR").unwrap_or_else(|_| "/backups".into()));
     let volumes_root =
         PathBuf::from(std::env::var("VOLUMES_ROOT").unwrap_or_else(|_| "/vols".into()));
-    let totp_path =
-        PathBuf::from(std::env::var("MAILBKP_DB").unwrap_or_else(|_| "/data/mailbkp_totp.json".into()));
+    let totp_path = PathBuf::from(
+        std::env::var("MAILBKP_DB").unwrap_or_else(|_| "/data/mailbkp_totp.json".into()),
+    );
     let config_path = PathBuf::from(
         std::env::var("MAILBKP_CONFIG").unwrap_or_else(|_| "/data/backup_settings.json".into()),
     );
@@ -988,6 +1163,7 @@ async fn main() {
     let state = Arc::new(AppState {
         totp: Mutex::new(TotpStore(carregar_totp(&totp_path))),
         sessions: Mutex::new(HashMap::new()),
+        totp_attempts: Mutex::new(TotpAttempts::default()),
         totp_path,
         backup_dir,
         volumes_root,
@@ -1030,7 +1206,10 @@ mod tests {
         let state = Arc::new(AppState {
             totp: Mutex::new(TotpStore(HashMap::from([(
                 user.clone(),
-                TotpRecord { secret_base32: secret.clone(), verified },
+                TotpRecord {
+                    secret_base32: secret.clone(),
+                    verified,
+                },
             )]))),
             sessions: Mutex::new(HashMap::from([(
                 token.clone(),
@@ -1042,6 +1221,7 @@ mod tests {
                     pending_since: agora(),
                 },
             )])),
+            totp_attempts: Mutex::new(TotpAttempts::default()),
             totp_path: std::env::temp_dir().join(format!("mailbkp-test-{}.json", novo_token())),
             backup_dir: std::env::temp_dir(),
             volumes_root: std::env::temp_dir(),
@@ -1060,19 +1240,42 @@ mod tests {
         let response = get_setup_2fa(State(state.clone()), jar.clone()).await;
         assert_eq!(response.status(), StatusCode::SEE_OTHER);
         assert_eq!(response.headers()["location"], "/verify-2fa");
-        let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
         assert!(!String::from_utf8_lossy(&body).contains(&secret));
 
-        let code = montar_totp(&secret, "admin@example.test").unwrap().generate_current();
-        let response = post_setup_2fa(State(state.clone()), jar.clone(), Form(CodigoForm { codigo: code.to_string() })).await;
+        let code = montar_totp(&secret, "admin@example.test")
+            .unwrap()
+            .generate_current();
+        let response = post_setup_2fa(
+            State(state.clone()),
+            jar.clone(),
+            Form(CodigoForm {
+                codigo: code.to_string(),
+            }),
+        )
+        .await;
         assert_eq!(response.headers()["location"], "/verify-2fa");
         assert!(!state.sessions.lock()["test-session"].autenticado);
 
-        let response = post_verify_2fa(State(state.clone()), jar.clone(), Form(CodigoForm { codigo: code.to_string() })).await;
+        let response = post_verify_2fa(
+            State(state.clone()),
+            jar.clone(),
+            Form(CodigoForm {
+                codigo: code.to_string(),
+            }),
+        )
+        .await;
         assert_eq!(response.headers()["location"], "/");
         assert!(state.sessions.lock()["test-session"].autenticado);
         assert!(state.sessions.lock()["test-session"].pending_user.is_none());
-        assert_eq!(get_setup_2fa(State(state.clone()), jar.clone()).await.headers()["location"], "/login");
+        assert_eq!(
+            get_setup_2fa(State(state.clone()), jar.clone())
+                .await
+                .headers()["location"],
+            "/login"
+        );
         assert!(sessao_valida(&state, &jar).is_some());
     }
 
@@ -1092,5 +1295,107 @@ mod tests {
         drop(sessions);
         assert!(sessao_valida(&state, &jar).is_none());
         assert!(!state.sessions.lock().contains_key("test-session"));
+    }
+
+    #[tokio::test]
+    async fn repeated_wrong_totp_codes_block_verify_and_then_expire() {
+        let (state, jar, secret) = state_with_pending(true);
+        for attempt in 1..=TOTP_MAX_FAILURES {
+            let response = post_verify_2fa(
+                State(state.clone()),
+                jar.clone(),
+                Form(CodigoForm {
+                    codigo: "invalid".into(),
+                }),
+            )
+            .await;
+            assert_eq!(
+                response.status(),
+                if attempt == TOTP_MAX_FAILURES {
+                    StatusCode::TOO_MANY_REQUESTS
+                } else {
+                    StatusCode::SEE_OTHER
+                }
+            );
+        }
+        let valid = montar_totp(&secret, "admin@example.test")
+            .unwrap()
+            .generate_current()
+            .to_string();
+        let response = post_verify_2fa(
+            State(state.clone()),
+            jar.clone(),
+            Form(CodigoForm {
+                codigo: valid.clone(),
+            }),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert!(!state.sessions.lock()["test-session"].autenticado);
+        state.totp_attempts.lock().blocked_until = agora() - 1;
+        let response = post_verify_2fa(
+            State(state.clone()),
+            jar,
+            Form(CodigoForm { codigo: valid }),
+        )
+        .await;
+        assert_eq!(response.headers()["location"], "/");
+        assert!(state.sessions.lock()["test-session"].autenticado);
+    }
+
+    #[tokio::test]
+    async fn setup_totp_uses_the_same_failure_limit() {
+        let (state, jar, _) = state_with_pending(false);
+        for attempt in 1..=TOTP_MAX_FAILURES {
+            let response = post_setup_2fa(
+                State(state.clone()),
+                jar.clone(),
+                Form(CodigoForm {
+                    codigo: "invalid".into(),
+                }),
+            )
+            .await;
+            assert_eq!(
+                response.status(),
+                if attempt == TOTP_MAX_FAILURES {
+                    StatusCode::TOO_MANY_REQUESTS
+                } else {
+                    StatusCode::SEE_OTHER
+                }
+            );
+        }
+        assert!(!state.sessions.lock()["test-session"].autenticado);
+    }
+
+    #[test]
+    fn concurrent_bad_totp_codes_cannot_exceed_the_limit() {
+        let (state, _, secret) = state_with_pending(true);
+        let handles: Vec<_> = (0..20)
+            .map(|_| {
+                let state = state.clone();
+                let secret = secret.clone();
+                std::thread::spawn(move || {
+                    check_totp_code(&state, "admin@example.test", &secret, "invalid")
+                })
+            })
+            .collect();
+        let results: Vec<_> = handles
+            .into_iter()
+            .map(|handle| handle.join().unwrap())
+            .collect();
+        assert_eq!(
+            results
+                .iter()
+                .filter(|result| matches!(result, TotpCheck::Invalid))
+                .count(),
+            4
+        );
+        assert_eq!(
+            results
+                .iter()
+                .filter(|result| matches!(result, TotpCheck::Blocked))
+                .count(),
+            16
+        );
     }
 }
