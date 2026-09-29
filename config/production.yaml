@@ -53,10 +53,8 @@ server:
         - x-refresh-token
     powered_by:
       enable: false
-    limit:
-      enable: true
-      max_requests: 100
-      time_window_ms: 60000
+    limit_payload:
+      body_limit: 2mb
 
     static:
       enable: true
