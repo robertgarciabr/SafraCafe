@@ -164,6 +164,7 @@ Comandos: `cargo loco start|doctor|routes`, `cargo loco db migrate`, `cargo loco
 
 ## 10. Lições técnicas do agente (sem ordem do usuário)
 Regras que o agente escreveu, movidas do AGENTS.md em 2026-09-25. Valem como conhecimento de infra (ler este arquivo antes de qualquer ação de infra é obrigatório).
+- **2026-09-29 pipeline local**: quatro suítes completas mediram compilação incremental de 8–13 s e integração de 401–504 s; repetir a suíte inteira a cada commit dominou o tempo. Usar `cargo test` focado imediatamente após cada mudança de backend/frontend, commit e push atômicos, uma suíte completa ao fechar o grupo, reaproveitar `target/` e só compilar release quando necessário.
 - **Teste HTTP de controller privado**: teste de integração não acessa `admin::accounts` privado; validar `/coffee/users` pela resposta HTTP sem expor o módulo só para teste.
 - **Teste de erro SQL no SeaORM**: `DatabaseConnection::default()` cria conexão desconectada, mas a busca de entidade entra em panic ao pedir o backend; usar SQLite em memória sem a tabela para obter erro de consulta.
 - **Diff de segredo versionado**: ao substituir um valor literal, conferir só nomes/estatísticas ou igualdade sem imprimir o diff; remover o valor da versão atual não o remove do histórico Git.
