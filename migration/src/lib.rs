@@ -25,6 +25,7 @@ mod m20260926_190000_add_terms_acceptance_to_users;
 mod m20260926_200000_create_admin_audit_log;
 mod m20260927_202136_backup_settings;
 mod m20260927_204053_add_last_run_at_to_backup_settings;
+mod m20260928_000001_sync_receipts;
 pub struct Migrator;
 
 #[async_trait::async_trait]
@@ -54,6 +55,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20260926_200000_create_admin_audit_log::Migration),
             Box::new(m20260927_202136_backup_settings::Migration),
             Box::new(m20260927_204053_add_last_run_at_to_backup_settings::Migration),
+            Box::new(m20260928_000001_sync_receipts::Migration),
             // inject-above (do not remove this comment)
         ]
     }

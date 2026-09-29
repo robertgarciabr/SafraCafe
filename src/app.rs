@@ -19,7 +19,7 @@ use crate::{
     models::_entities::{
         admin_access_attempts, admin_audit_log, admin_totp_secrets, batch_traces, buyers, costs,
         farms, harvest_pickings, harvesters, harvests, plots, price_quotes, refresh_tokens, sales,
-        users,
+        sync_receipts, users,
     },
     tasks,
 };
@@ -106,6 +106,7 @@ impl Hooks for App {
         truncate_table(&ctx.db, harvest_pickings::Entity).await?;
         truncate_table(&ctx.db, harvesters::Entity).await?;
         truncate_table(&ctx.db, sales::Entity).await?;
+        truncate_table(&ctx.db, sync_receipts::Entity).await?;
         truncate_table(&ctx.db, price_quotes::Entity).await?;
         truncate_table(&ctx.db, buyers::Entity).await?;
         truncate_table(&ctx.db, harvests::Entity).await?;

@@ -15,4 +15,5 @@ pub use super::plots::Entity as Plots;
 pub use super::price_quotes::Entity as PriceQuotes;
 pub use super::refresh_tokens::Entity as RefreshTokens;
 pub use super::sales::Entity as Sales;
+pub use super::sync_receipts::Entity as SyncReceipts;
 pub use super::users::Entity as Users;

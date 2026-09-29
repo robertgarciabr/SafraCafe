@@ -1,7 +1,7 @@
 use super::prepare_data;
 use loco_rs::testing::prelude::*;
 use loco_rs::{app::AppContext, TestServer};
-use safracafe::{app::App, models::{_entities::{costs, price_quotes, sales}, users}, views::auth::LoginResponse, workers::fetch_quotes::{FetchedQuote, Worker}};
+use safracafe::{app::App, models::{_entities::{costs, price_quotes, sales, sync_receipts}, users}, views::auth::LoginResponse, workers::fetch_quotes::{FetchedQuote, Worker}};
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, IntoActiveModel, QueryFilter, Set};
 use serde_json::json;
 
@@ -717,6 +717,7 @@ async fn test_offline_batch_sync() {
         let sync_payload = json!({
             "records": [
                 {
+                    "id": "00000000-0000-4000-8000-000000000001",
                     "type": "/costs/api/costs",
                     "data": {
                         "category": "Insumos",
@@ -728,6 +729,7 @@ async fn test_offline_batch_sync() {
                     }
                 },
                 {
+                    "id": "00000000-0000-4000-8000-000000000002",
                     "type": "/harvests/api/harvests",
                     "data": {
                         "plot_id": plot_id,
@@ -737,6 +739,7 @@ async fn test_offline_batch_sync() {
                     }
                 },
                 {
+                    "id": "00000000-0000-4000-8000-000000000003",
                     "type": "/costs/api/costs",
                     "data": {
                         "category": "Insumos Inválido",
@@ -763,6 +766,33 @@ async fn test_offline_batch_sync() {
         assert_eq!(sync_res["total"].as_i64().unwrap(), 3);
         assert_eq!(sync_res["processed"].as_i64().unwrap(), 2);
         assert_eq!(sync_res["failed"].as_i64().unwrap(), 1);
+        assert_eq!(sync_res["confirmed_ids"].as_array().unwrap().len(), 2);
+
+        let retry = req.post("/api/sync")
+            .add_header(prepare_data::auth_header(&token).0, prepare_data::auth_header(&token).1)
+            .json(&sync_payload).await;
+        assert_eq!(retry.status_code(), 200);
+        let retry_body: serde_json::Value = serde_json::from_str(&retry.text()).unwrap();
+        assert_eq!(retry_body["processed"], 2);
+        assert_eq!(retry_body["failed"], 1);
+        assert_eq!(costs::Entity::find().filter(costs::Column::FarmId.eq(farm_id)).all(&ctx.db).await.unwrap().len(), 1);
+
+        let mut changed = sync_payload["records"][0].clone();
+        changed["data"]["amount"] = json!(999.0);
+        let conflict = req.post("/api/sync")
+            .add_header(prepare_data::auth_header(&token).0, prepare_data::auth_header(&token).1)
+            .json(&json!({"records": [changed]})).await;
+        let conflict_body: serde_json::Value = serde_json::from_str(&conflict.text()).unwrap();
+        assert_eq!(conflict_body["processed"], 0);
+        assert_eq!(conflict_body["failed"], 1);
+        assert!(conflict_body["confirmed_ids"].as_array().unwrap().is_empty());
+        assert_eq!(sync_receipts::Entity::find().all(&ctx.db).await.unwrap().len(), 2);
+
+        let deleted = req.delete("/api/auth/account")
+            .add_header(prepare_data::auth_header(&token).0, prepare_data::auth_header(&token).1)
+            .json(&json!({"password": "Password123", "confirmation": "EXCLUIR"})).await;
+        assert_eq!(deleted.status_code(), 200, "{}", deleted.text());
+        assert!(sync_receipts::Entity::find().all(&ctx.db).await.unwrap().is_empty());
     })
     .await;
 }
@@ -810,9 +840,9 @@ async fn offline_cost_sync_rejects_a_foreign_plot_and_keeps_global_costs() {
         let synced = req.post("/api/sync")
             .add_header(name, value)
             .json(&json!({"records": [
-                {"type": "cost", "data": cost(json!(plot_b))},
-                {"type": "cost", "data": cost(json!(plot_a))},
-                {"type": "cost", "data": cost(serde_json::Value::Null)}
+                {"id": "00000000-0000-4000-8000-000000000004", "type": "cost", "data": cost(json!(plot_b))},
+                {"id": "00000000-0000-4000-8000-000000000005", "type": "cost", "data": cost(json!(plot_a))},
+                {"id": "00000000-0000-4000-8000-000000000006", "type": "cost", "data": cost(serde_json::Value::Null)}
             ]}))
             .await;
         assert_eq!(synced.status_code(), 200);

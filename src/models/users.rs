@@ -226,7 +226,7 @@ impl Model {
     pub async fn delete_with_data(&self, db: &DatabaseConnection) -> ModelResult<()> {
         use super::_entities::{
             admin_totp_secrets, batch_traces, buyers, costs, farms, harvest_pickings, harvesters,
-            harvests, plots, refresh_tokens, sales,
+            harvests, plots, refresh_tokens, sales, sync_receipts,
         };
 
         let user_id = self.id;
@@ -235,6 +235,10 @@ impl Model {
         let harvest_ids = self.get_harvest_ids(db).await?;
 
         let txn = db.begin().await?;
+        sync_receipts::Entity::delete_many()
+            .filter(sync_receipts::Column::UserId.eq(user_id))
+            .exec(&txn)
+            .await?;
         batch_traces::Entity::delete_many()
             .filter(batch_traces::Column::HarvestId.is_in(harvest_ids.clone()))
             .exec(&txn)

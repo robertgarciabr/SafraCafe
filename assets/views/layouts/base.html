@@ -296,7 +296,7 @@
     });
   }
 
-  // Lógica simples de offline sync com IndexedDB / localStorage para MVP
+  // Fila offline em localStorage com confirmação por registro e recibos no backend.
   // Achado real: widgets que buscam dado via fetch com Bearer token (clima, métricas do
   // dashboard) ficavam travados pra sempre em "Carregando..." sem aviso quando o access
   // token expirava (15 min, config auth.jwt.expiration) — a resposta 401 nunca era tratada
@@ -343,36 +343,62 @@
   };
 
   window.OfflineSync = {
+    syncing: false,
     saveRecord(type, data) {
       const records = JSON.parse(localStorage.getItem('offline_records') || '[]');
-      records.push({ type, data, ts: new Date().toISOString() });
+      records.push({ id: crypto.randomUUID(), type, data, ts: new Date().toISOString() });
       localStorage.setItem('offline_records', JSON.stringify(records));
       alert('Você está offline. Registro salvo localmente. Sincronização automática quando conectar.');
     },
     async sync() {
-      if(!navigator.onLine) return;
-      const records = JSON.parse(localStorage.getItem('offline_records') || '[]');
-      if(records.length === 0) return;
-      
+      if(this.syncing || !navigator.onLine) return;
+      this.syncing = true;
       try {
         const token = localStorage.getItem('auth_token') || document.cookie.split('; ').find(row => row.startsWith('auth_token='))?.split('=')[1];
         if(!token) return;
-        // Envia para endpoint de batch sync
-        const res = await fetch('/api/sync', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          },
-          body: JSON.stringify({ records })
-        });
-        if(res.ok) {
-           localStorage.removeItem('offline_records');
-           console.log('Dados offline sincronizados!');
-           // Recarrega htmx se necessário
+        while (true) {
+          const records = JSON.parse(localStorage.getItem('offline_records') || '[]');
+          if (records.length === 0) break;
+          let migrated = false;
+          const seenIds = new Set();
+          records.forEach(record => {
+            if (!record.id || seenIds.has(record.id)) {
+              record.id = crypto.randomUUID();
+              migrated = true;
+            }
+            seenIds.add(record.id);
+          });
+          if (migrated) localStorage.setItem('offline_records', JSON.stringify(records));
+          const batch = records.slice(0, 100);
+          const res = await fetch('/api/sync', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ records: batch })
+          });
+          if (!res.ok) break;
+          const result = await res.json();
+          if (!Array.isArray(result.confirmed_ids)) break;
+          const sentIds = new Set(batch.map(record => record.id));
+          const confirmed = new Set(result.confirmed_ids.filter(id => sentIds.has(id)));
+          if (confirmed.size > 0) {
+            const latest = JSON.parse(localStorage.getItem('offline_records') || '[]');
+            const pending = latest.filter(record => !confirmed.has(record.id));
+            if (pending.length > 0) localStorage.setItem('offline_records', JSON.stringify(pending));
+            else localStorage.removeItem('offline_records');
+          }
+          if (result.failed > 0) {
+            alert('Alguns registros offline não foram sincronizados. Eles continuam salvos neste navegador.');
+            break;
+          }
+          if (confirmed.size === 0) break;
         }
       } catch (e) {
         console.error('Sync failed', e);
+      } finally {
+        this.syncing = false;
       }
     }
   };

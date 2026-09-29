@@ -1,14 +1,22 @@
 use crate::models::users::Session;
 use axum::http::StatusCode;
 use loco_rs::prelude::*;
-use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
+use sea_orm::{
+    ActiveModelTrait, ColumnTrait, DatabaseTransaction, EntityTrait, QueryFilter, Set,
+    SqliteTransactionMode, TransactionOptions, TransactionTrait,
+};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::collections::HashMap;
+use uuid::Uuid;
 
-use crate::models::_entities::{costs, farms, harvests, plots, users};
+use crate::models::_entities::{costs, farms, harvests, plots, sync_receipts, users};
+
+const MAX_SYNC_RECORDS: usize = 100;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SyncRecord {
+    pub id: String,
     pub r#type: String, // ex: "/costs/api/costs", "/harvests/api/harvests", "cost", "harvest"
     pub data: serde_json::Value,
     pub ts: Option<String>,
@@ -25,6 +33,7 @@ pub struct SyncBatchResponse {
     pub processed: usize,
     pub failed: usize,
     pub errors: Vec<String>,
+    pub confirmed_ids: Vec<String>,
 }
 
 async fn get_user_id(ctx: &AppContext, auth: &Session) -> Result<i64> {
@@ -41,10 +50,15 @@ pub async fn sync_batch(
     Json(payload): Json<SyncBatchRequest>,
 ) -> Result<Response> {
     let user_id = get_user_id(&ctx, &auth).await?;
+    if payload.records.len() > MAX_SYNC_RECORDS {
+        return Err(Error::BadRequest("lote de sincronização acima de 100 registros".into()));
+    }
 
+    let total = payload.records.len();
     let mut processed = 0;
     let mut failed = 0;
     let mut errors = Vec::new();
+    let mut confirmed_ids = Vec::new();
 
     // Cache de IDs das fazendas do usuário para validação IDOR
     let user_farms = farms::Entity::find()
@@ -62,64 +76,89 @@ pub async fn sync_batch(
     let plot_farm_ids: HashMap<i64, i64> = user_plots.iter().map(|p| (p.id, p.farm_id)).collect();
 
     for record in payload.records {
+        let client_id = match Uuid::parse_str(&record.id) {
+            Ok(id) => id.to_string(),
+            Err(_) => {
+                failed += 1;
+                errors.push("ID de registro offline inválido".into());
+                continue;
+            }
+        };
+        let payload_bytes = serde_json::to_vec(&(&record.r#type, &record.data))?;
+        let payload_hash = format!("{:x}", Sha256::digest(payload_bytes));
+        let transaction = ctx.db.begin_with_options(TransactionOptions {
+            sqlite_transaction_mode: Some(SqliteTransactionMode::Immediate),
+            ..Default::default()
+        }).await?;
+        let previous = sync_receipts::Entity::find()
+            .filter(sync_receipts::Column::UserId.eq(user_id))
+            .filter(sync_receipts::Column::ClientId.eq(&client_id))
+            .one(&transaction).await?;
+        if let Some(previous) = previous {
+            transaction.rollback().await?;
+            if previous.payload_hash == payload_hash {
+                processed += 1;
+                confirmed_ids.push(client_id);
+            } else {
+                failed += 1;
+                errors.push("ID de registro offline reutilizado com dados diferentes".into());
+            }
+            continue;
+        }
         let endpoint = record.r#type.as_str();
 
-        if endpoint == "/costs/api/costs" || endpoint == "cost" {
+        let outcome = if endpoint == "/costs/api/costs" || endpoint == "cost" {
             // Processar lançamento de custo
-            match process_cost_record(&ctx, &record.data, &farm_ids, &plot_farm_ids).await {
-                Ok(_) => processed += 1,
-                Err(e) => {
-                    failed += 1;
-                    errors.push(format!("Falha ao sincronizar custo: {e}"));
-                }
-            }
+            process_cost_record(&transaction, &record.data, &farm_ids, &plot_farm_ids).await
         } else if endpoint == "/harvests/api/harvests" || endpoint == "harvest" {
             // Processar lançamento de colheita
-            match process_harvest_record(&ctx, &record.data, &plot_ids).await {
-                Ok(_) => processed += 1,
-                Err(e) => {
-                    failed += 1;
-                    errors.push(format!("Falha ao sincronizar colheita: {e}"));
-                }
-            }
+            process_harvest_record(&transaction, &record.data, &plot_ids).await
         } else if endpoint == "/plots/api/plots" || endpoint == "plot" {
             // Processar lançamento de talhão
-            match process_plot_record(&ctx, &record.data, &farm_ids).await {
-                Ok(_) => processed += 1,
-                Err(e) => {
-                    failed += 1;
-                    errors.push(format!("Falha ao sincronizar talhão: {e}"));
-                }
-            }
+            process_plot_record(&transaction, &record.data, &farm_ids).await
         } else if endpoint == "/farms/api/farms" || endpoint == "farm" {
             // Processar lançamento de fazenda
-            match process_farm_record(&ctx, &record.data, user_id).await {
-                Ok(_) => processed += 1,
-                Err(e) => {
-                    failed += 1;
-                    errors.push(format!("Falha ao sincronizar fazenda: {e}"));
-                }
-            }
+            process_farm_record(&transaction, &record.data, user_id).await
         } else {
-            failed += 1;
-            errors.push(format!(
-                "Tipo de registro desconhecido para sincronização: {endpoint}"
-            ));
+            Err(format!("Tipo de registro desconhecido para sincronização: {endpoint}"))
+        };
+
+        match outcome {
+            Ok(()) => {
+                let now = chrono::Utc::now();
+                sync_receipts::ActiveModel {
+                    user_id: Set(user_id),
+                    client_id: Set(client_id.clone()),
+                    payload_hash: Set(payload_hash),
+                    created_at: Set(now.into()),
+                    updated_at: Set(now.into()),
+                    ..Default::default()
+                }.insert(&transaction).await?;
+                transaction.commit().await?;
+                processed += 1;
+                confirmed_ids.push(client_id);
+            }
+            Err(error) => {
+                transaction.rollback().await?;
+                failed += 1;
+                errors.push(error);
+            }
         }
     }
 
     let response = SyncBatchResponse {
-        total: processed + failed,
+        total,
         processed,
         failed,
         errors,
+        confirmed_ids,
     };
 
     Ok((StatusCode::OK, Json(response)).into_response())
 }
 
 async fn process_cost_record(
-    ctx: &AppContext,
+    db: &DatabaseTransaction,
     data: &serde_json::Value,
     allowed_farm_ids: &[i64],
     plot_farm_ids: &HashMap<i64, i64>,
@@ -182,7 +221,7 @@ async fn process_cost_record(
         ..Default::default()
     };
 
-    item.insert(&ctx.db)
+    item.insert(db)
         .await
         .map_err(|e| format!("Erro no banco ao salvar custo: {e}"))?;
 
@@ -190,7 +229,7 @@ async fn process_cost_record(
 }
 
 async fn process_harvest_record(
-    ctx: &AppContext,
+    db: &DatabaseTransaction,
     data: &serde_json::Value,
     allowed_plot_ids: &[i64],
 ) -> std::result::Result<(), String> {
@@ -231,7 +270,7 @@ async fn process_harvest_record(
         ..Default::default()
     };
 
-    item.insert(&ctx.db)
+    item.insert(db)
         .await
         .map_err(|e| format!("Erro no banco ao salvar colheita: {e}"))?;
 
@@ -239,7 +278,7 @@ async fn process_harvest_record(
 }
 
 async fn process_plot_record(
-    ctx: &AppContext,
+    db: &DatabaseTransaction,
     data: &serde_json::Value,
     allowed_farm_ids: &[i64],
 ) -> std::result::Result<(), String> {
@@ -297,7 +336,7 @@ async fn process_plot_record(
         ..Default::default()
     };
 
-    item.insert(&ctx.db)
+    item.insert(db)
         .await
         .map_err(|e| format!("Erro no banco ao salvar talhão: {e}"))?;
 
@@ -305,7 +344,7 @@ async fn process_plot_record(
 }
 
 async fn process_farm_record(
-    ctx: &AppContext,
+    db: &DatabaseTransaction,
     data: &serde_json::Value,
     user_id: i64,
 ) -> std::result::Result<(), String> {
@@ -345,7 +384,7 @@ async fn process_farm_record(
         ..Default::default()
     };
 
-    item.insert(&ctx.db)
+    item.insert(db)
         .await
         .map_err(|e| format!("Erro no banco ao salvar fazenda: {e}"))?;
 
