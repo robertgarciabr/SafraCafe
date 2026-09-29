@@ -48,6 +48,7 @@ services:
       - LOG_LEVEL=info
       - SMTP_PASSWORD=${SMTP_PASSWORD}
       - QA_TOKEN=${QA_TOKEN}
+      - QA_INFRA_TOKEN=${QA_INFRA_TOKEN}
       - DB_AUTO_MIGRATE=true
     volumes:
       - app_data:/usr/app/data

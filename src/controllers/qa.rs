@@ -19,6 +19,14 @@ fn autorizado(_ctx: &AppContext, headers: &axum::http::HeaderMap) -> bool {
     headers.get("x-qa-token").and_then(|v| v.to_str().ok()) == Some(esperado.as_str())
 }
 
+fn autorizado_infra(headers: &axum::http::HeaderMap) -> bool {
+    let Ok(esperado) = std::env::var("QA_INFRA_TOKEN") else { return false };
+    if esperado.is_empty() || std::env::var("QA_TOKEN").ok().as_deref() == Some(esperado.as_str()) {
+        return false;
+    }
+    headers.get("x-qa-infra-token").and_then(|v| v.to_str().ok()) == Some(esperado.as_str())
+}
+
 fn email_de_teste(email: &str) -> bool {
     let Some((local, domain)) = email.split_once('@') else { return false };
     local.starts_with("test+zz-teste-")
@@ -141,7 +149,7 @@ pub async fn purge_pending(
 
 /// POST /qa/tasks/reapply-deletions
 pub async fn reapply_deletions(State(ctx): State<AppContext>, headers: axum::http::HeaderMap) -> Result<Response> {
-    if !autorizado(&ctx, &headers) {
+    if !autorizado_infra(&headers) {
         return unauthorized("qa");
     }
     let (removidos, podados) = crate::models::deleted_accounts::reapply_all(&ctx.db).await?;
@@ -232,7 +240,7 @@ pub async fn backups_verify(
 
 /// POST /qa/backups/create — mesma rotina do botão "Criar backup agora" do painel, sem sessão admin.
 pub async fn backups_create(State(ctx): State<AppContext>, headers: axum::http::HeaderMap) -> Result<Response> {
-    if !autorizado(&ctx, &headers) {
+    if !autorizado_infra(&headers) {
         return unauthorized("qa");
     }
     match crate::backups::create(&ctx.db, &crate::backups::dir(), "").await {
@@ -258,7 +266,7 @@ pub async fn backups_restore(
     headers: axum::http::HeaderMap,
     axum::extract::Json(p): axum::extract::Json<NomeParam>,
 ) -> Result<Response> {
-    if !autorizado(&ctx, &headers) {
+    if !autorizado_infra(&headers) {
         return unauthorized("qa");
     }
     if !crate::backups::valid_name(&p.name) {

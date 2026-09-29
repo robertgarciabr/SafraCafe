@@ -87,7 +87,7 @@ TB1=$(qa_get "/qa/deleted-pids/tail" | sed -n 's/.*"total_linhas":\([0-9]*\).*/\
 [ "$TB1" = "$((TB0+1))" ]; chk "exclusão anotou 1 conta apagada no arquivo anônimo ($TB0 -> $TB1 linhas)" $?
 TBL=$(qa_get "/qa/deleted-pids/tail" | sed -n 's/.*"ultima_linha":"\([^"]*\)".*/\1/p')
 ! echo "$TBL" | grep -q "@"; chk "a anotação não tem e-mail (só identificador e data)" $?
-RA=$(qa_post "/qa/tasks/reapply-deletions" ""); echo "  $RA"
+RA=$(qa_infra_post "/qa/tasks/reapply-deletions" ""); echo "  $RA"
 echo "$RA" | grep -q '"removidos"'; chk "tarefa de reaplicação roda no ambiente" $?
 
 resumo "VALIDAÇÃO app"

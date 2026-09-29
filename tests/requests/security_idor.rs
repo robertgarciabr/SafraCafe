@@ -448,6 +448,42 @@ async fn qa_endpoints_keep_mutations_inside_test_scope() {
 
 #[tokio::test]
 #[serial_test::serial]
+async fn qa_restore_requires_a_separate_infra_token() {
+    let prior_qa = std::env::var("QA_TOKEN").ok();
+    let prior_infra = std::env::var("QA_INFRA_TOKEN").ok();
+    std::env::set_var("QA_TOKEN", "qa-narrow-test-token");
+    std::env::set_var("QA_INFRA_TOKEN", "qa-infra-test-token");
+    request::<App, _, _>(|req, _ctx| async move {
+        let invalid_name = json!({"name": "../invalid"});
+        let common = req.post("/qa/backups/restore")
+            .add_header("x-qa-token", "qa-narrow-test-token")
+            .json(&invalid_name).await;
+        assert_eq!(common.status_code(), 401);
+        let common_create = req.post("/qa/backups/create")
+            .add_header("x-qa-token", "qa-narrow-test-token").await;
+        assert_eq!(common_create.status_code(), 401);
+        let common_reapply = req.post("/qa/tasks/reapply-deletions")
+            .add_header("x-qa-token", "qa-narrow-test-token").await;
+        assert_eq!(common_reapply.status_code(), 401);
+        let infra = req.post("/qa/backups/restore")
+            .add_header("x-qa-infra-token", "qa-infra-test-token")
+            .json(&invalid_name).await;
+        assert_eq!(infra.status_code(), 200);
+        assert_eq!(serde_json::from_str::<serde_json::Value>(&infra.text()).unwrap()["ok"], false);
+        std::env::set_var("QA_INFRA_TOKEN", "qa-narrow-test-token");
+        let duplicate = req.post("/qa/backups/restore")
+            .add_header("x-qa-infra-token", "qa-narrow-test-token")
+            .json(&invalid_name).await;
+        assert_eq!(duplicate.status_code(), 401);
+    }).await;
+    if let Some(token) = prior_qa { std::env::set_var("QA_TOKEN", token); }
+    else { std::env::remove_var("QA_TOKEN"); }
+    if let Some(token) = prior_infra { std::env::set_var("QA_INFRA_TOKEN", token); }
+    else { std::env::remove_var("QA_INFRA_TOKEN"); }
+}
+
+#[tokio::test]
+#[serial_test::serial]
 async fn test_backend_input_validation() {
     request::<App, _, _>(|req, ctx| async move {
         let (_user, token) = create_and_login_user(&req, &ctx, "val_user@test.com").await;

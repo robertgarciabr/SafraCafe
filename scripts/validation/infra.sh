@@ -7,7 +7,7 @@ set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 echo "== BACKUP COM INTEGRIDADE"
-CR=$(qa_post "/qa/backups/create" "")
+CR=$(qa_infra_post "/qa/backups/create" "")
 echo "  $CR"
 echo "$CR" | grep -q '"ok":true'; chk "backup criado (via /qa/backups/create)" $?
 NOME=$(echo "$CR" | sed -n 's/.*"nome":"\([^"]*\)".*/\1/p')
@@ -25,7 +25,7 @@ if [ "${CONF,,}" != "s" ]; then
   resumo "VALIDAÇÃO infra (parcial, restauração pulada)"
 fi
 
-RS=$(qa_post "/qa/backups/restore" "{\"name\":\"$NOME\"}")
+RS=$(qa_infra_post "/qa/backups/restore" "{\"name\":\"$NOME\"}")
 echo "  $RS"
 echo "$RS" | grep -q '"ok":true'; chk "restauração marcada e reinício disparado" $?
 echo "aguardando o app voltar..."
