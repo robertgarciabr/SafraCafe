@@ -274,7 +274,7 @@ async fn after_a_restore_the_erased_accounts_are_erased_again() {
         }
         // o titular de "voltou" tinha apagado a conta antes do backup: a anotação anônima existe, o usuário "voltou" no banco
         let voltou = users::Model::find_by_email(&ctx.db, "voltou@test.com").await.unwrap();
-        safracafe::models::deleted_accounts::record_now(&voltou.pid);
+        safracafe::models::deleted_accounts::record_now(&voltou.pid).unwrap();
 
         // sem o marcador, nada acontece
         backups::finish_restore(&ctx.db, &ctx.config.database.uri).await.unwrap();

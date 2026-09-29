@@ -25,7 +25,7 @@ pub fn default_path() -> PathBuf {
     )
 }
 
-/// Anota uma exclusão (uma linha: `pid<TAB>data`).
+/// Grava o pedido de exclusão antes de apagar a conta (uma linha: `pid<TAB>data`).
 ///
 /// # Errors
 ///
@@ -38,18 +38,13 @@ pub fn record(path: &Path, pid: &Uuid, now: DateTime<Utc>) -> io::Result<()> {
         .create(true)
         .append(true)
         .open(path)?;
-    writeln!(f, "{pid}\t{}", now.to_rfc3339())
+    f.write_all(format!("{pid}\t{}\n", now.to_rfc3339()).as_bytes())?;
+    f.sync_all()
 }
 
-/// Anota agora, no caminho padrão. Se falhar, só registra o erro no log: a exclusão da conta já
-/// aconteceu e não deve ser desfeita.
-pub fn record_now(pid: &Uuid) {
-    if let Err(err) = record(&default_path(), pid, Utc::now()) {
-        tracing::error!(
-            error = %err,
-            "Não foi possível anotar a conta apagada (restaurar backup poderia trazê-la de volta)"
-        );
-    }
+/// Grava agora, no caminho padrão. A exclusão só pode começar se a gravação durável passar.
+pub fn record_now(pid: &Uuid) -> io::Result<()> {
+    record(&default_path(), pid, Utc::now())
 }
 
 fn parse(line: &str) -> Option<(Uuid, DateTime<Utc>)> {

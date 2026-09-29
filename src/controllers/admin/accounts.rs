@@ -292,8 +292,11 @@ pub async fn delete_user(
             tracing::warn!(user_id = id, operator = admin.id, "Tentativa de excluir a conta mestre pelo painel: recusada");
         } else {
             let pid = user.pid;
+            crate::models::deleted_accounts::record_now(&pid).map_err(|err| {
+                tracing::error!(user_id = id, operator = admin.id, error = %err, "Falha ao registrar pedido de exclusão");
+                Error::string("Não foi possível registrar a exclusão; nenhum dado foi apagado.")
+            })?;
             user.delete_with_data(&ctx.db).await?;
-            crate::models::deleted_accounts::record_now(&pid);
             tracing::warn!(user_id = id, operator = admin.id, "Usuário excluído pelo admin, com todos os dados");
             admin_audit_log::Model::record(&ctx.db, admin.id, "delete_user", target(id), Some("conta e dados apagados".into())).await;
         }

@@ -261,8 +261,11 @@ async fn decline_terms(
     }
     let user_id = user.id;
     let pid = user.pid;
+    crate::models::deleted_accounts::record_now(&pid).map_err(|err| {
+        tracing::error!(user_id, error = %err, "Falha ao registrar pedido de exclusão");
+        Error::string("Não foi possível registrar a exclusão; nenhum dado foi apagado.")
+    })?;
     user.delete_with_data(&ctx.db).await?;
-    crate::models::deleted_accounts::record_now(&pid);
     tracing::info!(user_id = user_id, "Pré-cadastro apagado: o produtor não aceitou a Política e os Termos");
     format::json(serde_json::json!({
         "status": "success",
@@ -537,9 +540,11 @@ async fn delete_account(
 
     let user_id = user.id;
     let pid = user.pid;
+    crate::models::deleted_accounts::record_now(&pid).map_err(|err| {
+        tracing::error!(user_id, error = %err, "Falha ao registrar pedido de exclusão");
+        Error::string("Não foi possível registrar a exclusão; nenhum dado foi apagado.")
+    })?;
     user.delete_with_data(&ctx.db).await?;
-    // Anota (só o identificador anônimo) para uma restauração de backup não trazer a conta de volta.
-    crate::models::deleted_accounts::record_now(&pid);
 
     tracing::info!(user_id = user_id, "Conta apagada pelo próprio titular (LGPD)");
 

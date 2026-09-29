@@ -117,6 +117,7 @@ async fn invalid_consent_token_is_refused_for_accept_and_decline() {
 #[tokio::test]
 #[serial_test::serial]
 async fn declining_needs_confirmation_and_then_deletes_the_account_and_its_data() {
+    let tombstones = prepare_data::set_tombstone_path();
     request::<App, _, _>(|req, ctx| async move {
         // produtor que já usava o sistema: aceita, cria uma fazenda; depois os textos mudam (versão nova)
         aprovado_sem_aceite(&req, &ctx, "aceite-4@test.com").await;
@@ -171,6 +172,7 @@ async fn declining_needs_confirmation_and_then_deletes_the_account_and_its_data(
         assert_eq!(res.status_code().as_u16(), 200);
     })
     .await;
+    prepare_data::clear_tombstone_path(&tombstones);
 }
 
 #[tokio::test]

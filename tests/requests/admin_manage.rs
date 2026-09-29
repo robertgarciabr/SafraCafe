@@ -69,6 +69,7 @@ async fn deleting_a_user_needs_an_admin_session_and_the_confirmation_word() {
 #[tokio::test]
 #[serial_test::serial]
 async fn deleting_a_user_removes_the_account_and_all_their_data() {
+    let tombstones = prepare_data::set_tombstone_path();
     request::<App, _, _>(|req, ctx| async move {
         let producer = prepare_data::init_user_login(&req, &ctx).await;
         let (k, v) = prepare_data::auth_header(&producer.token);
@@ -91,11 +92,13 @@ async fn deleting_a_user_removes_the_account_and_all_their_data() {
         assert!(farms::Entity::find_by_id(farm_id).one(&ctx.db).await.unwrap().is_none());
     })
     .await;
+    prepare_data::clear_tombstone_path(&tombstones);
 }
 
 #[tokio::test]
 #[serial_test::serial]
 async fn a_suspended_user_can_also_be_deleted() {
+    let tombstones = prepare_data::set_tombstone_path();
     request::<App, _, _>(|req, ctx| async move {
         let producer = prepare_data::init_user_login(&req, &ctx).await.user;
         let mut a = producer.clone().into_active_model();
@@ -110,6 +113,7 @@ async fn a_suspended_user_can_also_be_deleted() {
         assert!(!user_exists(&ctx, producer.id).await);
     })
     .await;
+    prepare_data::clear_tombstone_path(&tombstones);
 }
 
 #[tokio::test]

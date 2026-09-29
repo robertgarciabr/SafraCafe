@@ -200,6 +200,7 @@ async fn only_the_known_plans_are_accepted() {
 #[tokio::test]
 #[serial_test::serial]
 async fn admin_actions_are_recorded_in_the_audit_trail() {
+    let tombstones = prepare_data::set_tombstone_path();
     request::<App, _, _>(|req, ctx| async move {
         let u = prepare_data::init_user_login(&req, &ctx).await.user;
         let (_a, cookie) = master(&req, &ctx).await;
@@ -223,4 +224,5 @@ async fn admin_actions_are_recorded_in_the_audit_trail() {
         assert!(!html.contains("SenhaProvisoria"), "a trilha não guarda senha");
     })
     .await;
+    prepare_data::clear_tombstone_path(&tombstones);
 }

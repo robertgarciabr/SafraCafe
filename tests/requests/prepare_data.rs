@@ -54,6 +54,17 @@ pub fn auth_header(token: &str) -> (HeaderName, HeaderValue) {
     (HeaderName::from_static("authorization"), auth_header_value)
 }
 
+pub fn set_tombstone_path() -> std::path::PathBuf {
+    let path = std::env::temp_dir().join(format!("zz-teste-deleted-{}.log", uuid::Uuid::new_v4()));
+    std::env::set_var("DELETED_PIDS_FILE", &path);
+    path
+}
+
+pub fn clear_tombstone_path(path: &std::path::Path) {
+    let _ = std::fs::remove_file(path);
+    std::env::remove_var("DELETED_PIDS_FILE");
+}
+
 /// Aprova o produtor e registra o aceite da Política e dos Termos (para os testes que só precisam de um produtor logado).
 pub async fn approve_accepting_terms(
     active: users::ActiveModel,

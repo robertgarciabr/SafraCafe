@@ -88,7 +88,7 @@ async fn delete_with_password_and_confirmation_removes_account_and_data() {
     request::<App, _, _>(|req, ctx| async move {
         // arquivo de contas apagadas só deste teste
         let tombstones =
-            std::env::temp_dir().join(format!("zz-deleted-{}.log", uuid::Uuid::new_v4()));
+            std::env::temp_dir().join(format!("zz-teste-deleted-{}.log", uuid::Uuid::new_v4()));
         std::env::set_var("DELETED_PIDS_FILE", &tombstones);
 
         let u = prepare_data::init_user_login(&req, &ctx).await;
@@ -107,6 +107,7 @@ async fn delete_with_password_and_confirmation_removes_account_and_data() {
         assert!(!noted.contains(&u.user.email));
         assert!(!noted.contains(&u.user.name));
         let _ = std::fs::remove_file(&tombstones);
+        std::env::remove_var("DELETED_PIDS_FILE");
         assert!(users::Model::find_by_email(&ctx.db, &u.user.email)
             .await
             .is_err());
@@ -117,6 +118,25 @@ async fn delete_with_password_and_confirmation_removes_account_and_data() {
             .is_none());
     })
     .await;
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn failed_tombstone_write_keeps_the_account_and_data() {
+    request::<App, _, _>(|req, ctx| async move {
+        let u = prepare_data::init_user_login(&req, &ctx).await;
+        let farm_id = cria_fazenda(&req, &u.token, "Fazenda Preservada").await;
+        std::env::set_var("DELETED_PIDS_FILE", std::env::temp_dir());
+        let (k, v) = prepare_data::auth_header(&u.token);
+        let res = req.delete("/api/auth/account")
+            .add_header(k, v)
+            .json(&json!({"password": SENHA, "confirmation": "EXCLUIR"}))
+            .await;
+        assert_ne!(res.status_code(), 200);
+        assert!(users::Model::find_by_email(&ctx.db, &u.user.email).await.is_ok());
+        assert!(farms::Entity::find_by_id(farm_id).one(&ctx.db).await.unwrap().is_some());
+        std::env::remove_var("DELETED_PIDS_FILE");
+    }).await;
 }
 
 #[tokio::test]

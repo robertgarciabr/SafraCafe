@@ -678,6 +678,7 @@ async fn test_backend_input_validation() {
 #[tokio::test]
 #[serial_test::serial]
 async fn test_offline_batch_sync() {
+    let tombstones = prepare_data::set_tombstone_path();
     request::<App, _, _>(|req, ctx| async move {
         let (_user, token) = create_and_login_user(&req, &ctx, "sync_user@test.com").await;
 
@@ -795,6 +796,7 @@ async fn test_offline_batch_sync() {
         assert!(sync_receipts::Entity::find().all(&ctx.db).await.unwrap().is_empty());
     })
     .await;
+    prepare_data::clear_tombstone_path(&tombstones);
 }
 
 #[tokio::test]

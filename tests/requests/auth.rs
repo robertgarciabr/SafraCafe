@@ -251,6 +251,7 @@ async fn can_export_own_data() {
 #[tokio::test]
 #[serial]
 async fn can_delete_own_account_and_owned_data() {
+    let tombstones = prepare_data::set_tombstone_path();
     request::<App, _, _>(|request, ctx| async move {
         let user = prepare_data::init_user_login(&request, &ctx).await;
         let (auth_key, auth_value) = prepare_data::auth_header(&user.token);
@@ -310,4 +311,5 @@ async fn can_delete_own_account_and_owned_data() {
         );
     })
     .await;
+    prepare_data::clear_tombstone_path(&tombstones);
 }
