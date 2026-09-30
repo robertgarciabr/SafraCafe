@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Despachante fino: só interpreta o nível e chama o arquivo certo em scripts/validation/. Nenhuma
 # checagem mora aqui (evita rodar um mundo de código pra uma simples edição de página). Sem sudo/docker
-# na VM em nenhum nível (ACESSO ROOT NUNCA, ver AGENTS.md); reboot de VM é script separado e manual
+# na VM em nenhum nível; root na VM foi autorizado para deploy (ver AGENTS.md). Reboot de VM é script separado e manual
 # (scripts/validation/swap_pressure.sh), nunca parte automática de nível nenhum.
 #
 #   pagina  smoke externo + limpeza do log /admin

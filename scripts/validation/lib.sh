@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Helpers comuns aos scripts de scripts/validation/*.sh. Sem sudo/docker na VM, NUNCA (ACESSO ROOT NUNCA,
-# ver AGENTS.md). O que antes era `docker exec sqlite3` agora é HTTP nos endpoints /qa/* do próprio app
+# Helpers comuns aos scripts de scripts/validation/*.sh. Sem sudo/docker na VM durante a validação
+# (root foi autorizado para deploy; ver AGENTS.md). O que antes era `docker exec sqlite3` agora é HTTP nos endpoints /qa/* do próprio app
 # (token X-Qa-Token, bloqueados fora de teste/homologação — ver src/controllers/qa.rs).
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SECRETS="$ROOT/.agent-secrets.local"
