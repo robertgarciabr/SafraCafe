@@ -164,6 +164,7 @@ Comandos: `cargo loco start|doctor|routes`, `cargo loco db migrate`, `cargo loco
 
 ## 10. Lições técnicas do agente (sem ordem do usuário)
 Regras que o agente escreveu, movidas do AGENTS.md em 2026-09-25. Valem como conhecimento de infra (ler este arquivo antes de qualquer ação de infra é obrigatório).
+- **PowerShell/rg (30/09)**: `rg` com `sea-query-*/src/index/*.rs` no caminho deu erro 123; buscar no diretório real com `-g '*.rs'` ou copiar a migration existente. Nenhum arquivo foi alterado pelo comando.
 - **30/09, i5/Windows**: `cargo test --locked`: 22 unitários OK; integração 120 OK/14 falhas (211,11 s), ligadas ao registro de exclusões (`File::open` do diretório, acesso negado); compilação 5 min, com aviso de cache incremental. `mailbkp`: 9 testes OK; fila offline Node OK. Sem alteração de backend/deploy; limite de cadastro aguarda confirmação.
 - **2026-09-29 pipeline local**: quatro suítes completas mediram compilação incremental de 8–13 s e integração de 401–504 s; repetir a suíte inteira a cada commit dominou o tempo. Usar `cargo test` focado imediatamente após cada mudança de backend/frontend, commit e push atômicos, uma suíte completa ao fechar o grupo, reaproveitar `target/` e só compilar release quando necessário.
 - **Teste HTTP de controller privado**: teste de integração não acessa `admin::accounts` privado; validar `/coffee/users` pela resposta HTTP sem expor o módulo só para teste.
