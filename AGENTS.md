@@ -77,7 +77,7 @@ App **Loco** (loco.rs): Rust, Sea-ORM, jobs, scheduler, mailers, storage, cache 
 - **Centralização DRY da Cadeia de Posse & Break-Even (`users.rs`)**: `get_farm_ids`, `get_plot_ids`, `get_harvest_ids` e `calculate_breakeven` vivem em `src/models/users.rs`; controllers só consomem essa API.
 - **Lógica de Negócio e Prevenção de Double-Spend/Overselling**: `POST /api/sales` SEMPRE calcula o estoque real do lote (`total_harvested - already_sold`); venda acima do saldo = `400 Bad Request`.
 - **Hardening de Docker e Prevenção de Container Escape**: O ambiente nunca roda como root (UID 0): usuário `appuser:safracafe` (UID/GID 10001), ownership estrito, `USER appuser` no Dockerfile.
-- **ACESSO ROOT NUNCA!!!!!!** (ordem do usuário): nem VM nem container, nunca `sudo`/socket Docker (ler, gravar, apagar, rodar comando). Achado 27/09: 6 scripts com `sudo docker exec/run/cp` — apagados, refeitos sem root ([[refatoracao-scripts-sem-root]] RUNBOOK).
+- **ROOT NO DEPLOY** (ordem do usuário, 30/09/2026): o agente está autorizado a usar root na VM para deploy; a proibição anterior de root para deploy estava errada.
 - **PADRÃO ÚNICO DE BACKUP/PAINEL ADMIN** (SaaS e e-mail): config em tabela/registro (`ativo`, `modo` full/incremental/diferencial, `horário` OU `intervalo_horas`, `retenção_dias`), 100% editável no painel, nunca fixo no código; scheduler nativo (Loco ou painel próprio) lê essa config; botão "Rodar agora" = mesma rotina; sem root.
 - **NUNCA DEPLOY ITEM POR ITEM EM REFATORAÇÃO EM LOTE**: codar+testar tudo primeiro, 1 só build+deploy no final.
 - **REGRA MASTER: NÃO COMPROMETER A SEGURANÇA DO PROJETO, NUNCA MAIS**: toda refatoração de segurança exige plano visto e confirmado pelo usuário antes de codar.
