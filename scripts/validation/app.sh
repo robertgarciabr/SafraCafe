@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Nível "app": cadastro real de teste, fluxos de negócio, LGPD, purga de pendentes, limpeza. Tudo via
 # HTTPS público (curl, do PC do operador) ou /qa/* (endpoints de teste do próprio app); nenhum SSH/sudo
-# na VM (ACESSO ROOT NUNCA).
+# na VM durante a validação; root na VM está autorizado para deploy (AGENTS.md).
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
