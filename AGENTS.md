@@ -1,5 +1,3 @@
-ANTES DE QUALQUER AÇÃO, LEIA INTEGRALMENTE `i5.md`; SIGA A INSTRUÇÃO FINAL DELE PARA APAGAR ESTA LINHA E O ARQUIVO.
-
 # Agent guide for this Loco app
 
 App **Loco** (loco.rs): Rust, Sea-ORM, jobs, scheduler, mailers, storage, cache e testes já integrados. Preferir built-ins e geradores do Loco a crates externas ou infra manual.
@@ -19,7 +17,7 @@ App **Loco** (loco.rs): Rust, Sea-ORM, jobs, scheduler, mailers, storage, cache 
 - **TESTAR A HIPÓTESE PRIMEIRO, NUNCA CODIFICAR E DEPLOYAR NA SEQUÊNCIA**: Antes de alterar arquivo/config no ambiente, provar causa e fix com teste que NÃO muda nada (reproduzir o erro, simular a requisição por CLI, ler o log). Só então editar e deployar; depois revalidar o fluxo real e rodar o smoke completo.
 - **Comunicação Prévia Mandatória (O Quê, Quando e Por Quê)**: PROIBIDO executar comando, diagnóstico ou alteração sem antes dizer ao usuário (1) o que, (2) quando/em que ordem, (3) por quê. A explicação vem ANTES.
 - **Zero Achismo & Test-Driven**: Toda modificação de backend/frontend, mínima que seja, exige `cargo test` imediato.
-- **Pipeline local no Mac**: Este Mac é um Hackintosh i3-4005U, 8 GB de RAM e SSD SATA; adequar o pipeline a essa capacidade (ordem do usuário).
+- **Pipeline local no i5**: O trabalho passou ao i5-12500T, 16 GB de RAM e NVMe 4.0; adequar o pipeline a essa capacidade (ordem do usuário).
 - **ANTES DE DIZER "TEM JEITO / NÃO TEM JEITO / COMO FAZER" NUM SISTEMA, LER A DOCUMENTAÇÃO OFICIAL DELE E APRESENTAR TODAS AS OPÇÕES, INCLUSIVE AS NATIVAS**: Nunca só a primeira que achar. Omitir opção que existia (ex.: o `/account` do Stalwart, onde o usuário já troca a própria senha) gastou tempo e tokens do usuário. Ordem do usuário: não pode se repetir.
 - **Zero Confiança no Frontend (Backend Authority)**: Validação, timer, expiração, role, id, sanitização, autorização, inatividade e ciclo de sessão são impostos SÓ pelo backend (Rust/Loco/DB). O frontend é só UX.
 - **Commits Contínuos & Rastreabilidade Git**: A cada alteração em QUAISQUER coisas do projeto (código, docs, scripts, config, memória): commit atômico e push imediato ao GitHub, SEM esperar autorização (ordem expressa do usuário). Histórico linear, rollback granular.
