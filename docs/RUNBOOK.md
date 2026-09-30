@@ -133,7 +133,7 @@ Imagem em uso `0f36b8cd8d0e` (`aa48f5e`, 27/09: 2FA `autocomplete=off` + foco an
 
 ## 7. Segurança: notas
 - **Magic-link removido** (era mock do gerador do Loco, nunca lançado; cadastro real usa fila de aprovação manual): rota, controller, mailer, model e testes removidos em `b971c6b`. Pedir de volta = decisão de produto nova.
-- **`cargo audit` RUSTSEC-2023-0071** (crate `rsa 0.9.10`, Marvin Attack, severidade média, sem fix upstream): transitiva de `jsonwebtoken` (via `loco-rs`). NÃO explorável aqui: o app usa só `JWT_SECRET` simétrico (HS256), nunca RSA. Reavaliar se a árvore mudar ou sair fix.
+- **RUSTSEC-2023-0071 (30/09)**: `rsa 0.9.10` via `jsonwebtoken`/Loco, sem correção upstream; caminho JWT usa HMAC (padrão HS512), não RSA. Reavaliar se mudar a árvore/algoritmo. Fonte: https://rustsec.org/advisories/RUSTSEC-2023-0071.html.
 
 ## 8. Funcionalidades
 - **Custos globais vs por talhão**: `costs` aceita despesa da propriedade inteira (`plot_id` nullable, `Option<i64>`); em SQLite, mudar NOT NULL exige recriar a tabela por migration com `INSERT INTO ... SELECT`.
@@ -164,6 +164,7 @@ Comandos: `cargo loco start|doctor|routes`, `cargo loco db migrate`, `cargo loco
 
 ## 10. Lições técnicas do agente (sem ordem do usuário)
 Regras que o agente escreveu, movidas do AGENTS.md em 2026-09-25. Valem como conhecimento de infra (ler este arquivo antes de qualquer ação de infra é obrigatório).
+- **30/09, i5/Windows**: `cargo test --locked`: 22 unitários OK; integração 120 OK/14 falhas (211,11 s), ligadas ao registro de exclusões (`File::open` do diretório, acesso negado); compilação 5 min, com aviso de cache incremental. `mailbkp`: 9 testes OK; fila offline Node OK. Sem alteração de backend/deploy; limite de cadastro aguarda confirmação.
 - **2026-09-29 pipeline local**: quatro suítes completas mediram compilação incremental de 8–13 s e integração de 401–504 s; repetir a suíte inteira a cada commit dominou o tempo. Usar `cargo test` focado imediatamente após cada mudança de backend/frontend, commit e push atômicos, uma suíte completa ao fechar o grupo, reaproveitar `target/` e só compilar release quando necessário.
 - **Teste HTTP de controller privado**: teste de integração não acessa `admin::accounts` privado; validar `/coffee/users` pela resposta HTTP sem expor o módulo só para teste.
 - **Teste de erro SQL no SeaORM**: `DatabaseConnection::default()` cria conexão desconectada, mas a busca de entidade entra em panic ao pedir o backend; usar SQLite em memória sem a tabela para obter erro de consulta.
