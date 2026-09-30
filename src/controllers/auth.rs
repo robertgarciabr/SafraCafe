@@ -11,7 +11,7 @@ use crate::{
     views::auth::{CurrentResponse, LoginResponse, RefreshResponse, TermsRequiredResponse},
 };
 use sha2::{Digest, Sha256};
-use axum::http::HeaderMap;
+use axum::http::{HeaderMap, StatusCode};
 use loco_rs::{controller::ErrorDetail, environment::Environment, prelude::*};
 use sea_orm::PaginatorTrait;
 use parking_lot::Mutex;
@@ -20,9 +20,15 @@ use std::{collections::HashMap, sync::OnceLock, time::Instant};
 
 // Rate limiter em memória por IP (Janela deslizante de 1 minuto: máx 10 tentativas de login por IP)
 static LOGIN_RATE_LIMITER: OnceLock<Mutex<HashMap<String, (u32, Instant)>>> = OnceLock::new();
+static REGISTER_RATE_LIMITER: OnceLock<Mutex<HashMap<String, (u32, Instant)>>> = OnceLock::new();
 
-fn check_rate_limit(ip: &str, max_attempts: u32, window_secs: u64) -> bool {
-    let limiter = LOGIN_RATE_LIMITER.get_or_init(|| Mutex::new(HashMap::new()));
+fn check_rate_limit(
+    limiter: &OnceLock<Mutex<HashMap<String, (u32, Instant)>>>,
+    ip: &str,
+    max_attempts: u32,
+    window_secs: u64,
+) -> bool {
+    let limiter = limiter.get_or_init(|| Mutex::new(HashMap::new()));
     let mut map = limiter.lock();
     let now = Instant::now();
 
@@ -72,9 +78,25 @@ pub struct RefreshParams {
 /// is awaiting approval
 #[debug_handler]
 async fn register(
+    headers: HeaderMap,
     State(ctx): State<AppContext>,
     Json(params): Json<RegisterParams>,
 ) -> Result<Response> {
+    let client_ip = extract_client_ip(&headers);
+    if ctx.environment != Environment::Test
+        && !check_rate_limit(&REGISTER_RATE_LIMITER, &client_ip, 5, 15 * 60)
+    {
+        tracing::warn!(ip = client_ip, "Rate limit excedido no endpoint de cadastro");
+        return Ok((
+            StatusCode::TOO_MANY_REQUESTS,
+            [("Retry-After", "900")],
+            Json(serde_json::json!({
+                "error": "too_many_requests",
+                "description": "Muitas tentativas de cadastro. Aguarde 15 minutos."
+            })),
+        )
+            .into_response());
+    }
     let res = users::Model::create_with_password(&ctx.db, &params).await;
 
     let user = match res {
@@ -104,7 +126,9 @@ async fn login(
     let client_ip = extract_client_ip(&headers);
 
     // 1. Rate limiting por IP: Máximo 10 requisições de login por minuto (apenas fora do ambiente de teste)
-    if ctx.environment != Environment::Test && !check_rate_limit(&client_ip, 10, 60) {
+    if ctx.environment != Environment::Test
+        && !check_rate_limit(&LOGIN_RATE_LIMITER, &client_ip, 10, 60)
+    {
         tracing::warn!(ip = client_ip, "Rate limit excedido no endpoint de login");
         return bad_request("Muitas tentativas a partir deste IP. Aguarde 1 minuto.");
     }
