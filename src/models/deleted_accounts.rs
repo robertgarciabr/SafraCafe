@@ -16,6 +16,18 @@ use uuid::Uuid;
 
 static FILE_LOCK: Mutex<()> = Mutex::new(());
 
+// No Windows, File::open de um diretório retorna acesso negado. O arquivo já foi
+// sincronizado; no Unix também sincronizamos a entrada nova/renomeada do diretório.
+fn sync_parent_directory(path: &Path) -> io::Result<()> {
+    #[cfg(unix)]
+    if let Some(dir) = path.parent() {
+        fs::File::open(dir)?.sync_all()?;
+    }
+    #[cfg(not(unix))]
+    let _ = path;
+    Ok(())
+}
+
 /// Prazo (dias) igual à retenção dos backups do banco.
 pub const RETENTION_DAYS: i64 = 14;
 
@@ -46,9 +58,7 @@ pub fn record(path: &Path, pid: &Uuid, now: DateTime<Utc>) -> io::Result<()> {
     f.write_all(format!("{pid}\t{}\n", now.to_rfc3339()).as_bytes())?;
     f.sync_all()?;
     if !existed {
-        if let Some(dir) = path.parent() {
-            fs::File::open(dir)?.sync_all()?;
-        }
+        sync_parent_directory(path)?;
     }
     Ok(())
 }
@@ -127,9 +137,7 @@ pub fn prune(path: &Path, now: DateTime<Utc>, days: i64) -> io::Result<usize> {
         file.write_all(kept.concat().as_bytes())?;
         file.sync_all()?;
         fs::rename(&tmp, path)?;
-        if let Some(dir) = path.parent() {
-            fs::File::open(dir)?.sync_all()?;
-        }
+        sync_parent_directory(path)?;
         Ok::<(), io::Error>(())
     })();
     if result.is_err() {
