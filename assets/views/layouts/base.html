@@ -55,8 +55,8 @@
     
     <nav id="main-nav-bar" class="bg-white shadow-sm sticky top-0 z-50">
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div class="flex min-h-16 flex-wrap items-center justify-between gap-y-2 lg:py-2 xl:flex-nowrap xl:py-0">
-                <div class="flex items-center gap-3">
+            <div class="flex h-16 items-center justify-between gap-3">
+                <div class="flex shrink-0 items-center gap-3">
                     <div class="flex flex-shrink-0 items-center">
                         <a href="/" class="text-2xl font-bold tracking-tighter text-brand-600 flex items-center gap-1.5">
                             <span>☕</span> SafraCafé
@@ -70,7 +70,7 @@
                 </div>
 
                 <!-- Menu Desktop Agrupado (lg:flex) -->
-                <div id="nav-desktop" class="hidden lg:flex lg:w-full lg:shrink-0 lg:justify-center lg:space-x-5 xl:w-auto xl:space-x-6 xl:justify-end items-center whitespace-nowrap">
+                <div id="nav-desktop" class="hidden lg:flex lg:shrink-0 lg:space-x-5 xl:space-x-6 items-center whitespace-nowrap">
                     <!-- Dashboard -->
                     <a href="/" class="nav-link inline-flex items-center border-b-2 border-transparent px-1 pt-1 text-sm font-medium text-slate-600 hover:border-slate-300 hover:text-slate-900 transition">
                         Dashboard
@@ -141,15 +141,19 @@
                         <span>🌱</span> Agronômico
                     </a>
 
-                    <!-- Minha conta -->
-                    <a href="/conta" class="nav-link inline-flex items-center rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 ml-2 transition">
-                        👤 Minha conta
-                    </a>
-
-                    <!-- Botão Sair -->
-                    <button onclick="fazerLogout()" class="inline-flex items-center rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 hover:border-rose-300 ml-2 transition">
-                        Sair 🚪
-                    </button>
+                    <!-- Conta e saída no mesmo menu -->
+                    <div class="relative" x-data="{ open: false }">
+                        <button @click="open = !open" @click.away="open = false" :aria-expanded="open" aria-label="Menu da conta" type="button" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
+                            👤 Conta
+                            <svg class="h-4 w-4 text-slate-400 transition-transform duration-200" :class="{ 'rotate-180': open }" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+                            </svg>
+                        </button>
+                        <div x-show="open" x-transition.origin.top.right class="absolute right-0 mt-2 w-40 rounded-xl bg-white p-1.5 shadow-lg ring-1 ring-slate-900/5 z-50" style="display: none;">
+                            <a href="/conta" class="nav-link block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Minha conta</a>
+                            <button onclick="fazerLogout()" type="button" class="block w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-rose-600 hover:bg-rose-50">Sair</button>
+                        </div>
+                    </div>
                 </div>
                 
                 <!-- Botão Menu Mobile Compacto (lg:hidden) -->
