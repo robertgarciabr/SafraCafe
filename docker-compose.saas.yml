@@ -35,6 +35,7 @@ services:
   safracafe:
     image: safracafe-safracafe:latest
     restart: always
+    command: ["/usr/app/safracafe", "start", "--all"]
     depends_on:
       - smtp-proxy
     environment:

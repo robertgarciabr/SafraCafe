@@ -100,6 +100,7 @@ impl Hooks for App {
         // tasks-inject (do not remove)
         tasks.register(tasks::purge_pending::PurgePending);
         tasks.register(tasks::reapply_deletions::ReapplyDeletions);
+        tasks.register(tasks::quotes_sync::QuotesSync);
     }
     async fn truncate(ctx: &AppContext) -> Result<()> {
         truncate_table(&ctx.db, batch_traces::Entity).await?;

@@ -1600,6 +1600,20 @@ async fn test_quote_history_and_market_stats_endpoint() {
             .await;
         assert_eq!(res_q3.status_code(), 201);
 
+        // A curva é de mercado: cotações manuais do comprador não entram nela.
+        for (date, coffee_type, price_per_bag) in [
+            (three_days_ago, "Conilon Tipo 7/8 (Espírito Santo)", 900.0),
+            (today, "Conilon Tipo 7/8 (Espírito Santo)", 950.0),
+            (yesterday, "Arábica Tipo 6 (Guaxupé/MG)", 1400.0),
+        ] {
+            Worker::save_quote(&ctx, FetchedQuote {
+                coffee_type: coffee_type.to_string(),
+                price_per_bag,
+                date,
+                source: "Mercado de teste".to_string(),
+            }).await.unwrap();
+        }
+
         // 3. Consulta endpoint de histórico com days=30
         let res_history = req
             .get("/api/price-quotes/history?days=30")
@@ -1621,11 +1635,11 @@ async fn test_quote_history_and_market_stats_endpoint() {
         // Valida estatísticas de mercado do Conilon
         let conilon_stats = &history_json["conilon_stats"];
         assert!(conilon_stats.is_object());
-        assert_eq!(conilon_stats["min_price"].as_f64().unwrap(), 1200.0);
-        assert_eq!(conilon_stats["max_price"].as_f64().unwrap(), 1250.0);
-        assert_eq!(conilon_stats["avg_price"].as_f64().unwrap(), 1225.0);
-        // Variação de 1200 para 1250 = +4.17%
-        assert!(conilon_stats["variation_pct"].as_f64().unwrap() > 4.0);
+        assert_eq!(conilon_stats["min_price"].as_f64().unwrap(), 900.0);
+        assert_eq!(conilon_stats["max_price"].as_f64().unwrap(), 950.0);
+        assert_eq!(conilon_stats["avg_price"].as_f64().unwrap(), 925.0);
+        assert_eq!(history_points.len(), 3);
+        assert!(conilon_stats["variation_pct"].as_f64().unwrap() > 5.0);
     })
     .await;
 }

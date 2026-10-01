@@ -44,6 +44,16 @@ async fn get_user(
     Ok(user)
 }
 
+async fn market_buyer_ids(ctx: &AppContext) -> Result<Vec<i64>> {
+    Ok(buyers::Entity::find()
+        .filter(buyers::Column::UserId.is_null())
+        .all(&ctx.db)
+        .await?
+        .into_iter()
+        .map(|buyer| buyer.id)
+        .collect())
+}
+
 // ─── Resumo ──────────────────────────────────────────────────────────────────
 
 /// GET /api/sales/summary
@@ -52,15 +62,18 @@ async fn get_user(
 async fn summary(auth: Session, State(ctx): State<AppContext>) -> Result<Json<SalesSummaryDto>> {
     let user = get_user(&ctx, &auth).await?;
     let user_harvest_ids = user.get_harvest_ids(&ctx.db).await?;
+    let market_ids = market_buyer_ids(&ctx).await?;
 
     // Busca as cotações mais recentes de cada tipo no banco
     let conilon_quote = PqEntity::find()
+        .filter(PqCol::BuyerId.is_in(market_ids.clone()))
         .filter(price_quotes::Column::CoffeeType.contains("Conilon"))
         .order_by_desc(PqCol::Date)
         .one(&ctx.db)
         .await?;
 
     let arabica_quote = PqEntity::find()
+        .filter(PqCol::BuyerId.is_in(market_ids.clone()))
         .filter(price_quotes::Column::CoffeeType.contains("Arábica"))
         .order_by_desc(PqCol::Date)
         .one(&ctx.db)
@@ -71,13 +84,17 @@ async fn summary(auth: Session, State(ctx): State<AppContext>) -> Result<Json<Sa
         let _ = crate::workers::fetch_quotes::Worker::execute_fetch_and_store(&ctx).await;
     }
 
+    let market_ids = market_buyer_ids(&ctx).await?;
+
     let conilon_quote = PqEntity::find()
+        .filter(PqCol::BuyerId.is_in(market_ids.clone()))
         .filter(price_quotes::Column::CoffeeType.contains("Conilon"))
         .order_by_desc(PqCol::Date)
         .one(&ctx.db)
         .await?;
 
     let arabica_quote = PqEntity::find()
+        .filter(PqCol::BuyerId.is_in(market_ids))
         .filter(price_quotes::Column::CoffeeType.contains("Arábica"))
         .order_by_desc(PqCol::Date)
         .one(&ctx.db)
@@ -447,6 +464,7 @@ async fn get_quote_history(
     let start_date = chrono::Local::now().date_naive() - chrono::Duration::days(days as i64);
 
     let quotes = PqEntity::find()
+        .filter(PqCol::BuyerId.is_in(market_buyer_ids(&ctx).await?))
         .filter(price_quotes::Column::Date.gte(start_date))
         .order_by_asc(price_quotes::Column::Date)
         .all(&ctx.db)

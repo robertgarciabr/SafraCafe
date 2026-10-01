@@ -45,22 +45,22 @@
                 <span id="cotacao-conilon">--</span>
             </div>
             <div class="text-xs text-slate-500 mt-1.5 flex items-center gap-1" id="cotacao-conilon-data">
-                <span>📍 Cachoeiro / ES</span>
+                <span>📍 Espírito Santo</span>
             </div>
         </dd>
     </div>
 
-    <!-- Cotação Arábica Regional / Caparaó -->
+    <!-- Cotação física do Arábica em Guaxupé/MG -->
     <div class="overflow-hidden rounded-xl bg-white px-4 py-5 shadow sm:p-6 ring-1 ring-slate-200 flex flex-col justify-between">
         <dt class="truncate text-sm font-medium text-slate-500">
-            <span class="font-semibold text-amber-900">Arábica Tipo 6 (Caparaó / Região)</span>
+            <span class="font-semibold text-amber-900">Arábica Tipo 6 (Guaxupé/MG)</span>
         </dt>
         <dd class="mt-2 flex flex-col">
             <div class="text-2xl font-bold tracking-tight text-slate-900">
                 <span id="cotacao-arabica">--</span>
             </div>
             <div class="text-xs text-slate-500 mt-1.5 flex items-center gap-1" id="cotacao-arabica-data">
-                <span>📍 Sul / Caparaó ES</span>
+                <span>📍 Guaxupé/MG</span>
             </div>
         </dd>
     </div>
@@ -160,7 +160,7 @@
             <!-- Box Arábica -->
             <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-200">
                 <h4 class="text-xs font-bold text-amber-900 uppercase tracking-wide flex justify-between items-center">
-                    <span>Arábica Tipo 6 (Caparaó / Regional)</span>
+                    <span>Arábica Tipo 6 (Guaxupé/MG)</span>
                     <span id="arabica-var-badge" class="px-2 py-0.5 rounded text-xs font-bold bg-slate-100 text-slate-700">--%</span>
                 </h4>
                 <div class="grid grid-cols-3 gap-2 mt-3 text-center">
@@ -340,7 +340,7 @@
       
       const conilonDateEl = document.getElementById('cotacao-conilon-data');
       if (conilonDateEl && d.conilon_date && d.conilon_date !== '-') {
-        conilonDateEl.textContent = 'Cachoeiro/ES • ' + dataLocal(d.conilon_date);
+        conilonDateEl.textContent = 'Espírito Santo • ' + dataLocal(d.conilon_date);
       }
 
       const arabicaEl = document.getElementById('cotacao-arabica');
@@ -348,7 +348,7 @@
       
       const arabicaDateEl = document.getElementById('cotacao-arabica-data');
       if (arabicaDateEl && d.arabica_date && d.arabica_date !== '-') {
-        arabicaDateEl.textContent = 'Caparaó/ES • ' + dataLocal(d.arabica_date);
+        arabicaDateEl.textContent = 'Guaxupé/MG • ' + dataLocal(d.arabica_date);
       }
 
       document.getElementById('sacas-disponiveis').textContent = d.available_bags;
@@ -606,7 +606,7 @@
           pointHoverRadius: 5,
         },
         {
-          label: 'Arábica Tipo 6 (Caparaó / Região)',
+          label: 'Arábica Tipo 6 (Guaxupé/MG)',
           data: arabicaValues,
           borderColor: '#d97706',
           backgroundColor: 'rgba(217, 119, 6, 0.05)',

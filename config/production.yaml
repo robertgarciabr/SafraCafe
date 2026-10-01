@@ -128,6 +128,14 @@ database:
   dangerously_recreate: false
 
 # Authentication Configuration
+scheduler:
+  output: stdout
+  jobs:
+    refresh_market_quotes:
+      run: "quotes:sync"
+      schedule: "every 4 hours"
+      run_on_start: true
+
 auth:
   # JWT authentication
   jwt:

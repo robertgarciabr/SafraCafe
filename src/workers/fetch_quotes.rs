@@ -1,4 +1,4 @@
-use chrono::{Local, NaiveDate};
+use chrono::{Datelike, Local, NaiveDate};
 use loco_rs::prelude::*;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
 use serde::{Deserialize, Serialize};
@@ -13,6 +13,9 @@ pub struct Worker {
 }
 
 const MARKET_BUYER_NAME: &str = "Mercado Regional ES (Cooabriel / CCCV)";
+const MARKET_URL: &str = "https://www.noticiasagricolas.com.br/cotacoes/cafe";
+const CONILON_TITLE: &str = "Café Conilon - Disponível (Espírito Santo)";
+const ARABICA_TITLE: &str = "Café Arábica-Mercado Físico (Tipo 6 Bebida Dura Bica Corrida)";
 
 #[derive(Deserialize, Debug, Serialize)]
 pub struct WorkerArgs {}
@@ -50,15 +53,19 @@ impl Worker {
         Ok(saved.id)
     }
 
-    /// 1ª Fonte: Notícias Agrícolas / Mercado Físico Espírito Santo (Conilon Tipo 7/8 Cooabriel / CCCV)
-    pub async fn fetch_physical_market() -> std::result::Result<FetchedQuote, String> {
+    /// Lê as duas séries da mesma edição, sempre com a data publicada pela fonte.
+    pub async fn fetch_market_quotes_for_date(
+        requested_date: Option<NaiveDate>,
+    ) -> std::result::Result<Vec<FetchedQuote>, String> {
         let client = reqwest::Client::builder()
-            .timeout(std::time::Duration::from_secs(8))
+            .timeout(std::time::Duration::from_secs(15))
             .build()
             .map_err(|e| e.to_string())?;
-
+        let url = requested_date
+            .map(|date| format!("{MARKET_URL}/{date}"))
+            .unwrap_or_else(|| MARKET_URL.to_string());
         let res = client
-            .get("https://www.noticiasagricolas.com.br/cotacoes/cafe")
+            .get(url)
             .header(
                 "User-Agent",
                 "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
@@ -76,54 +83,60 @@ impl Worker {
             .await
             .map_err(|e| format!("Falha ao ler corpo: {e}"))?;
 
-        // 1. Tenta buscar Conilon Disponível Espírito Santo (Cooabriel / CCCV)
-        if let Some(pos) = html.find("Café Conilon - Disponível (Espírito Santo)") {
-            let slice = &html[pos..html.len().min(pos + 3000)];
-            if let Some(tbody_pos) = slice.find("<tbody") {
-                let tbody = &slice[tbody_pos..];
-                let regex_price =
-                    regex::Regex::new(r"<td>\s*([0-9]{1,3}(?:\.[0-9]{3})*,[0-9]{2})\s*</td>")
-                        .map_err(|e| e.to_string())?;
-                if let Some(caps) = regex_price.captures(tbody) {
-                    if let Some(val_str) = caps.get(1) {
-                        let clean_val = val_str.as_str().replace('.', "").replace(',', ".");
-                        if let Ok(price) = clean_val.parse::<f32>() {
-                            let today = Local::now().date_naive();
-                            return Ok(FetchedQuote {
-                                coffee_type: "Conilon Tipo 7/8 (Espírito Santo)".to_string(),
-                                price_per_bag: price,
-                                date: today,
-                                source: "Espírito Santo (CCCV / Cooabriel)".to_string(),
-                            });
-                        }
-                    }
-                }
-            }
-        }
+        Ok(Self::parse_market_quotes(&html)
+            .into_iter()
+            .filter(|q| {
+                q.date <= Local::now().date_naive()
+                    && requested_date.map_or(true, |date| q.date == date)
+            })
+            .collect())
+    }
 
-        // 2. Fallback regional: Cafe Conilon Tipo 7/8 Vitoria-ES (Safras & Mercado)
-        if let Some(pos) = html.find("Cafe Conilon Tipo 7/8 Vitoria-Es") {
-            let slice = &html[pos..html.len().min(pos + 800)];
-            let regex_price =
-                regex::Regex::new(r"<span>\s*([0-9]{1,3}(?:\.[0-9]{3})*,[0-9]{2})\s*</span>")
-                    .map_err(|e| e.to_string())?;
-            if let Some(caps) = regex_price.captures(slice) {
-                if let Some(val_str) = caps.get(1) {
-                    let clean_val = val_str.as_str().replace('.', "").replace(',', ".");
-                    if let Ok(price) = clean_val.parse::<f32>() {
-                        let today = Local::now().date_naive();
-                        return Ok(FetchedQuote {
-                            coffee_type: "Conilon Tipo 7/8 (Espírito Santo)".to_string(),
-                            price_per_bag: price,
-                            date: today,
-                            source: "Mercado Físico ES (Safras & Mercado)".to_string(),
-                        });
-                    }
-                }
-            }
+    fn parse_market_quotes(html: &str) -> Vec<FetchedQuote> {
+        let mut quotes = Vec::new();
+        for (title, row, coffee_type, source) in [
+            (
+                CONILON_TITLE,
+                "Tipo 7/8 (com até 13% de umidade e até 5% de broca)",
+                "Conilon Tipo 7/8 (Espírito Santo)",
+                "CCCV / Cooabriel via Notícias Agrícolas",
+            ),
+            (
+                ARABICA_TITLE,
+                "Guaxupé/MG (Cooxupé)",
+                "Arábica Tipo 6 (Guaxupé/MG)",
+                "Cooxupé via Notícias Agrícolas",
+            ),
+        ] {
+            let Some(start) = html.find(title) else { continue };
+            let section = &html[start..];
+            let Some(table_start) = section.find("<table") else { continue };
+            let Some(table_end) = section[table_start..].find("</table>") else { continue };
+            let table = &section[table_start..table_start + table_end];
+            let row_pattern = format!(
+                r"(?is)<tr[^>]*>\s*<td[^>]*>\s*{}\s*</td>\s*<td[^>]*>\s*([0-9]{{1,3}}(?:\.[0-9]{{3}})*,[0-9]{{2}})\s*</td>",
+                regex::escape(row)
+            );
+            let Ok(price_pattern) = regex::Regex::new(&row_pattern) else { continue };
+            let Some(price_text) = price_pattern
+                .captures(table)
+                .and_then(|caps| caps.get(1).map(|value| value.as_str()))
+            else { continue };
+            let Ok(price) = price_text.replace('.', "").replace(',', ".").parse::<f32>() else { continue };
+            let date_pattern = regex::Regex::new(r"Atualizado em:\s*(\d{2}/\d{2}/\d{4})").expect("valid date regex");
+            let Some(date_text) = date_pattern
+                .captures(&section[..section.len().min(12_000)])
+                .and_then(|caps| caps.get(1).map(|value| value.as_str()))
+            else { continue };
+            let Ok(date) = NaiveDate::parse_from_str(date_text, "%d/%m/%Y") else { continue };
+            quotes.push(FetchedQuote {
+                coffee_type: coffee_type.to_string(),
+                price_per_bag: price,
+                date,
+                source: source.to_string(),
+            });
         }
-
-        Err("Cotação do Espírito Santo não localizada na página".to_string())
+        quotes
     }
 
     /// 2ª Fonte (Fallback): Yahoo Finance (ICE Coffee C KC=F) + AwesomeAPI (USD/BRL)
@@ -222,117 +235,85 @@ impl Worker {
         Ok(true)
     }
 
-    /// Busca cotação física de Café Arábica (Regional / Caparaó / Tipo 6)
-    pub async fn fetch_arabica_market() -> std::result::Result<FetchedQuote, String> {
-        let client = reqwest::Client::builder()
-            .timeout(std::time::Duration::from_secs(8))
-            .build()
-            .map_err(|e| e.to_string())?;
-
-        let res = client
-            .get("https://www.noticiasagricolas.com.br/cotacoes/cafe")
-            .header(
-                "User-Agent",
-                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
-            )
-            .send()
+    /// Atualiza as duas cotações físicas da edição publicada mais recente.
+    pub async fn execute_fetch_and_store(ctx: &AppContext) -> Result<FetchedQuote> {
+        let quotes = Self::fetch_market_quotes_for_date(None)
             .await
-            .map_err(|e| format!("Falha na conexão: {e}"))?;
-
-        if !res.status().is_success() {
-            return Err(format!("Status HTTP inválido: {}", res.status()));
+            .map_err(|error| Error::string(&error))?;
+        for quote in &quotes {
+            Self::save_quote(ctx, quote.clone()).await?;
         }
+        quotes.into_iter().next().ok_or_else(|| Error::string("Nenhuma cotação física publicada"))
+    }
 
-        let html = res
-            .text()
-            .await
-            .map_err(|e| format!("Falha ao ler corpo: {e}"))?;
-
-        if let Some(pos) =
-            html.find("Café Arábica-Mercado Físico (Tipo 6 Bebida Dura Bica Corrida)")
-        {
-            let slice = &html[pos..html.len().min(pos + 4000)];
-            if let Some(tbody_pos) = slice.find("<tbody") {
-                let tbody = &slice[tbody_pos..];
-                let regex_price =
-                    regex::Regex::new(r"<td>\s*([0-9]{1,3}(?:\.[0-9]{3})*,[0-9]{2})\s*</td>")
-                        .map_err(|e| e.to_string())?;
-                if let Some(caps) = regex_price.captures(tbody) {
-                    if let Some(val_str) = caps.get(1) {
-                        let clean_val = val_str.as_str().replace('.', "").replace(',', ".");
-                        if let Ok(price) = clean_val.parse::<f32>() {
-                            let today = Local::now().date_naive();
-                            return Ok(FetchedQuote {
-                                coffee_type: "Arábica Tipo 6 (Caparaó / Regional)".to_string(),
-                                price_per_bag: price,
-                                date: today,
-                                source: "Mercado Regional / Notícias Agrícolas".to_string(),
-                            });
+    /// Reconstitui até um ano de pregões reais; chamada pela tarefa de manutenção.
+    pub async fn backfill_history(ctx: &AppContext, days: i64) -> Result<(usize, usize)> {
+        let today = Local::now().date_naive();
+        let mut scanned = 0;
+        let mut saved = 0;
+        for offset in (0..=days).rev() {
+            let date = today - chrono::Duration::days(offset);
+            if matches!(date.weekday(), chrono::Weekday::Sat | chrono::Weekday::Sun) {
+                continue;
+            }
+            scanned += 1;
+            match Self::fetch_market_quotes_for_date(Some(date)).await {
+                Ok(quotes) => {
+                    for quote in quotes {
+                        if Self::save_quote(ctx, quote).await? {
+                            saved += 1;
                         }
                     }
                 }
+                Err(error) => tracing::warn!(%date, %error, "Falha ao consultar pregão histórico"),
             }
         }
+        Ok((scanned, saved))
+    }
+}
 
-        Err("Cotação de Arábica não localizada".to_string())
+#[cfg(test)]
+mod tests {
+    use super::Worker;
+    use chrono::NaiveDate;
+
+    #[test]
+    fn parses_published_date_and_fixed_market_rows() {
+        let html = r#"
+            Café Arábica-Mercado Físico (Tipo 6 Bebida Dura Bica Corrida)
+            <table><tbody><tr><td>Guaxupé/MG (Cooxupé)</td><td>1.638,00</td></tr>
+            <tr><td>Poços de Caldas/MG (CaféPoços)</td><td>1.530,00</td></tr></tbody></table>
+            Atualizado em: 25/09/2026
+            Café Conilon - Disponível (Espírito Santo)
+            <table><tbody><tr><td>Tipo 7/8 (com até 13% de umidade e até 5% de broca)</td><td>908,00</td></tr></tbody></table>
+            Atualizado em: 25/09/2026
+        "#;
+        let quotes = Worker::parse_market_quotes(html);
+        assert_eq!(quotes.len(), 2);
+        assert_eq!(quotes[0].price_per_bag, 908.0);
+        assert_eq!(quotes[1].price_per_bag, 1638.0);
+        assert_eq!(quotes[0].date.to_string(), "2026-09-25");
+        assert!(quotes[1].coffee_type.contains("Guaxupé/MG"));
     }
 
-    /// Executa o pipeline de busca para ambas as cotações: Conilon ES e Arábica Regional
-    pub async fn execute_fetch_and_store(ctx: &AppContext) -> Result<FetchedQuote> {
-        // 1. Busca Conilon ES
-        let conilon_res = match Self::fetch_physical_market().await {
-            Ok(quote) => {
-                Self::save_quote(ctx, quote.clone()).await?;
-                Some(quote)
-            }
-            Err(e) => {
-                tracing::warn!("Falha ao obter Conilon ES: {e}");
-                None
-            }
-        };
+    #[test]
+    fn skips_unquoted_row_instead_of_switching_municipality() {
+        let html = r#"Café Arábica-Mercado Físico (Tipo 6 Bebida Dura Bica Corrida)
+            <table><tr><td>Guaxupé/MG (Cooxupé)</td><td>s/ cotação</td></tr>
+            <tr><td>Poços de Caldas/MG (CaféPoços)</td><td>1.590,00</td></tr></table>
+            Atualizado em: 30/09/2026"#;
+        assert!(Worker::parse_market_quotes(html).is_empty());
+    }
 
-        // 2. Busca Arábica Regional (ou fallback ICE se falhar)
-        let arabica_res = match Self::fetch_arabica_market().await {
-            Ok(quote) => {
-                Self::save_quote(ctx, quote.clone()).await?;
-                Some(quote)
-            }
-            Err(e) => {
-                tracing::warn!(
-                    target: "market_telemetry",
-                    error = %e,
-                    "Falha ao obter cotação física de Arábica. Acionando fallback ICE NY (KC=F)..."
-                );
-                match Self::fetch_ice_future_fallback().await {
-                    Ok(fb) => {
-                        tracing::warn!(
-                            target: "market_telemetry",
-                            source = %fb.source,
-                            price = fb.price_per_bag,
-                            "Fallback ICE acionado e cotação calculada com sucesso."
-                        );
-                        Self::save_quote(ctx, fb.clone()).await?;
-                        Some(fb)
-                    }
-                    Err(err_fb) => {
-                        tracing::error!(
-                            target: "market_telemetry",
-                            fallback_error = %err_fb,
-                            "Falha crítica no fallback ICE."
-                        );
-                        None
-                    }
-                }
-            }
-        };
-
-        if let Some(q) = conilon_res {
-            Ok(q)
-        } else if let Some(q) = arabica_res {
-            Ok(q)
-        } else {
-            Err(Error::string("Não foi possível obter cotações no momento"))
-        }
+    #[tokio::test]
+    #[ignore = "consulta a fonte externa sob demanda"]
+    async fn historical_source_contract() {
+        let date = NaiveDate::from_ymd_opt(2026, 9, 25).unwrap();
+        let quotes = Worker::fetch_market_quotes_for_date(Some(date)).await.unwrap();
+        assert_eq!(quotes.len(), 2);
+        assert_eq!(quotes[0].date, date);
+        assert_eq!(quotes[0].price_per_bag, 908.0);
+        assert_eq!(quotes[1].price_per_bag, 1638.0);
     }
 }
 
