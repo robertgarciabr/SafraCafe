@@ -1696,10 +1696,16 @@ async fn test_agronomy_and_weather_endpoints() {
         assert_eq!(res_weather.status_code(), 200);
         let weather_json: serde_json::Value = serde_json::from_str(&res_weather.text()).unwrap();
         assert!(weather_json["location_name"].is_string());
-        assert!(weather_json["current_temperature"].is_number());
         let daily = weather_json["daily_forecast"].as_array().unwrap();
-        assert!(!daily.is_empty(), "Previsão diária deve conter registros");
-        assert!(daily[0]["spray_condition"].is_string());
+        if weather_json["spray_window_level"] == "unknown" {
+            assert!(weather_json["current_temperature"].is_null());
+            assert!(daily.is_empty());
+        } else {
+            assert!(weather_json["current_temperature"].is_number());
+            assert!(!daily.is_empty(), "Previsão diária deve conter registros");
+            assert!(daily[0]["spray_condition"].is_string());
+            assert!(daily[0]["spray_level"].is_string());
+        }
     })
     .await;
 }

@@ -68,6 +68,7 @@ pub struct WeatherDayForecast {
     pub wind_speed_max_kmh: f32,
     pub condition_label: String,
     pub spray_condition: String, // "Ideal", "Atenção", "Não Recomendado"
+    pub spray_level: String,
     pub drying_risk_label: String, // "Favorável", "Risco de Chuva no Terreiro"
 }
 
@@ -76,8 +77,12 @@ pub struct WeatherForecastResponse {
     pub location_name: String,
     pub latitude: f32,
     pub longitude: f32,
-    pub current_temperature: f32,
-    pub current_wind_speed: f32,
+    pub current_temperature: Option<f32>,
+    pub current_wind_speed: Option<f32>,
+    pub current_humidity: Option<u8>,
+    pub weather_updated_at: Option<String>,
     pub spray_window_status: String,
+    pub spray_window_detail: String,
+    pub spray_window_level: String,
     pub daily_forecast: Vec<WeatherDayForecast>,
 }
