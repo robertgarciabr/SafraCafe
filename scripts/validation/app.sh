@@ -60,6 +60,18 @@ TOK=$(echo "$R2" | head -n -1 | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
 [ "$C2" = "200" ] && [ -n "$TOK" ]; chk "aceitar registra o aceite e abre a sessão (200 com token, obtido $C2)" $?
 C3=$(login_resp "$REG" | tail -n 1); [ "$C3" = "200" ]; chk "depois do aceite o login entra direto (200, obtido $C3)" $?
 
+WX=$(curl -s -w '\n%{http_code}' -H "Authorization: Bearer $TOK" "$BASE_URL/api/weather/forecast")
+WXC=$(echo "$WX" | tail -n 1); WXB=$(echo "$WX" | head -n -1)
+[ "$WXC" = "200" ]; chk "previsão climática autenticada responde 200 (obtido $WXC)" $?
+if echo "$WXB" | grep -q '"spray_window_level":"favorable"'; then
+  echo "$WXB" | grep -q '"spray_condition":"🌱 Janela favorável agora"'; chk "janela favorável agora também aparece no card de hoje" $?
+elif echo "$WXB" | grep -q '"spray_window_level":"avoid"'; then
+  echo "$WXB" | grep -q '"spray_window_status":"Não aplicar agora"'; chk "condição atual desfavorável aparece no aviso principal" $?
+  ! echo "$WXB" | grep -q '"spray_condition":"🌱 Janela favorável agora"'; chk "card de hoje não contradiz o aviso atual" $?
+else
+  bad "previsão climática real indisponível ou sem classificação válida"
+fi
+
 R4=$(login_resp "$REG3"); CT3=$(echo "$R4" | head -n -1 | sed -n 's/.*"consent_token":"\([^"]*\)".*/\1/p')
 D0=$(consent_post /api/auth/decline-terms "{\"consent_token\":\"$CT3\"}" | tail -n 1); [ "$D0" = "400" ]; chk "recusar sem confirmar é barrado (400, obtido $D0)" $?
 S3=$(qa_get "/qa/users/count?email=$(urlenc_email "$REG3")" | sed -n 's/.*"count":\([0-9]*\).*/\1/p'); [ "$S3" = "1" ]; chk "sem a confirmação o pré-cadastro continua" $?
