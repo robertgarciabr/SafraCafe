@@ -5,6 +5,7 @@ use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
 use serde::{Deserialize, Serialize};
 
 use crate::models::_entities::{
+    buyers,
     harvests,
     price_quotes::{self, Entity as PqEntity},
     users,
@@ -81,15 +82,24 @@ pub async fn metrics(auth: Session, State(ctx): State<AppContext>) -> Result<Res
         )
     };
 
-    // Últimas cotações
+    // Somente as séries físicas globais usadas na curva de mercado.
+    let market_ids: Vec<i64> = buyers::Entity::find()
+        .filter(buyers::Column::UserId.is_null())
+        .all(&ctx.db)
+        .await?
+        .into_iter()
+        .map(|buyer| buyer.id)
+        .collect();
     let conilon_quote = PqEntity::find()
-        .filter(price_quotes::Column::CoffeeType.contains("Conilon"))
+        .filter(price_quotes::Column::BuyerId.is_in(market_ids.clone()))
+        .filter(price_quotes::Column::CoffeeType.eq("Conilon Tipo 7/8 (Espírito Santo)"))
         .order_by_desc(price_quotes::Column::Date)
         .one(&ctx.db)
         .await?;
 
     let arabica_quote = PqEntity::find()
-        .filter(price_quotes::Column::CoffeeType.contains("Arábica"))
+        .filter(price_quotes::Column::BuyerId.is_in(market_ids))
+        .filter(price_quotes::Column::CoffeeType.eq("Arábica Tipo 6 (Guaxupé/MG)"))
         .order_by_desc(price_quotes::Column::Date)
         .one(&ctx.db)
         .await?;

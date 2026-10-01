@@ -118,17 +118,17 @@
     <div class="flex items-center gap-3">
       <div class="p-2.5 bg-amber-500/20 text-amber-400 rounded-lg border border-amber-500/30 font-bold text-lg">☕</div>
       <div>
-        <h3 class="font-semibold text-slate-100">Cotações de Referência do Espírito Santo</h3>
-        <p class="text-xs text-slate-400">Captura em tempo real via Notícias Agrícolas / CEPEA & Mercado Futuro</p>
+        <h3 class="font-semibold text-slate-100">Cotações físicas de referência (ES/MG)</h3>
+        <p class="text-xs text-slate-400">Fechamentos via Notícias Agrícolas: CCCV/Cooabriel e Cooxupé</p>
       </div>
     </div>
     <div class="flex flex-wrap items-center gap-4">
       <div class="bg-slate-800/80 px-4 py-2 rounded-lg border border-slate-700">
-        <span class="text-xs text-slate-400 block">Conilon Tipo 7/8 (Cachoeiro/Cooabriel)</span>
+        <span class="text-xs text-slate-400 block">Conilon Tipo 7/8 (Espírito Santo)</span>
         <span class="text-lg font-bold text-amber-400">R$ {{ metrics.conilon_quote | round(precision=2) }}</span>
       </div>
       <div class="bg-slate-800/80 px-4 py-2 rounded-lg border border-slate-700">
-        <span class="text-xs text-slate-400 block">Arábica Tipo 6 (Região do Caparaó)</span>
+        <span class="text-xs text-slate-400 block">Arábica Tipo 6 (Guaxupé/MG)</span>
         <span class="text-lg font-bold text-emerald-400">R$ {{ metrics.arabica_quote | round(precision=2) }}</span>
       </div>
       <form method="POST" action="/coffee/price-quotes/refresh" class="inline" hx-disable id="sincronizar-mercado">

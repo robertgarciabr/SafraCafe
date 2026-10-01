@@ -11,7 +11,7 @@ use serde::Serialize;
 
 use super::accounts::build_views;
 use super::{get_authenticated_admin, layout_context, merge};
-use crate::models::_entities::price_quotes;
+use crate::models::_entities::{buyers, price_quotes};
 
 #[derive(Serialize)]
 pub struct MacroMetrics {
@@ -59,15 +59,21 @@ pub async fn dashboard_view(
     let total_bags_sold = totals.try_get_by_index::<i64>(2)?;
     let total_revenue_brl = totals.try_get_by_index::<f64>(3)? as f32;
 
-    // Cotações mais recentes. O worker grava o tipo completo (ex.: "Conilon Tipo 7/8
-    // (Espírito Santo)", "Arábica (ICE Nova York KC=F)"), nunca só "Conilon"/"Arabica" —
-    // por isso o filtro é por substring (.contains), igual já era feito em sales.rs.
-    // Achado real: com .eq() exato o valor nunca batia e a cotação sempre aparecia 0.
+    // Os preços exibidos vêm somente das séries físicas globais, nunca de um comprador particular.
+    let market_ids: Vec<i64> = buyers::Entity::find()
+        .filter(buyers::Column::UserId.is_null())
+        .all(&ctx.db)
+        .await?
+        .into_iter()
+        .map(|buyer| buyer.id)
+        .collect();
     let last_quote = |tipo: &'static str| {
         let db = ctx.db.clone();
+        let ids = market_ids.clone();
         async move {
             price_quotes::Entity::find()
-                .filter(price_quotes::Column::CoffeeType.contains(tipo))
+                .filter(price_quotes::Column::BuyerId.is_in(ids))
+                .filter(price_quotes::Column::CoffeeType.eq(tipo))
                 .order_by_desc(price_quotes::Column::Date)
                 .one(&db)
                 .await
@@ -84,8 +90,8 @@ pub async fn dashboard_view(
         } else {
             0.0
         },
-        conilon_quote: last_quote("Conilon").await?,
-        arabica_quote: last_quote("Arábica").await?,
+        conilon_quote: last_quote("Conilon Tipo 7/8 (Espírito Santo)").await?,
+        arabica_quote: last_quote("Arábica Tipo 6 (Guaxupé/MG)").await?,
     };
 
     // Sistema: tamanho do banco, backups e tempo no ar

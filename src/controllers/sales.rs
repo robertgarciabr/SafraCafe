@@ -67,14 +67,14 @@ async fn summary(auth: Session, State(ctx): State<AppContext>) -> Result<Json<Sa
     // Busca as cotações mais recentes de cada tipo no banco
     let conilon_quote = PqEntity::find()
         .filter(PqCol::BuyerId.is_in(market_ids.clone()))
-        .filter(price_quotes::Column::CoffeeType.contains("Conilon"))
+        .filter(price_quotes::Column::CoffeeType.eq("Conilon Tipo 7/8 (Espírito Santo)"))
         .order_by_desc(PqCol::Date)
         .one(&ctx.db)
         .await?;
 
     let arabica_quote = PqEntity::find()
         .filter(PqCol::BuyerId.is_in(market_ids.clone()))
-        .filter(price_quotes::Column::CoffeeType.contains("Arábica"))
+        .filter(price_quotes::Column::CoffeeType.eq("Arábica Tipo 6 (Guaxupé/MG)"))
         .order_by_desc(PqCol::Date)
         .one(&ctx.db)
         .await?;
@@ -88,14 +88,14 @@ async fn summary(auth: Session, State(ctx): State<AppContext>) -> Result<Json<Sa
 
     let conilon_quote = PqEntity::find()
         .filter(PqCol::BuyerId.is_in(market_ids.clone()))
-        .filter(price_quotes::Column::CoffeeType.contains("Conilon"))
+        .filter(price_quotes::Column::CoffeeType.eq("Conilon Tipo 7/8 (Espírito Santo)"))
         .order_by_desc(PqCol::Date)
         .one(&ctx.db)
         .await?;
 
     let arabica_quote = PqEntity::find()
         .filter(PqCol::BuyerId.is_in(market_ids))
-        .filter(price_quotes::Column::CoffeeType.contains("Arábica"))
+        .filter(price_quotes::Column::CoffeeType.eq("Arábica Tipo 6 (Guaxupé/MG)"))
         .order_by_desc(PqCol::Date)
         .one(&ctx.db)
         .await?;
@@ -465,6 +465,11 @@ async fn get_quote_history(
 
     let quotes = PqEntity::find()
         .filter(PqCol::BuyerId.is_in(market_buyer_ids(&ctx).await?))
+        .filter(
+            sea_orm::Condition::any()
+                .add(PqCol::CoffeeType.eq("Conilon Tipo 7/8 (Espírito Santo)"))
+                .add(PqCol::CoffeeType.eq("Arábica Tipo 6 (Guaxupé/MG)")),
+        )
         .filter(price_quotes::Column::Date.gte(start_date))
         .order_by_asc(price_quotes::Column::Date)
         .all(&ctx.db)
