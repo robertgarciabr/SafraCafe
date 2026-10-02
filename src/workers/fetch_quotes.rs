@@ -14,6 +14,7 @@ pub struct Worker {
 
 const MARKET_BUYER_NAME: &str = "Mercado físico ES (CCCV)";
 const CCCV_URL: &str = "https://www.cccv.org.br/cotacao/";
+const CCCV_BULLETIN_URL: &str = "https://www.cccv.org.br/boletim-informativo/";
 const SINDICAFE_URL: &str = "https://sindicafe.com.br/";
 pub const ARABICA_ES_TYPE: &str = "Arábica Bebida Dura (Espírito Santo)";
 pub const CONILON_ES_TYPE: &str = "Conilon Tipo 7/8 (Espírito Santo)";
@@ -79,6 +80,13 @@ impl Worker {
             .timeout(std::time::Duration::from_secs(15))
             .build()
             .map_err(|e| e.to_string())?;
+        Self::fetch_html_with_client(&client, url).await
+    }
+
+    async fn fetch_html_with_client(
+        client: &reqwest::Client,
+        url: &str,
+    ) -> std::result::Result<String, String> {
         let response = client
             .get(url)
             .header("User-Agent", "Mozilla/5.0 (compatible; SafraCafe/1.0)")
@@ -210,6 +218,60 @@ impl Worker {
         Self::es_quotes(date, arabica, conilon, "CCCV via Sindicafé")
     }
 
+    /// Uma edição do boletim do CCCV, inclusive quando a safra indicada não foi cotada.
+    fn parse_cccv_bulletin(html: &str) -> Option<(NaiveDate, Vec<FetchedQuote>)> {
+        let date_pattern =
+            regex::Regex::new(r"Cotação do café referente ao dia\s*(\d{2}/\d{2}/\d{4})")
+                .expect("valid CCCV bulletin date regex");
+        let date = date_pattern
+            .captures(html)
+            .and_then(|caps| NaiveDate::parse_from_str(&caps[1], "%d/%m/%Y").ok())?;
+        if date > Local::now().date_naive() {
+            return None;
+        }
+        let arabica_pattern = regex::Regex::new(
+            r#"(?is)Bebida "dura".*?</p></li>\s*<li[^>]*><p[^>]*>\s*R\$\s*([\d.,]+)\s*</p>"#,
+        )
+        .expect("valid CCCV bulletin arabica regex");
+        let conilon_pattern = regex::Regex::new(
+            r"(?is)Bica corrida, tipo 7/8.*?</p></li>\s*<li[^>]*><p[^>]*>\s*R\$\s*([\d.,]+)\s*</p>",
+        )
+        .expect("valid CCCV bulletin conilon regex");
+        let arabica = arabica_pattern
+            .captures(html)
+            .and_then(|caps| Self::parse_price(&caps[1]));
+        let conilon = conilon_pattern
+            .captures(html)
+            .and_then(|caps| Self::parse_price(&caps[1]));
+        Some((
+            date,
+            Self::es_quotes(date, arabica, conilon, "CCCV — boletim diário"),
+        ))
+    }
+
+    /// Percorre edições datadas até o início do período, sem preencher dias sem cotação.
+    pub async fn fetch_cccv_bulletin_history(
+        days: i64,
+    ) -> std::result::Result<Vec<FetchedQuote>, String> {
+        let client = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(15))
+            .build()
+            .map_err(|e| e.to_string())?;
+        let cutoff = Local::now().date_naive() - chrono::Duration::days(days);
+        let mut quotes = Vec::new();
+        for page in 0..400 {
+            let url = format!("{CCCV_BULLETIN_URL}?p={page}");
+            let html = Self::fetch_html_with_client(&client, &url).await?;
+            let (date, daily) = Self::parse_cccv_bulletin(&html)
+                .ok_or_else(|| format!("Boletim CCCV sem data válida: {url}"))?;
+            if date < cutoff {
+                return Ok(quotes);
+            }
+            quotes.extend(daily);
+        }
+        Err("Boletim CCCV excedeu 400 edições sem alcançar o início do período".to_string())
+    }
+
     /// Salva a cotação coletada no banco de dados se for nova para o dia
     pub async fn save_quote(ctx: &AppContext, quote: FetchedQuote) -> Result<bool> {
         let buyer_id = Self::get_or_create_market_buyer(ctx).await?;
@@ -288,6 +350,13 @@ impl Worker {
         let cutoff = Local::now().date_naive() - chrono::Duration::days(days);
         let mut dates = std::collections::BTreeSet::new();
         let mut by_market_day = std::collections::BTreeMap::new();
+        for quote in Self::fetch_cccv_bulletin_history(days)
+            .await
+            .map_err(|error| Error::string(&error))?
+        {
+            dates.insert(quote.date);
+            by_market_day.insert((quote.date, quote.coffee_type.clone()), quote);
+        }
         for result in [
             Self::fetch_cccv_quotes().await,
             Self::fetch_sindicafe_quotes().await,
@@ -345,6 +414,26 @@ mod tests {
         assert_eq!(quotes[0].coffee_type, super::ARABICA_ES_TYPE);
         assert_eq!(quotes[0].price_per_bag, 1465.0);
         assert_eq!(quotes[1].price_per_bag, 931.0);
+    }
+
+    #[test]
+    fn parses_bulletin_prices_and_skips_unquoted_values() {
+        let quoted = r#"Cotação do café referente ao dia 30/09/2026
+            <li><p>Bebida "dura", bica corrida</p></li>
+            <li><p style="text-align: center;">R$ 1.494,00</p></li>
+            <li><p>Bica corrida, tipo 7/8, com até 13% de umidade</p></li>
+            <li><p style="text-align: center;">R$ 940,00</p></li>"#;
+        let (date, quotes) = Worker::parse_cccv_bulletin(quoted).unwrap();
+        assert_eq!(date.to_string(), "2026-09-30");
+        assert_eq!(quotes.len(), 2);
+        assert_eq!(quotes[0].price_per_bag, 1494.0);
+        assert_eq!(quotes[1].price_per_bag, 940.0);
+
+        let unquoted = r#"Cotação do café referente ao dia 08/12/2025
+            <li><p>Bebida "dura", bica corrida</p></li><li><p>*</p></li>
+            <li><p>Bica corrida, tipo 7/8</p></li><li><p>*</p></li>"#;
+        let (_, quotes) = Worker::parse_cccv_bulletin(unquoted).unwrap();
+        assert!(quotes.is_empty());
     }
 
     #[tokio::test]
