@@ -112,53 +112,19 @@
         <canvas id="harvestChart" height="200"></canvas>
     </div>
 
-    <!-- Calls to Action -->
+    <!-- Histórico de cotações -->
     <div class="bg-white p-6 rounded-xl shadow-sm ring-1 ring-slate-200">
-        <h3 class="text-base font-semibold leading-6 text-slate-900 mb-4">Ações Rápidas</h3>
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <a href="/costs/new" class="relative flex items-center space-x-3 rounded-lg border border-slate-300 bg-white px-6 py-5 shadow-sm focus-within:ring-2 focus-within:ring-brand-500 focus-within:ring-offset-2 hover:border-slate-400">
-                <div class="flex-shrink-0">
-                    <span class="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-red-100">
-                        <svg class="h-6 w-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
-                    </span>
-                </div>
-                <div class="min-w-0 flex-1">
-                    <span class="focus:outline-none">
-                        <span class="absolute inset-0" aria-hidden="true"></span>
-                        <p class="text-sm font-medium text-slate-900">Lançar Custo</p>
-                        <p class="truncate text-sm text-slate-500">Insumos e mão de obra</p>
-                    </span>
-                </div>
-            </a>
-            <a href="/sales" class="relative flex items-center space-x-3 rounded-lg border border-slate-300 bg-white px-6 py-5 shadow-sm focus-within:ring-2 focus-within:ring-brand-500 focus-within:ring-offset-2 hover:border-slate-400">
-                <div class="flex-shrink-0">
-                    <span class="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-100">
-                        <svg class="h-6 w-6 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                    </span>
-                </div>
-                <div class="min-w-0 flex-1">
-                    <span class="focus:outline-none">
-                        <span class="absolute inset-0" aria-hidden="true"></span>
-                        <p class="text-sm font-medium text-slate-900">Registrar Venda</p>
-                        <p class="truncate text-sm text-slate-500">Compradores e preços</p>
-                    </span>
-                </div>
-            </a>
-            <a href="/reports" class="relative flex items-center space-x-3 rounded-lg border border-slate-300 bg-white px-6 py-5 shadow-sm focus-within:ring-2 focus-within:ring-brand-500 focus-within:ring-offset-2 hover:border-slate-400">
-                <div class="flex-shrink-0">
-                    <span class="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-100">
-                        <svg class="h-6 w-6 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-                    </span>
-                </div>
-                <div class="min-w-0 flex-1">
-                    <span class="focus:outline-none">
-                        <span class="absolute inset-0" aria-hidden="true"></span>
-                        <p class="text-sm font-medium text-slate-900">Relatórios & CSV</p>
-                        <p class="truncate text-sm text-slate-500">Balanço e exportação</p>
-                    </span>
-                </div>
-            </a>
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <h3 class="text-base font-semibold leading-6 text-slate-900">Histórico de Cotações</h3>
+            <div class="inline-flex rounded-md shadow-sm" role="group" aria-label="Período das cotações">
+                <button type="button" onclick="mudarPeriodoCotacoesDashboard(7)" id="dash-quotes-7" class="px-2 py-1 text-xs rounded-l-md border border-slate-300 bg-white text-slate-700">7 dias</button>
+                <button type="button" onclick="mudarPeriodoCotacoesDashboard(30)" id="dash-quotes-30" class="px-2 py-1 text-xs border-y border-r border-slate-300 bg-brand-50 text-brand-700">30 dias</button>
+                <button type="button" onclick="mudarPeriodoCotacoesDashboard(90)" id="dash-quotes-90" class="px-2 py-1 text-xs border-y border-r border-slate-300 bg-white text-slate-700">90 dias</button>
+                <button type="button" onclick="mudarPeriodoCotacoesDashboard(365)" id="dash-quotes-365" class="px-2 py-1 text-xs rounded-r-md border-y border-r border-slate-300 bg-white text-slate-700">1 ano</button>
+            </div>
         </div>
+        <div class="relative h-64"><canvas id="dashboardQuotesChart" role="img" aria-label="Histórico das cotações de Conilon e Arábica"></canvas></div>
+        <p id="dashboard-quotes-status" class="mt-2 text-xs text-slate-500">Carregando cotações...</p>
     </div>
 </div>
 
@@ -187,6 +153,116 @@
                 scales: { y: { beginAtZero: true } }
             }
         });
+    }
+
+    let dashboardQuotePeriod = 30;
+    let dashboardQuoteRequest = 0;
+
+    async function carregarCotacoesDashboard(dias) {
+        const canvas = document.getElementById('dashboardQuotesChart');
+        const status = document.getElementById('dashboard-quotes-status');
+        if (!canvas || !status) return;
+        const request = ++dashboardQuoteRequest;
+        status.textContent = 'Carregando cotações...';
+        try {
+            const response = await window.fetchAutenticado('/api/price-quotes/history?days=' + dias);
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            const data = await response.json();
+            if (request !== dashboardQuoteRequest || !canvas.isConnected) return;
+
+            if (window.dashboardQuotesChartInstance) {
+                window.dashboardQuotesChartInstance.destroy();
+                window.dashboardQuotesChartInstance = null;
+            }
+            if (!data.history.length) {
+                status.textContent = 'Sem cotações no período selecionado.';
+                return;
+            }
+
+            const labels = data.history.map(p => window.formatarDataBR(p.date));
+            const datasets = [
+                {
+                    label: 'Conilon 7/8 (ES)',
+                    data: data.history.map(p => p.conilon_price),
+                    borderColor: '#15803d',
+                    backgroundColor: 'rgba(21, 128, 61, 0.08)',
+                    borderWidth: 2.5,
+                    tension: 0.25,
+                    fill: true,
+                    pointRadius: labels.length > 30 ? 0 : 2,
+                    pointHoverRadius: 5
+                },
+                {
+                    label: 'Arábica Tipo 6 (MG)',
+                    data: data.history.map(p => p.arabica_price),
+                    borderColor: '#d97706',
+                    backgroundColor: 'rgba(217, 119, 6, 0.05)',
+                    borderWidth: 2,
+                    tension: 0.25,
+                    fill: true,
+                    spanGaps: true,
+                    segment: {
+                        borderDash: context => context.p1DataIndex - context.p0DataIndex > 1 ? [5, 5] : undefined
+                    },
+                    pointRadius: labels.length > 30 ? 0 : 2,
+                    pointHoverRadius: 5
+                }
+            ];
+            if (data.break_even > 0) {
+                datasets.push({
+                    label: 'Ponto de equilíbrio',
+                    data: labels.map(() => data.break_even),
+                    borderColor: '#e11d48',
+                    borderWidth: 1.8,
+                    borderDash: [5, 5],
+                    pointRadius: 0,
+                    fill: false
+                });
+            }
+
+            window.dashboardQuotesChartInstance = new Chart(canvas, {
+                type: 'line',
+                data: { labels, datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { position: 'top', labels: { boxWidth: 10, usePointStyle: true, font: { size: 10 } } },
+                        tooltip: { callbacks: {
+                            label: context => context.parsed.y == null
+                                ? context.dataset.label + ': sem cotação'
+                                : context.dataset.label + ': ' + new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(context.parsed.y)
+                        } }
+                    },
+                    scales: {
+                        y: { ticks: { callback: value => 'R$ ' + value }, grid: { color: 'rgba(0, 0, 0, 0.04)' } },
+                        x: { grid: { display: false }, ticks: { maxTicksLimit: 6, font: { size: 10 } } }
+                    }
+                }
+            });
+            status.textContent = 'Trechos pontilhados ligam cotações conhecidas quando não houve cotação do Arábica.';
+        } catch (e) {
+            if (request === dashboardQuoteRequest && canvas.isConnected) {
+                status.textContent = 'Não foi possível carregar as cotações.';
+            }
+            console.warn('Erro ao carregar cotações da dashboard:', e);
+        }
+    }
+
+    function mudarPeriodoCotacoesDashboard(dias) {
+        dashboardQuotePeriod = dias;
+        [7, 30, 90, 365].forEach(periodo => {
+            const button = document.getElementById('dash-quotes-' + periodo);
+            if (!button) return;
+            const active = periodo === dias;
+            button.classList.toggle('bg-brand-50', active);
+            button.classList.toggle('text-brand-700', active);
+            button.classList.toggle('bg-white', !active);
+            button.classList.toggle('text-slate-700', !active);
+            button.setAttribute('aria-pressed', String(active));
+        });
+        carregarCotacoesDashboard(dias);
     }
 
     async function carregarDashboardMetricas() {
@@ -302,12 +378,16 @@
         }
     }
 
-    // Inicializador resiliente compatível com navegação HTMX Boost e carga tradicional
+    // Inicializador compatível com navegação HTMX Boost e carga tradicional
+    let dashboardInitializedCanvas = null;
     function initDashboard() {
-        if (document.getElementById('harvestChart')) {
+        const harvestCanvas = document.getElementById('harvestChart');
+        if (harvestCanvas && harvestCanvas !== dashboardInitializedCanvas) {
+            dashboardInitializedCanvas = harvestCanvas;
             renderHarvestChart(['2024', '2025', '2026'], [0, 0, 0]);
             carregarDashboardMetricas();
             carregarPrevisaoTempo();
+            mudarPeriodoCotacoesDashboard(dashboardQuotePeriod);
             if (!window.safracafeWeatherTimer) {
                 window.safracafeWeatherTimer = setInterval(() => {
                     if (document.visibilityState === 'visible' && document.getElementById('weather-card')) {
@@ -318,8 +398,12 @@
         }
     }
 
-    // Executa imediatamente caso o DOM já esteja pronto
-    initDashboard();
+    // O helper fetchAutenticado do layout é definido após o conteúdo da página.
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initDashboard, { once: true });
+    } else {
+        initDashboard();
+    }
 
     // Registra listener no HTMX para quando o usuário retornar à Dashboard via troca de aba/módulo
     document.body.addEventListener('htmx:load', function(evt) {
