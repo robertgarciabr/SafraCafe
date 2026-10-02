@@ -91,7 +91,7 @@ pub async fn dashboard_view(
             0.0
         },
         conilon_quote: last_quote("Conilon Tipo 7/8 (Espírito Santo)").await?,
-        arabica_quote: last_quote("Arábica Tipo 6 (Guaxupé/MG)").await?,
+        arabica_quote: last_quote(crate::workers::fetch_quotes::ARABICA_ES_TYPE).await?,
     };
 
     // Sistema: tamanho do banco, backups e tempo no ar

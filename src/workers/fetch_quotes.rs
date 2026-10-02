@@ -1,4 +1,4 @@
-use chrono::{Datelike, Local, NaiveDate};
+use chrono::{Local, NaiveDate};
 use loco_rs::prelude::*;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
 use serde::{Deserialize, Serialize};
@@ -12,10 +12,11 @@ pub struct Worker {
     pub ctx: AppContext,
 }
 
-const MARKET_BUYER_NAME: &str = "Mercado Regional ES (Cooabriel / CCCV)";
-const MARKET_URL: &str = "https://www.noticiasagricolas.com.br/cotacoes/cafe";
-const CONILON_TITLE: &str = "Café Conilon - Disponível (Espírito Santo)";
-const ARABICA_TITLE: &str = "Café Arábica-Mercado Físico (Tipo 6 Bebida Dura Bica Corrida)";
+const MARKET_BUYER_NAME: &str = "Mercado físico ES (CCCV)";
+const CCCV_URL: &str = "https://www.cccv.org.br/cotacao/";
+const SINDICAFE_URL: &str = "https://sindicafe.com.br/";
+pub const ARABICA_ES_TYPE: &str = "Arábica Bebida Dura (Espírito Santo)";
+pub const CONILON_ES_TYPE: &str = "Conilon Tipo 7/8 (Espírito Santo)";
 
 #[derive(Deserialize, Debug, Serialize)]
 pub struct WorkerArgs {}
@@ -30,7 +31,7 @@ pub struct FetchedQuote {
 }
 
 impl Worker {
-    /// Obtém ou cadastra o comprador de referência de mercado (ex: Mercado Físico / CEPEA)
+    /// Obtém ou cadastra a referência do mercado físico do ES.
     pub async fn get_or_create_market_buyer(ctx: &AppContext) -> Result<i64> {
         if let Some(buyer) = BuyerEntity::find()
             .filter(buyers::Column::UserId.is_null())
@@ -53,147 +54,160 @@ impl Worker {
         Ok(saved.id)
     }
 
-    /// Lê as duas séries da mesma edição, sempre com a data publicada pela fonte.
-    pub async fn fetch_market_quotes_for_date(
-        requested_date: Option<NaiveDate>,
-    ) -> std::result::Result<Vec<FetchedQuote>, String> {
+    /// Série diária do mercado físico capixaba, publicada pelo CCCV para o mês corrente.
+    pub async fn fetch_cccv_quotes() -> std::result::Result<Vec<FetchedQuote>, String> {
+        let html = Self::fetch_html(CCCV_URL).await?;
+        let quotes = Self::parse_cccv_quotes(&html);
+        if quotes.is_empty() {
+            return Err("CCCV sem cotação publicada no mês corrente".to_string());
+        }
+        Ok(quotes)
+    }
+
+    /// Publicação independente das mesmas cotações do CCCV, com data explícita.
+    pub async fn fetch_sindicafe_quotes() -> std::result::Result<Vec<FetchedQuote>, String> {
+        let html = Self::fetch_html(SINDICAFE_URL).await?;
+        let quotes = Self::parse_sindicafe_quotes(&html);
+        if quotes.is_empty() {
+            return Err("Sindicafé sem cotação CCCV válida".to_string());
+        }
+        Ok(quotes)
+    }
+
+    async fn fetch_html(url: &str) -> std::result::Result<String, String> {
         let client = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(15))
             .build()
             .map_err(|e| e.to_string())?;
-        let url = requested_date
-            .map(|date| format!("{MARKET_URL}/{date}"))
-            .unwrap_or_else(|| MARKET_URL.to_string());
-        let res = client
+        let response = client
             .get(url)
-            .header(
-                "User-Agent",
-                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
-            )
+            .header("User-Agent", "Mozilla/5.0 (compatible; SafraCafe/1.0)")
             .send()
             .await
-            .map_err(|e| format!("Falha na conexão: {e}"))?;
-
-        if !res.status().is_success() {
-            return Err(format!("Status HTTP inválido: {}", res.status()));
+            .map_err(|e| format!("Falha ao consultar {url}: {e}"))?;
+        if !response.status().is_success() {
+            return Err(format!("{url} respondeu HTTP {}", response.status()));
         }
-
-        let html = res
+        response
             .text()
             .await
-            .map_err(|e| format!("Falha ao ler corpo: {e}"))?;
-
-        Ok(Self::parse_market_quotes(&html)
-            .into_iter()
-            .filter(|q| {
-                q.date <= Local::now().date_naive()
-                    && requested_date.map_or(true, |date| q.date == date)
-            })
-            .collect())
+            .map_err(|e| format!("Falha ao ler {url}: {e}"))
     }
 
-    fn parse_market_quotes(html: &str) -> Vec<FetchedQuote> {
+    fn parse_price(value: &str) -> Option<f32> {
+        let price = value
+            .trim()
+            .replace('.', "")
+            .replace(',', ".")
+            .parse::<f32>()
+            .ok()?;
+        (price.is_finite() && price > 0.0).then_some(price)
+    }
+
+    fn es_quotes(
+        date: NaiveDate,
+        arabica: Option<f32>,
+        conilon: Option<f32>,
+        source: &str,
+    ) -> Vec<FetchedQuote> {
         let mut quotes = Vec::new();
-        for (title, row, coffee_type, source) in [
-            (
-                CONILON_TITLE,
-                "Tipo 7/8 (com até 13% de umidade e até 5% de broca)",
-                "Conilon Tipo 7/8 (Espírito Santo)",
-                "CCCV / Cooabriel via Notícias Agrícolas",
-            ),
-            (
-                ARABICA_TITLE,
-                "Guaxupé/MG (Cooxupé)",
-                "Arábica Tipo 6 (Guaxupé/MG)",
-                "Cooxupé via Notícias Agrícolas",
-            ),
-        ] {
-            let Some(start) = html.find(title) else { continue };
-            let section = &html[start..];
-            let Some(table_start) = section.find("<table") else { continue };
-            let Some(table_end) = section[table_start..].find("</table>") else { continue };
-            let table = &section[table_start..table_start + table_end];
-            let row_pattern = format!(
-                r"(?is)<tr[^>]*>\s*<td[^>]*>\s*{}\s*</td>\s*<td[^>]*>\s*([0-9]{{1,3}}(?:\.[0-9]{{3}})*,[0-9]{{2}})\s*</td>",
-                regex::escape(row)
-            );
-            let Ok(price_pattern) = regex::Regex::new(&row_pattern) else { continue };
-            let Some(price_text) = price_pattern
-                .captures(table)
-                .and_then(|caps| caps.get(1).map(|value| value.as_str()))
-            else { continue };
-            let Ok(price) = price_text.replace('.', "").replace(',', ".").parse::<f32>() else { continue };
-            let date_pattern = regex::Regex::new(r"Atualizado em:\s*(\d{2}/\d{2}/\d{4})").expect("valid date regex");
-            let Some(date_text) = date_pattern
-                .captures(&section[..section.len().min(12_000)])
-                .and_then(|caps| caps.get(1).map(|value| value.as_str()))
-            else { continue };
-            let Ok(date) = NaiveDate::parse_from_str(date_text, "%d/%m/%Y") else { continue };
-            quotes.push(FetchedQuote {
-                coffee_type: coffee_type.to_string(),
-                price_per_bag: price,
-                date,
-                source: source.to_string(),
-            });
+        for (coffee_type, price) in [(ARABICA_ES_TYPE, arabica), (CONILON_ES_TYPE, conilon)] {
+            if let Some(price_per_bag) = price {
+                quotes.push(FetchedQuote {
+                    coffee_type: coffee_type.to_string(),
+                    price_per_bag,
+                    date,
+                    source: source.to_string(),
+                });
+            }
         }
         quotes
     }
 
-    /// 2ª Fonte (Fallback): Yahoo Finance (ICE Coffee C KC=F) + AwesomeAPI (USD/BRL)
-    pub async fn fetch_ice_future_fallback() -> std::result::Result<FetchedQuote, String> {
-        let client = reqwest::Client::builder()
-            .timeout(std::time::Duration::from_secs(8))
-            .build()
-            .map_err(|e| e.to_string())?;
-
-        // 1. Cotação ICE KC=F em cents/lb
-        let yf_res = client
-            .get("https://query1.finance.yahoo.com/v8/finance/chart/KC=F")
-            .header("User-Agent", "Mozilla/5.0")
-            .send()
-            .await
-            .map_err(|e| format!("Erro Yahoo Finance: {e}"))?;
-
-        let yf_json: serde_json::Value = yf_res
-            .json()
-            .await
-            .map_err(|e| format!("Erro parse JSON Yahoo Finance: {e}"))?;
-
-        let price_cents = yf_json["chart"]["result"][0]["meta"]["regularMarketPrice"]
-            .as_f64()
-            .ok_or_else(|| "regularMarketPrice não encontrado".to_string())?;
-
-        // 2. Cotação USD/BRL
-        let usd_res = client
-            .get("https://economia.awesomeapi.com.br/json/last/USD-BRL")
-            .send()
-            .await
-            .map_err(|e| format!("Erro AwesomeAPI: {e}"))?;
-
-        let usd_json: serde_json::Value = usd_res
-            .json()
-            .await
-            .map_err(|e| format!("Erro parse JSON USD-BRL: {e}"))?;
-
-        let usd_rate_str = usd_json["USDBRL"]["bid"]
-            .as_str()
-            .ok_or_else(|| "bid USD-BRL não encontrado".to_string())?;
-
-        let usd_rate = usd_rate_str
-            .parse::<f64>()
-            .map_err(|e| format!("Erro parse taxa USD: {e}"))?;
-
-        // Cálculo: 1 saca de 60kg = 132.277 libras-peso (lbs)
-        // KC=F é cotado em cents de dólar por libra.
-        let price_per_bag = ((price_cents / 100.0) * 132.277357 * usd_rate) as f32;
+    fn parse_cccv_quotes(html: &str) -> Vec<FetchedQuote> {
+        let header = regex::Regex::new(
+            r"(?i)Cotação do café referente ao mês de\s+([[:alpha:]]+) de (\d{4})",
+        )
+        .expect("valid CCCV header regex");
+        let Some(caps) = header.captures(html) else {
+            return Vec::new();
+        };
+        let month = match caps[1].to_lowercase().as_str() {
+            "janeiro" => 1,
+            "fevereiro" => 2,
+            "março" => 3,
+            "abril" => 4,
+            "maio" => 5,
+            "junho" => 6,
+            "julho" => 7,
+            "agosto" => 8,
+            "setembro" => 9,
+            "outubro" => 10,
+            "novembro" => 11,
+            "dezembro" => 12,
+            _ => return Vec::new(),
+        };
+        let Ok(year) = caps[2].parse::<i32>() else {
+            return Vec::new();
+        };
+        let row = regex::Regex::new(
+            r#"(?is)<tr[^>]*>\s*<td[^>]*>\s*(\d{1,2})\s*</td>\s*<td[^>]*>\s*([\d.,]+|-)\s*</td>\s*<td[^>]*>\s*(?:[\d.,]+|-)\s*</td>\s*<td[^>]*>\s*([\d.,]+|-)\s*</td>"#
+        ).expect("valid CCCV row regex");
         let today = Local::now().date_naive();
+        let mut quotes = Vec::new();
+        for capture in row.captures_iter(html) {
+            let Ok(day) = capture[1].parse::<u32>() else {
+                continue;
+            };
+            let Some(date) = NaiveDate::from_ymd_opt(year, month, day) else {
+                continue;
+            };
+            if date > today {
+                continue;
+            }
+            quotes.extend(Self::es_quotes(
+                date,
+                Self::parse_price(&capture[2]),
+                Self::parse_price(&capture[3]),
+                "CCCV — mercado físico do ES",
+            ));
+        }
+        quotes
+    }
 
-        Ok(FetchedQuote {
-            coffee_type: "Arábica (ICE Nova York KC=F)".to_string(),
-            price_per_bag: (price_per_bag * 100.0).round() / 100.0,
-            date: today,
-            source: "ICE Futures / Yahoo Finance (KC=F)".to_string(),
-        })
+    fn parse_sindicafe_quotes(html: &str) -> Vec<FetchedQuote> {
+        let date_pattern = regex::Regex::new(r"Data da Cotação:\s*(\d{2}/\d{2}/\d{4})")
+            .expect("valid Sindicafé date regex");
+        let Some(date) = date_pattern
+            .captures(html)
+            .and_then(|caps| NaiveDate::parse_from_str(&caps[1], "%d/%m/%Y").ok())
+        else {
+            return Vec::new();
+        };
+        if date > Local::now().date_naive()
+            || !html.contains("Centro do Comércio de Café de Vitória")
+        {
+            return Vec::new();
+        }
+        let table_pattern = regex::Regex::new(r#"(?is)<table\s+class="cotacao"[^>]*>.*?</table>"#)
+            .expect("valid Sindicafé table regex");
+        let value_pattern =
+            regex::Regex::new(r"R\$:\s*([\d.,]+)").expect("valid Sindicafé price regex");
+        let mut arabica = None;
+        let mut conilon = None;
+        for table in table_pattern.find_iter(html).take(2) {
+            let text = table.as_str();
+            let price = value_pattern
+                .captures(text)
+                .and_then(|caps| Self::parse_price(&caps[1]));
+            if text.contains("Arábica") && text.contains("Bebida") {
+                arabica = price;
+            }
+            if text.contains("Conilon") && text.contains("Bica corrida") {
+                conilon = price;
+            }
+        }
+        Self::es_quotes(date, arabica, conilon, "CCCV via Sindicafé")
     }
 
     /// Salva a cotação coletada no banco de dados se for nova para o dia
@@ -210,7 +224,9 @@ impl Worker {
 
         if let Some(item) = existing {
             // Se o valor mudou hoje, atualiza
-            if (item.price_per_bag - quote.price_per_bag).abs() > 0.01 {
+            if (item.price_per_bag - quote.price_per_bag).abs() > 0.01
+                || item.source != quote.source
+            {
                 let mut active = item.into_active_model();
                 active.price_per_bag = Set(quote.price_per_bag);
                 active.source = Set(quote.source);
@@ -235,85 +251,116 @@ impl Worker {
         Ok(true)
     }
 
-    /// Atualiza as duas cotações físicas da edição publicada mais recente.
+    /// Consulta a publicação do CCCV e sua republicação, sempre do mesmo mercado.
     pub async fn execute_fetch_and_store(ctx: &AppContext) -> Result<FetchedQuote> {
-        let quotes = Self::fetch_market_quotes_for_date(None)
-            .await
-            .map_err(|error| Error::string(&error))?;
-        for quote in &quotes {
-            Self::save_quote(ctx, quote.clone()).await?;
-        }
-        quotes.into_iter().next().ok_or_else(|| Error::string("Nenhuma cotação física publicada"))
-    }
-
-    /// Reconstitui até um ano de pregões reais; chamada pela tarefa de manutenção.
-    pub async fn backfill_history(ctx: &AppContext, days: i64) -> Result<(usize, usize)> {
-        let today = Local::now().date_naive();
-        let mut scanned = 0;
-        let mut saved = 0;
-        for offset in (0..=days).rev() {
-            let date = today - chrono::Duration::days(offset);
-            if matches!(date.weekday(), chrono::Weekday::Sat | chrono::Weekday::Sun) {
-                continue;
-            }
-            scanned += 1;
-            match Self::fetch_market_quotes_for_date(Some(date)).await {
+        let mut by_market_day = std::collections::BTreeMap::new();
+        for result in [
+            Self::fetch_cccv_quotes().await,
+            Self::fetch_sindicafe_quotes().await,
+        ] {
+            match result {
                 Ok(quotes) => {
                     for quote in quotes {
-                        if Self::save_quote(ctx, quote).await? {
-                            saved += 1;
-                        }
+                        by_market_day
+                            .entry((quote.date, quote.coffee_type.clone()))
+                            .or_insert(quote);
                     }
                 }
-                Err(error) => tracing::warn!(%date, %error, "Falha ao consultar pregão histórico"),
+                Err(error) => tracing::warn!(%error, "Fonte de cotação indisponível"),
             }
         }
-        Ok((scanned, saved))
+        let latest = by_market_day
+            .values()
+            .filter(|q| q.coffee_type == ARABICA_ES_TYPE)
+            .max_by_key(|q| q.date)
+            .cloned()
+            .or_else(|| by_market_day.values().max_by_key(|q| q.date).cloned())
+            .ok_or_else(|| Error::string("Nenhuma cotação física publicada"))?;
+        for quote in by_market_day.into_values() {
+            Self::save_quote(ctx, quote).await?;
+        }
+        Ok(latest)
+    }
+
+    /// Reprocessa as cotações diárias ainda disponíveis nas publicações do CCCV.
+    pub async fn backfill_history(ctx: &AppContext, days: i64) -> Result<(usize, usize)> {
+        let mut saved = 0;
+        let cutoff = Local::now().date_naive() - chrono::Duration::days(days);
+        let mut dates = std::collections::BTreeSet::new();
+        let mut by_market_day = std::collections::BTreeMap::new();
+        for result in [
+            Self::fetch_cccv_quotes().await,
+            Self::fetch_sindicafe_quotes().await,
+        ] {
+            match result {
+                Ok(quotes) => {
+                    for quote in quotes.into_iter().filter(|q| q.date >= cutoff) {
+                        dates.insert(quote.date);
+                        by_market_day
+                            .entry((quote.date, quote.coffee_type.clone()))
+                            .or_insert(quote);
+                    }
+                }
+                Err(error) => tracing::warn!(%error, "Fonte de cotação indisponível"),
+            }
+        }
+        for quote in by_market_day.into_values() {
+            if Self::save_quote(ctx, quote).await? {
+                saved += 1;
+            }
+        }
+        Ok((dates.len(), saved))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::Worker;
-    use chrono::NaiveDate;
 
     #[test]
-    fn parses_published_date_and_fixed_market_rows() {
-        let html = r#"
-            Café Arábica-Mercado Físico (Tipo 6 Bebida Dura Bica Corrida)
-            <table><tbody><tr><td>Guaxupé/MG (Cooxupé)</td><td>1.638,00</td></tr>
-            <tr><td>Poços de Caldas/MG (CaféPoços)</td><td>1.530,00</td></tr></tbody></table>
-            Atualizado em: 25/09/2026
-            Café Conilon - Disponível (Espírito Santo)
-            <table><tbody><tr><td>Tipo 7/8 (com até 13% de umidade e até 5% de broca)</td><td>908,00</td></tr></tbody></table>
-            Atualizado em: 25/09/2026
-        "#;
-        let quotes = Worker::parse_market_quotes(html);
+    fn parses_cccv_daily_rows_without_inventing_unpublished_days() {
+        let html = r#"Cotação do café referente ao mês de Outubro de 2026
+            <tr class='impar linha'><td class='vlinha'>1</td>
+            <td class='vlinha'>1.465,00</td><td class='vlinha'>1.138,00</td>
+            <td class='vlinha'>931,00</td></tr>
+            <tr class='par linha'><td class='vlinha'>2</td>
+            <td class='vlinha'>-</td><td class='vlinha'>-</td><td class='vlinha'>-</td></tr>"#;
+        let quotes = Worker::parse_cccv_quotes(html);
         assert_eq!(quotes.len(), 2);
-        assert_eq!(quotes[0].price_per_bag, 908.0);
-        assert_eq!(quotes[1].price_per_bag, 1638.0);
-        assert_eq!(quotes[0].date.to_string(), "2026-09-25");
-        assert!(quotes[1].coffee_type.contains("Guaxupé/MG"));
+        assert_eq!(quotes[0].coffee_type, super::ARABICA_ES_TYPE);
+        assert_eq!(quotes[0].price_per_bag, 1465.0);
+        assert_eq!(quotes[1].price_per_bag, 931.0);
+        assert_eq!(quotes[0].date.to_string(), "2026-10-01");
     }
 
     #[test]
-    fn skips_unquoted_row_instead_of_switching_municipality() {
-        let html = r#"Café Arábica-Mercado Físico (Tipo 6 Bebida Dura Bica Corrida)
-            <table><tr><td>Guaxupé/MG (Cooxupé)</td><td>s/ cotação</td></tr>
-            <tr><td>Poços de Caldas/MG (CaféPoços)</td><td>1.590,00</td></tr></table>
-            Atualizado em: 30/09/2026"#;
-        assert!(Worker::parse_market_quotes(html).is_empty());
+    fn parses_sindicafe_same_market_only_with_published_date() {
+        let html = r#"<table class="cotacao"><tr><th>Arábica</th></tr>
+            <tr><td>Bebida dura</td><td>R$: 1.465,00</td></tr></table>
+            <table class="cotacao"><tr><th>Conilon</th></tr>
+            <tr><td>Bica corrida</td><td>R$: 931,00</td></tr></table>
+            Data da Cotação: 01/10/2026 – Fonte: Centro do Comércio de Café de Vitória"#;
+        let quotes = Worker::parse_sindicafe_quotes(html);
+        assert_eq!(quotes.len(), 2);
+        assert_eq!(quotes[0].coffee_type, super::ARABICA_ES_TYPE);
+        assert_eq!(quotes[0].price_per_bag, 1465.0);
+        assert_eq!(quotes[1].price_per_bag, 931.0);
     }
 
     #[tokio::test]
-    #[ignore = "consulta a fonte externa sob demanda"]
-    async fn historical_source_contract() {
-        let date = NaiveDate::from_ymd_opt(2026, 9, 25).unwrap();
-        let quotes = Worker::fetch_market_quotes_for_date(Some(date)).await.unwrap();
-        assert_eq!(quotes.len(), 2);
-        assert_eq!(quotes[0].date, date);
-        assert_eq!(quotes[0].price_per_bag, 908.0);
-        assert_eq!(quotes[1].price_per_bag, 1638.0);
+    #[ignore = "consulta as fontes externas sob demanda"]
+    async fn es_sources_publish_expected_close() {
+        let cccv = Worker::fetch_cccv_quotes().await.unwrap();
+        assert!(cccv.iter().any(|q| q.date.to_string() == "2026-10-01"
+            && q.coffee_type == super::ARABICA_ES_TYPE
+            && q.price_per_bag == 1465.0));
+        let sindicafe = Worker::fetch_sindicafe_quotes().await.unwrap();
+        assert!(
+            sindicafe
+                .iter()
+                .any(|q| q.date.to_string() == "2026-10-01"
+                    && q.coffee_type == super::ARABICA_ES_TYPE)
+        );
     }
 }
 

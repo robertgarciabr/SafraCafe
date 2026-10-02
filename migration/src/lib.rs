@@ -27,6 +27,7 @@ mod m20260927_202136_backup_settings;
 mod m20260927_204053_add_last_run_at_to_backup_settings;
 mod m20260928_000001_sync_receipts;
 mod m20260930_000001_add_ownership_indexes;
+mod m20261002_000001_use_cccv_market_quotes;
 pub struct Migrator;
 
 #[async_trait::async_trait]
@@ -58,6 +59,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20260927_204053_add_last_run_at_to_backup_settings::Migration),
             Box::new(m20260928_000001_sync_receipts::Migration),
             Box::new(m20260930_000001_add_ownership_indexes::Migration),
+            Box::new(m20261002_000001_use_cccv_market_quotes::Migration),
             // inject-above (do not remove this comment)
         ]
     }

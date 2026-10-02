@@ -50,17 +50,17 @@
         </dd>
     </div>
 
-    <!-- Cotação física do Arábica em Guaxupé/MG -->
+    <!-- Cotação física do Arábica no Espírito Santo -->
     <div class="overflow-hidden rounded-xl bg-white px-4 py-5 shadow sm:p-6 ring-1 ring-slate-200 flex flex-col justify-between">
         <dt class="truncate text-sm font-medium text-slate-500">
-            <span class="font-semibold text-amber-900">Arábica Tipo 6 (Guaxupé/MG)</span>
+            <span class="font-semibold text-amber-900">Arábica bebida dura (ES)</span>
         </dt>
         <dd class="mt-2 flex flex-col">
             <div class="text-2xl font-bold tracking-tight text-slate-900">
                 <span id="cotacao-arabica">--</span>
             </div>
             <div class="text-xs text-slate-500 mt-1.5 flex items-center gap-1" id="cotacao-arabica-data">
-                <span>📍 Guaxupé/MG</span>
+                <span>📍 Interior do ES · CCCV</span>
             </div>
         </dd>
     </div>
@@ -115,7 +115,7 @@
     <div class="relative h-72 w-full">
         <canvas id="quotesHistoryChart"></canvas>
     </div>
-    <p class="mt-2 text-xs text-slate-500">Trechos pontilhados ligam cotações conhecidas quando não houve cotação do Arábica; não representam preços apurados nesses dias.</p>
+    <p class="mt-2 text-xs text-slate-500">Cotações do CCCV; o Sindicafé republica a mesma referência. Trechos pontilhados ligam dias sem cotação; não representam preços apurados.</p>
 
     <!-- Botão de Aprofundamento Sob Demanda -->
     <div class="mt-4 pt-4 border-t border-slate-100 flex justify-between items-center flex-wrap gap-2">
@@ -161,7 +161,7 @@
             <!-- Box Arábica -->
             <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-200">
                 <h4 class="text-xs font-bold text-amber-900 uppercase tracking-wide flex justify-between items-center">
-                    <span>Arábica Tipo 6 (Guaxupé/MG)</span>
+                    <span>Arábica bebida dura (ES)</span>
                     <span id="arabica-var-badge" class="px-2 py-0.5 rounded text-xs font-bold bg-slate-100 text-slate-700">--%</span>
                 </h4>
                 <div class="grid grid-cols-3 gap-2 mt-3 text-center">
@@ -182,7 +182,7 @@
         </div>
 
         <div class="text-xs text-slate-500 flex justify-between items-center">
-            <span>Fontes: Notícias Agrícolas, CCCV, Cooabriel e ICE Futures NY (conversão direta USD/BRL).</span>
+            <span>Fonte das cotações: CCCV; publicação alternativa pelo Sindicafé.</span>
             <a href="/reports" class="font-semibold text-brand-600 hover:underline">Ir para Centro de Relatórios Oficiais &rarr;</a>
         </div>
     </div>
@@ -349,7 +349,7 @@
       
       const arabicaDateEl = document.getElementById('cotacao-arabica-data');
       if (arabicaDateEl && d.arabica_date && d.arabica_date !== '-') {
-        arabicaDateEl.textContent = 'Guaxupé/MG • ' + dataLocal(d.arabica_date);
+        arabicaDateEl.textContent = 'Interior do ES · CCCV • ' + dataLocal(d.arabica_date);
       }
 
       document.getElementById('sacas-disponiveis').textContent = d.available_bags;
@@ -607,7 +607,7 @@
           pointHoverRadius: 5,
         },
         {
-          label: 'Arábica Tipo 6 (Guaxupé/MG)',
+          label: 'Arábica bebida dura (ES/CCCV)',
           data: arabicaValues,
           borderColor: '#d97706',
           backgroundColor: 'rgba(217, 119, 6, 0.05)',

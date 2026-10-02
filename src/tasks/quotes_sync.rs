@@ -9,7 +9,7 @@ impl Task for QuotesSync {
     fn task(&self) -> TaskInfo {
         TaskInfo {
             name: "quotes:sync".to_string(),
-            detail: "Atualiza as cotações publicadas; days:365 preenche até um ano de pregões reais."
+            detail: "Atualiza as cotações CCCV publicadas; days:365 reprocessa os dias disponíveis nas fontes."
                 .to_string(),
         }
     }

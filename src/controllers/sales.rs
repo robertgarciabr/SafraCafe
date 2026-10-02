@@ -21,6 +21,7 @@ use crate::{
         sales::{self, Column as SaleCol, Entity as SaleEntity},
     },
 };
+use crate::workers::fetch_quotes::ARABICA_ES_TYPE;
 
 /// 404 padronizado
 fn not_found(message: &str) -> Response {
@@ -74,7 +75,7 @@ async fn summary(auth: Session, State(ctx): State<AppContext>) -> Result<Json<Sa
 
     let arabica_quote = PqEntity::find()
         .filter(PqCol::BuyerId.is_in(market_ids.clone()))
-        .filter(price_quotes::Column::CoffeeType.eq("Arábica Tipo 6 (Guaxupé/MG)"))
+        .filter(price_quotes::Column::CoffeeType.eq(ARABICA_ES_TYPE))
         .order_by_desc(PqCol::Date)
         .one(&ctx.db)
         .await?;
@@ -95,7 +96,7 @@ async fn summary(auth: Session, State(ctx): State<AppContext>) -> Result<Json<Sa
 
     let arabica_quote = PqEntity::find()
         .filter(PqCol::BuyerId.is_in(market_ids))
-        .filter(price_quotes::Column::CoffeeType.eq("Arábica Tipo 6 (Guaxupé/MG)"))
+        .filter(price_quotes::Column::CoffeeType.eq(ARABICA_ES_TYPE))
         .order_by_desc(PqCol::Date)
         .one(&ctx.db)
         .await?;
@@ -468,7 +469,7 @@ async fn get_quote_history(
         .filter(
             sea_orm::Condition::any()
                 .add(PqCol::CoffeeType.eq("Conilon Tipo 7/8 (Espírito Santo)"))
-                .add(PqCol::CoffeeType.eq("Arábica Tipo 6 (Guaxupé/MG)")),
+                .add(PqCol::CoffeeType.eq(ARABICA_ES_TYPE)),
         )
         .filter(price_quotes::Column::Date.gte(start_date))
         .order_by_asc(price_quotes::Column::Date)
@@ -488,7 +489,7 @@ async fn get_quote_history(
         if q.coffee_type.contains("Conilon") {
             entry.0 = Some(q.price_per_bag);
             conilon_prices.push(q.price_per_bag);
-        } else if q.coffee_type.contains("Arábica") {
+        } else if q.coffee_type == ARABICA_ES_TYPE {
             entry.1 = Some(q.price_per_bag);
             arabica_prices.push(q.price_per_bag);
         }

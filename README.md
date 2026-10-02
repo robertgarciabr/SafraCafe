@@ -48,10 +48,10 @@ A arquitetura segue o princípio estrito de **Backend Authority** e **Zero Confi
    * Cálculo em tempo real de sacas em estoque disponível e receita acumulada.
 
 5. **Cotações em Tempo Real, Curva de Mercado & Análise Histórica**
-   * Monitoramento duplo regional: **Conilon Tipo 7/8 (Cooabriel / CCCV / ES)** e **Arábica Tipo 6 (Caparaó e Montanhas do ES)**.
+   * Monitoramento do mercado físico do ES pelo **CCCV**: Conilon Tipo 7/8 e Arábica bebida dura.
    * **Curva de Tendência Temporal**: Gráfico interativo com alternância rápida (7 dias, 30 dias, 90 dias e 1 ano/safra) e sobreposição da linha de Break-Even individual.
    * **Relatório de Mercado Aprofundado (Progressive Disclosure)**: Painel sob demanda com preços mínimos, máximos, médios e variação percentual acumulada no período.
-   * Worker resiliente com fallback inteligente: fonte primária de mercado físico regional e contingência em tempo real para mercado futuro (ICE NY KC=F via Yahoo Finance + USD/BRL AwesomeAPI/Banco Central).
+   * Worker consulta o CCCV e usa a republicação da mesma cotação pelo Sindicafé se necessário; só grava dias com preço publicado.
 
 
 6. **Centro de Relatórios, Exportações & Fiscal (LCDPR)**
@@ -154,10 +154,10 @@ The architecture strictly adheres to **Backend Authority** and **Zero Trust in t
    * Real-time available bag stock and total revenue metrics.
 
 5. **Real-Time Market Quotes, Price History Curves & Deep Analytics**
-   * Dual regional market tracking: **Conilon Type 7/8 (Cooabriel / CCCV / ES)** and **Arabica Type 6 (Caparaó & ES Mountains)**.
+   * Tracks the **CCCV** physical market in Espírito Santo: Conilon Type 7/8 and hard-beverage Arabica.
    * **Interactive Trend Curve**: Chart.js visualization with 1-click intervals (7d, 30d, 90d, 1-year season) and farmer's Break-Even threshold overlay.
    * **On-Demand Deep Market Report (Progressive Disclosure)**: Expandable metrics dashboard with min/max/average prices and period percentage changes.
-   * Background worker with automatic fallback from physical cash markets to ICE NY KC=F futures + USD/BRL currency conversion.
+   * Background worker reads CCCV quotes, falling back to Sindicafé's republication of the same benchmark, and stores published dates only.
 
 
 6. **Reporting Center, Data Exports & LCDPR Compliance**

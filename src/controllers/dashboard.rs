@@ -99,7 +99,7 @@ pub async fn metrics(auth: Session, State(ctx): State<AppContext>) -> Result<Res
 
     let arabica_quote = PqEntity::find()
         .filter(price_quotes::Column::BuyerId.is_in(market_ids))
-        .filter(price_quotes::Column::CoffeeType.eq("Arábica Tipo 6 (Guaxupé/MG)"))
+        .filter(price_quotes::Column::CoffeeType.eq(crate::workers::fetch_quotes::ARABICA_ES_TYPE))
         .order_by_desc(price_quotes::Column::Date)
         .one(&ctx.db)
         .await?;

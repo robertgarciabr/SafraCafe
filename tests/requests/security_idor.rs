@@ -1604,7 +1604,8 @@ async fn test_quote_history_and_market_stats_endpoint() {
         for (date, coffee_type, price_per_bag) in [
             (three_days_ago, "Conilon Tipo 7/8 (Espírito Santo)", 900.0),
             (today, "Conilon Tipo 7/8 (Espírito Santo)", 950.0),
-            (yesterday, "Arábica Tipo 6 (Guaxupé/MG)", 1400.0),
+            (yesterday, "Arábica Bebida Dura (Espírito Santo)", 1400.0),
+            (today, "Arábica Bebida Dura (Espírito Santo)", 1465.0),
         ] {
             Worker::save_quote(&ctx, FetchedQuote {
                 coffee_type: coffee_type.to_string(),
@@ -1639,6 +1640,8 @@ async fn test_quote_history_and_market_stats_endpoint() {
         assert_eq!(conilon_stats["max_price"].as_f64().unwrap(), 950.0);
         assert_eq!(conilon_stats["avg_price"].as_f64().unwrap(), 925.0);
         assert_eq!(history_points.len(), 3);
+        assert_eq!(history_points[1]["arabica_price"].as_f64(), Some(1400.0));
+        assert_eq!(history_points[2]["arabica_price"].as_f64(), Some(1465.0));
         assert!(conilon_stats["variation_pct"].as_f64().unwrap() > 5.0);
     })
     .await;
