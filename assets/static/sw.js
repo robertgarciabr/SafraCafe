@@ -1,12 +1,13 @@
-const CACHE_NAME = 'safracafe-v1';
+const CACHE_NAME = 'safracafe-v2';
 const ASSETS_TO_CACHE = [
   '/',
   '/static/manifest.json',
   '/static/icon.png',
   'https://cdn.tailwindcss.com',
-  'https://unpkg.com/htmx.org@1.9.10',
-  'https://cdn.jsdelivr.net/npm/alpinejs@3.13.3/dist/cdn.min.js',
-  'https://cdn.jsdelivr.net/npm/chart.js'
+  '/static/vendor/htmx-1.9.10.min.js',
+  '/static/vendor/json-enc-1.9.10.js',
+  '/static/vendor/alpine-3.13.3.min.js',
+  '/static/vendor/chart-4.5.1.min.js'
 ];
 
 self.addEventListener('install', (event) => {

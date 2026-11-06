@@ -17,6 +17,7 @@ pub mod security_auth;
 pub mod security_idor;
 mod terms_acceptance;
 mod uncovered_routes;
+mod vendor_libs;
 
 async fn admin_session_token(ctx: &loco_rs::app::AppContext, admin: &safracafe::models::users::Model) -> String {
     use safracafe::models::_entities::admin_totp_secrets;

@@ -4,3 +4,7 @@
 # verdade sem ninguem perceber. Forcar LF sempre, independente do editor/OS
 # de quem commitou.
 *.sh text eol=lf
+
+# Libs de terceiros hospedadas em /static: bytes EXATOS (o hash SRI do base.html quebra se o git
+# converter fim de linha). Nunca converter.
+assets/static/vendor/** -text
